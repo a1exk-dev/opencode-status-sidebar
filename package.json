@@ -1,0 +1,52 @@
+{
+  "name": "@a1exk-dev/opencode-tui",
+  "version": "0.0.0",
+  "description": "A sidebar of foldable Sections and a Status line for the opencode 2 TUI.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "sidebar",
+    "statusline",
+    "tui"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a1exk-dev/opencode-tui.git"
+  },
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    "./tui": "./src/tui.tsx"
+  },
+  "scripts": {
+    "check": "bun run --sequential --no-exit-on-error lint format typecheck test spelling check:versions",
+    "check:versions": "node scripts/check-versions.ts",
+    "fix": "oxfmt && oxlint --fix",
+    "format": "oxfmt --check",
+    "lint": "oxlint",
+    "spelling": "cspell --no-progress \"**/*.{md,ts,tsx}\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "0.3.0",
+    "@opentui/core": "^0.9.13",
+    "@opentui/solid": "^0.9.13",
+    "@types/node": "^26.6.12",
+    "cspell": "^10.7.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "solid-js": "^1.9.17",
+    "tsrs": "^7.1.0",
+    "typescript": "^7.1.2",
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=26.4"
+  },
+  "packageManager": "bun@1.4.4"
+}
