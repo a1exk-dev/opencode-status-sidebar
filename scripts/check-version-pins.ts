@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { errorAnnotation } from './annotation.ts';
 import { findPinMismatches } from './version-pins.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -9,10 +10,9 @@ const mismatches = findPinMismatches({
   packageJson: read('package.json'),
 });
 
-for (const { arg, dockerfile, expected, source } of mismatches) {
-  process.stderr.write(
-    `Dockerfile ARG ${arg} is ${dockerfile ?? 'missing'}, but ${source} gives ${expected ?? 'no version'}.\n`,
-  );
+for (const { arg, actual, expected, source } of mismatches) {
+  const message = `Dockerfile ARG ${arg} is ${actual ?? 'missing'}, but ${source} gives ${expected ?? 'no version'}.`;
+  process.stdout.write(`${errorAnnotation(message)}\n`);
 }
 
 if (mismatches.length > 0) {

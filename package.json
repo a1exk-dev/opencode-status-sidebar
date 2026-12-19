@@ -23,7 +23,7 @@
   },
   "scripts": {
     "check": "bun run --sequential --no-exit-on-error lint format typecheck test spelling check:versions",
-    "check:versions": "node scripts/check-versions.ts",
+    "check:versions": "node scripts/check-version-pins.ts",
     "fix": "oxfmt && oxlint --fix",
     "format": "oxfmt --check",
     "lint": "oxlint",

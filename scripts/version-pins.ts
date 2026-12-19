@@ -6,7 +6,7 @@ export interface PinFiles {
 
 export interface PinMismatch {
   arg: 'BUN_VERSION' | 'NODE_VERSION';
-  dockerfile: string | undefined;
+  actual: string | undefined;
   source: '.node-version' | 'packageManager';
   expected: string | undefined;
 }
@@ -33,16 +33,16 @@ export function findPinMismatches(files: PinFiles): Array<PinMismatch> {
   const pins: Array<PinMismatch> = [
     {
       arg: 'NODE_VERSION',
-      dockerfile: readArg(files.dockerfile, 'NODE_VERSION'),
+      actual: readArg(files.dockerfile, 'NODE_VERSION'),
       source: '.node-version',
       expected: files.nodeVersion.trim(),
     },
     {
       arg: 'BUN_VERSION',
-      dockerfile: readArg(files.dockerfile, 'BUN_VERSION'),
+      actual: readArg(files.dockerfile, 'BUN_VERSION'),
       source: 'packageManager',
       expected: readBunVersion(files.packageJson),
     },
   ];
-  return pins.filter((pin) => pin.dockerfile === undefined || pin.dockerfile !== pin.expected);
+  return pins.filter((pin) => pin.actual === undefined || pin.actual !== pin.expected);
 }

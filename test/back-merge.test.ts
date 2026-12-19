@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { conflictError, mergeDecision } from '../scripts/back-merge.ts';
+import { conflictError, mergeDecision, parseMergeable } from '../scripts/back-merge.ts';
 
 describe('mergeDecision', () => {
   test('waits while GitHub computes the mergeability', () => {
@@ -12,6 +12,16 @@ describe('mergeDecision', () => {
 
   test('turns on auto-merge for a mergeable pull request', () => {
     expect(mergeDecision('MERGEABLE')).toBe('auto-merge');
+  });
+});
+
+describe('parseMergeable', () => {
+  test.each(['MERGEABLE', 'CONFLICTING', 'UNKNOWN'] as const)('keeps %s from gh', (value) => {
+    expect(parseMergeable(value)).toBe(value);
+  });
+
+  test('gives UNKNOWN for a value that gh does not document', () => {
+    expect(parseMergeable('')).toBe('UNKNOWN');
   });
 });
 

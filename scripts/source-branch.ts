@@ -1,4 +1,5 @@
-export interface SourceBranch {
+// The head branch and the head repo of a pull request, and the repo of its base branch.
+export interface PullRequestRefs {
   headRef: string;
   headRepo: string;
   repo: string;
@@ -11,7 +12,7 @@ export function findSourceBranchError({
   headRef,
   headRepo,
   repo,
-}: SourceBranch): string | undefined {
+}: PullRequestRefs): string | undefined {
   if (headRepo !== repo) {
     return `A pull request into main must come from ${repo}, but it comes from ${headRepo}:${headRef}.`;
   }

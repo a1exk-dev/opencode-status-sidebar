@@ -116,7 +116,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`     | The plugin source. The package ships this folder. `./tui` in `exports` points to `src/tui.tsx`. The base plugin milestone (M3) adds that file. |
 | `test/`    | The vitest tests.                                                                                                                              |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-versions.ts` and `check-source-branch.ts`.                                     |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                 |
 
 The package has no build. opencode compiles the TS and TSX source when it loads the plugin.
 

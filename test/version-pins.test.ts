@@ -25,7 +25,7 @@ describe('findPinMismatches', () => {
         nodeVersion: '26\n',
         packageJson: packageJson('1.4.4'),
       }),
-    ).toEqual([{ arg: 'NODE_VERSION', dockerfile: '24', source: '.node-version', expected: '26' }]);
+    ).toEqual([{ arg: 'NODE_VERSION', actual: '24', source: '.node-version', expected: '26' }]);
   });
 
   test('returns one mismatch with both values when BUN_VERSION disagrees with packageManager', () => {
@@ -36,7 +36,7 @@ describe('findPinMismatches', () => {
         packageJson: packageJson('1.4.4'),
       }),
     ).toEqual([
-      { arg: 'BUN_VERSION', dockerfile: '1.3.0', source: 'packageManager', expected: '1.4.4' },
+      { arg: 'BUN_VERSION', actual: '1.3.0', source: 'packageManager', expected: '1.4.4' },
     ]);
   });
 
@@ -48,8 +48,8 @@ describe('findPinMismatches', () => {
         packageJson: packageJson('1.4.4'),
       }),
     ).toEqual([
-      { arg: 'NODE_VERSION', dockerfile: '24', source: '.node-version', expected: '26' },
-      { arg: 'BUN_VERSION', dockerfile: '1.3.0', source: 'packageManager', expected: '1.4.4' },
+      { arg: 'NODE_VERSION', actual: '24', source: '.node-version', expected: '26' },
+      { arg: 'BUN_VERSION', actual: '1.3.0', source: 'packageManager', expected: '1.4.4' },
     ]);
   });
 
@@ -61,7 +61,7 @@ describe('findPinMismatches', () => {
         packageJson: packageJson('1.4.4'),
       }),
     ).toEqual([
-      { arg: 'NODE_VERSION', dockerfile: undefined, source: '.node-version', expected: '26' },
+      { arg: 'NODE_VERSION', actual: undefined, source: '.node-version', expected: '26' },
     ]);
   });
 });

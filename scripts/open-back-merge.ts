@@ -2,7 +2,8 @@
 // The back-merge workflow runs this script after a pull request merges into main.
 import { execFileSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
-import { conflictError, mergeDecision } from './back-merge.ts';
+import { errorAnnotation } from './annotation.ts';
+import { conflictError, mergeDecision, parseMergeable } from './back-merge.ts';
 import type { MergeDecision } from './back-merge.ts';
 
 const MAX_TRIES = 10;
@@ -11,7 +12,7 @@ const TITLE = 'chore: merge main into develop';
 
 const gh = (...args: Array<string>) => execFileSync('gh', args, { encoding: 'utf8' }).trim();
 
-const open = gh(
+const openNumber = gh(
   'pr',
   'list',
   '--base',
@@ -26,7 +27,7 @@ const open = gh(
   '.[0].number',
 );
 let pr: number;
-if (open === '') {
+if (openNumber === '') {
   const url = gh(
     'pr',
     'create',
@@ -42,7 +43,7 @@ if (open === '') {
   pr = Number(url.split('/').at(-1));
   process.stdout.write(`Opened the back-merge pull request #${pr}.\n`);
 } else {
-  pr = Number(open);
+  pr = Number(openNumber);
   process.stdout.write(`Reused the open back-merge pull request #${pr}.\n`);
 }
 
@@ -52,12 +53,12 @@ for (let tries = 1; tries <= MAX_TRIES && decision === 'wait'; tries++) {
     await setTimeout(RETRY_MS);
   }
   const mergeable = gh('pr', 'view', String(pr), '--json', 'mergeable', '--jq', '.mergeable');
-  decision = mergeDecision(mergeable);
+  decision = mergeDecision(parseMergeable(mergeable));
 }
 
 if (decision === 'wait') {
   process.stdout.write(
-    `::error::GitHub did not compute the mergeability of pull request #${pr}. Run the job again.\n`,
+    `${errorAnnotation(`GitHub did not compute the mergeability of pull request #${pr}. Run the job again.`)}\n`,
   );
   process.exitCode = 1;
 } else if (decision === 'conflict') {
