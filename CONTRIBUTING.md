@@ -41,9 +41,34 @@ Add one line for your change below the `Unreleased` heading of [CHANGELOG.md](CH
 
 1. Fill in each heading of the pull request template.
 2. Show the result of `bun run check` or `docker compose run --rm dev` below "How verified".
-3. Make all CI checks pass. GitHub does not merge a pull request with a failed check.
+3. Make the required checks pass. GitHub does not merge a pull request until each required check passes.
 
-Only the owner merges pull requests. Auto-merge is on only for the pull requests of the owner.
+[docs/development.md](docs/development.md#ci) tells when CI runs each check.
+
+### Merge rules
+
+GitHub protects `main` and `develop` with a ruleset for each branch. The rulesets apply to all persons, also to the owner.
+
+| Rule                         | `develop`            | `main`                            |
+| ---------------------------- | -------------------- | --------------------------------- |
+| Changes only by pull request | Yes                  | Yes                               |
+| Required approvals           | 0                    | 0                                 |
+| Required checks              | `check`, `image`     | `check`, `image`, `source-branch` |
+| Merge methods                | Squash, merge commit | Merge commit                      |
+| Deletion and force push      | Not permitted        | Not permitted                     |
+
+- A feature or bugfix pull request into `develop` merges as one squash commit. GitHub uses the pull request title as the commit title. Thus write the pull request title in the Conventional Commits form.
+- The `source-branch` check passes only for `release/X.Y.Z` and `hotfix/<name>` branches of this repo. Open these pull requests with `--base main`.
+- When a pull request merges, GitHub deletes its head branch. The rulesets keep `main` and `develop`.
+- A pull request from a fork starts CI only after the owner approves the run.
+
+### Auto-merge
+
+Only the owner merges pull requests.
+
+- When the owner opens a pull request from this repo into `develop`, a workflow turns on squash auto-merge. The workflow also does this when the pull request becomes ready for review. GitHub then merges the pull request when the required checks pass. A draft pull request gets no auto-merge.
+- Pull requests into `main` get no auto-merge. The owner merges them with a merge commit.
+- After a pull request merges into `main`, a workflow opens a pull request from `main` into `develop`, or reuses the open one. The workflow turns on auto-merge with a merge commit. When the pull request has a conflict, the workflow fails and gives the steps to fix the conflict.
 
 ## License
 

@@ -77,13 +77,46 @@ docker compose down --volumes
 
 When you change a version, change it in each file. `bun run check:versions` fails when the `Dockerfile` disagrees with `.node-version` or `packageManager`.
 
+## CI
+
+The `ci` workflow runs the checks. Each push to a branch starts one run of the checks. A same-repo pull request does not start a second run of the checks.
+
+| Event                                                                         | `check`                                                         | `image`                                |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------- |
+| Push to a branch with no open pull request, or with only a draft pull request | Runs                                                            | Does not run                           |
+| Push to a branch with an open pull request that is not a draft                | Runs                                                            | Runs                                   |
+| Push to `main`                                                                | Runs                                                            | Runs                                   |
+| A same-repo pull request opens, reopens, or becomes ready for review          | Does not run. The push run reported `check` on the same commit. | Runs                                   |
+| A push to a same-repo pull request                                            | Does not run. The push run reports it.                          | Does not run. The push run reports it. |
+| A pull request from a fork, not a draft                                       | Runs                                                            | Runs                                   |
+| A draft pull request                                                          | Does not run                                                    | Does not run                           |
+
+- `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`.
+- `image` builds the image and runs `docker compose run --rm dev`.
+- In the push run, the `pr` job finds an open pull request that is not a draft for the branch. `image` runs only when the `pr` job finds one, or on `main`.
+- A job that does not run never reports the name `check` or `image`. GitHub counts a skipped job as a passed check. Thus a skipped job shows the name `check (skipped)`, `image (skipped)`, or the expression of its name.
+- A new push stops the older run of the same branch or pull request. Runs on `main` and `develop` always go to the end.
+- The workflows pin each action to a full commit SHA, with the version in a comment. To update an action, find the commit of the new tag and change the SHA and the comment:
+
+  ```sh
+  gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
+  ```
+
+The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge-rules) gives the merge rules.
+
+| Workflow        | When it runs                                                              | What it does                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | The `source-branch` job passes only `release/X.Y.Z` and `hotfix/<name>` from this repo.                                                           |
+| `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
+| `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
+
 ## Layout
 
 | Path       | Contents                                                                                                                                       |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`     | The plugin source. The package ships this folder. `./tui` in `exports` points to `src/tui.tsx`. The base plugin milestone (M3) adds that file. |
 | `test/`    | The vitest tests.                                                                                                                              |
-| `scripts/` | The scripts of the checks, for example `check-versions.ts`.                                                                                    |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-versions.ts` and `check-source-branch.ts`.                                     |
 
 The package has no build. opencode compiles the TS and TSX source when it loads the plugin.
 

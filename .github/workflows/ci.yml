@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
+# GitHub counts a skipped job as a passed required check. Thus each job gives the
+# required name `check` or `image` only when its condition is true.
+jobs:
+  check:
+    # Each push, and a fork pull request that is not a draft. A same-repo pull request
+    # gets `check` from the push run on the same commit.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name != github.repository &&
+      !github.event.pull_request.draft)
+    name: >-
+      ${{ (github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name != github.repository &&
+      !github.event.pull_request.draft)) && 'check' || 'check (skipped)' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run format
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run spelling
+      - run: bun run check:versions
+
+  # In the push run, finds an open pull request that is not a draft for the pushed branch.
+  pr:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&state=open" \
+            --jq '[.[] | select(.draft | not)] | length')
+          echo "Open pull requests that are not drafts: $count"
+          echo "found=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: pr
+    # The push run: main, or a branch with an open pull request that is not a draft.
+    # The pull request run: a fork on each type. A same-repo pull request only when it
+    # opens, reopens, or becomes ready, because the push run reports `image` after that.
+    if: >-
+      !cancelled() && (
+      (github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || needs.pr.outputs.found == 'true')) ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      (github.event.pull_request.head.repo.full_name != github.repository ||
+      github.event.action != 'synchronize')))
+    name: >-
+      ${{ ((github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || needs.pr.outputs.found == 'true')) ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      (github.event.pull_request.head.repo.full_name != github.repository ||
+      github.event.action != 'synchronize'))) && 'image' || 'image (skipped)' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose run --rm dev
