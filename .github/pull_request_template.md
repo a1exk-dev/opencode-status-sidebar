@@ -6,7 +6,7 @@ Refs: #
 
 ## Summary
 
-<!-- A diagram, diff-sketch, or tree: the smallest view that makes the key point clear. See the `pr` skill. -->
+<!-- A diagram, diff-sketch, or tree: the smallest view that makes the key point clear. -->
 
 ## Evidence
 

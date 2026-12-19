@@ -4,7 +4,7 @@ This file tells you how to send a change to the code or the docs. To report a bu
 
 ## Start with an issue
 
-Open an issue before you start a large change. The maintainer can then tell you if the change fits the project.
+Open an issue before you start a large change. The owner can then tell you if the change fits the project.
 
 ## Set up the project
 

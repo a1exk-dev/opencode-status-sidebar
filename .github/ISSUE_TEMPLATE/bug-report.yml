@@ -14,7 +14,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: The exact steps, including the opencode config snippet if the plugin is involved.
+      description: The exact steps. Include the `plugins` entry from your opencode config.
     validations:
       required: true
   - type: input
