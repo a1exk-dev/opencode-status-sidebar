@@ -45,8 +45,9 @@ jobs:
       - run: bun run check:versions
 
   # In the push run, finds an open pull request that is not a draft for the pushed branch.
+  # A push to main always runs `image`, so main needs no search.
   pr:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
