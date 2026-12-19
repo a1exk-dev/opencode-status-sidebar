@@ -1,0 +1,23 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "ignorePaths": [
+    ".agents/",
+    ".claude/",
+    "node_modules/",
+    "coverage/",
+    "bun.lock",
+    "skills-lock.json"
+  ],
+  "words": [
+    "actioned",
+    "Aliaksandr",
+    "Katkou",
+    "mattpocock",
+    "opencode",
+    "opentui",
+    "statusline",
+    "wayfinder",
+    "wayfinding"
+  ]
+}
