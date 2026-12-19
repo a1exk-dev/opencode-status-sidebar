@@ -1,0 +1,24 @@
+# AGENTS.md
+
+### System design
+
+- For each system design decision, examine SOLID. Use composition, not inheritance.
+- Design the code and its tests for standard use, and for the failures that production inputs, dependencies, or code paths can cause. Do not design for failures that only test code can cause.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are GitHub issues in `a1exk-dev/opencode-tui`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each label named as its role (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Before you write text that a human reads
+
+- Before you write text that a human reads, use the Skill tool to load the human-communication Skill. This text includes chat messages, questions, reports, code comments, and documents for persons. If your platform has no Skill tool, read `.agents/skills/human-communication/SKILL.md`.
