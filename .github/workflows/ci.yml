@@ -15,6 +15,9 @@ concurrency:
 
 # GitHub counts a skipped job as a passed required check. Thus each job gives the
 # required name `check` or `image` only when its condition is true.
+# Each job writes its condition in `if:` and again in `name:`. When you change one copy,
+# change the other copy to the same text. A job context cannot share an expression,
+# and a separate job that computes the conditions adds a runner to each event.
 jobs:
   check:
     # Each push, and a fork pull request that is not a draft. A same-repo pull request
