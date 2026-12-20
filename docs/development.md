@@ -31,16 +31,17 @@ bun run check
 
 ## Scripts
 
-| Script                   | What it does                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| `bun run check`          | Runs all scripts below, except `fix`. Changes no file.                                 |
-| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct. |
-| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                |
-| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                |
-| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                 |
-| `bun run test`           | Runs the vitest tests on Node.                                                         |
-| `bun run spelling`       | Runs cspell on the Markdown and source files.                                          |
-| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).               |
+| Script                   | What it does                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file. |
+| `bun run build`          | Writes `dist/tui.js` from `src/`. See [Build](#build).                                         |
+| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.         |
+| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                        |
+| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                        |
+| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                         |
+| `bun run test`           | Runs the vitest tests on Node.                                                                 |
+| `bun run spelling`       | Runs cspell on the Markdown and source files.                                                  |
+| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                       |
 
 `bun run check` runs each script, also after a script fails. You see all problems in one run.
 
@@ -112,13 +113,53 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The package ships this folder. `./tui` in `exports` points to `src/tui.tsx`. The base plugin milestone (M3) adds that file. |
-| `test/`    | The vitest tests.                                                                                                                              |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                 |
+| Path       | Contents                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. The base plugin milestone (M3) adds `src/tui.tsx`.                 |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `./tui` in `exports` points to `dist/tui.js`. Git ignores it. |
+| `test/`    | The vitest tests.                                                                                                               |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                  |
 
-The package has no build. opencode compiles the TS and TSX source when it loads the plugin.
+## Build
+
+opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` from `src/`.
+
+```sh
+bun run build
+```
+
+The build does these steps:
+
+1. It deletes the old `dist/`.
+2. It runs the Solid transform of `@opentui/solid` on each `.ts` and `.tsx` file in `src/`.
+3. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
+4. It writes the result to `dist/`, with the `.js` extension.
+
+The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
+
+CI does not build. The release job that the release milestone (M7) adds will build before `npm publish`, because the opencode installer runs no scripts.
+
+### Local Plugin file
+
+The tests import from `src/`, so they need no build. To see a change in opencode with no build, make the local Plugin file `.opencode/plugins/<name>/tui.tsx` in a test project. Let the file re-export the source:
+
+```tsx
+export { default } from '/absolute/path/to/opencode-tui/src/tui.tsx';
+```
+
+opencode compiles local source and draws it. Do not commit this file.
+
+### Check the tarball
+
+Before each release on a new opencode version, install the packed tarball. This check shows a change of the runtime-module id format.
+
+```sh
+bun run build
+npm pack
+OPENCODE_CLI_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-tui-<version>.tgz"]}' opencode
+```
+
+Open a session. The Plugin must draw in the sidebar and in the Status line.
 
 ## Render tests
 
