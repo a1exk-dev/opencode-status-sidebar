@@ -8,7 +8,7 @@ Open an issue with the [bug report form](https://github.com/a1exk-dev/opencode-t
 
 - What you expected, and what you got.
 - The steps to reproduce the bug. Include the `plugins` entry from your opencode config.
-- The opencode version, from `opencode --version`. The plugin supports opencode 2.x only.
+- The opencode version, from `opencode --version`. The plugin supports opencode 2.5.1 or newer.
 - The version of `@a1exk-dev/opencode-tui` that you use.
 
 To propose a feature, use the [feature request form](https://github.com/a1exk-dev/opencode-tui/issues/new?template=feature-request.yml). When no form fits, open a [blank issue](https://github.com/a1exk-dev/opencode-tui/issues/new).

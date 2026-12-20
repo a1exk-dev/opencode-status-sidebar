@@ -21,7 +21,7 @@ body:
     id: opencode-version
     attributes:
       label: opencode version
-      description: Output of `opencode --version`. The plugin supports opencode 2.x only.
+      description: Output of `opencode --version`. The plugin supports opencode 2.5.1 or newer.
     validations:
       required: true
   - type: input
