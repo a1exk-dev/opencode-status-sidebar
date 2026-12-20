@@ -132,12 +132,12 @@ The build does these steps:
 
 1. It deletes the old `dist/`.
 2. It runs the Solid transform of `@opentui/solid` on each `.ts` and `.tsx` file in `src/`.
-3. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. Other imports stay as they are.
+3. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
 4. It writes the result to `dist/`, with the `.js` extension.
 
-The build stops with a non-zero exit code when `src/tui.tsx` is not there. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it.
+The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
-CI does not build. The release job builds before `npm publish`, because the opencode installer runs no scripts.
+CI does not build. The release job that the release milestone (M7) adds will build before `npm publish`, because the opencode installer runs no scripts.
 
 ### Local Plugin file
 
