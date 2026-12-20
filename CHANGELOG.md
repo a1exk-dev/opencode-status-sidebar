@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- Change the package to export `./dist/tui.js` and ship only `dist`, so that opencode draws the Plugin after an npm install (Aliaksandr Katkou)
+- Change the peers `@opentui/core`, `@opentui/solid`, and `solid-js` to optional, and remove the `@opencode/plugin` peer (Aliaksandr Katkou)
+
 ### Added
 
 - Add the package identity `@a1exk-dev/opencode-tui`, the bun and Node toolchain, and the `check` and `fix` scripts ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
 - Add the `dev` Compose service that runs all checks with only Docker ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
 - Add the README, the contributor docs, the pull request template, and the bug report and feature request forms ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
 - Add the CI workflow with the required checks `check` and `image`, and the source-branch, auto-merge, and back-merge workflows ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
+- Add the `build` script that writes `dist/tui.js` from `src/`, with the host imports as `opentui:runtime-module:*` ids (Aliaksandr Katkou)

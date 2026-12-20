@@ -6,9 +6,11 @@
     ".claude/",
     "node_modules/",
     "coverage/",
+    "dist/",
     "bun.lock",
     "skills-lock.json"
   ],
+  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g"],
   "words": [
     "actioned",
     "Aliaksandr",

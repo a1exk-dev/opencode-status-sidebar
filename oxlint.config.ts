@@ -5,5 +5,6 @@ export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
   // .agents and .claude hold agent skills from skills-lock.json. This repo does not own their code.
-  ignorePatterns: [...cloudflare.ignorePatterns, '.agents/**', '.claude/**'],
+  // dist holds the output of the build script.
+  ignorePatterns: [...cloudflare.ignorePatterns, '.agents/**', '.claude/**', 'dist/**'],
 });
