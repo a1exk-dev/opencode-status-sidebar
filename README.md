@@ -8,7 +8,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 ## Requirements
 
-- opencode 2.x
+- opencode 2.5.1 or newer
 
 ## License
 
