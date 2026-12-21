@@ -18,6 +18,9 @@ type Message = ReturnType<Host['data']['session']['message']['list']>[number];
 // The fake storage.store reads and writes this map. Give the same map to 2 fakes to simulate a restart.
 type Stored = Map<string, object>;
 
+// The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
+const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 // Later tickets add the members that they use.
 function fakeHost(
@@ -79,6 +82,10 @@ function fakeHost(
     storage: {
       // Like the host, the store reads the saved value at call time and the setter saves the mutated value.
       store: (key, { initial }) => {
+        const segment = `plugin.${plugin.id}.${key}`;
+        if (!STORAGE_SEGMENT.test(segment)) {
+          throw new TypeError(`Invalid storage segment: ${segment}`);
+        }
         const value = Object.assign(structuredClone(initial), stored.get(key));
         return [
           value,
@@ -140,9 +147,13 @@ function sidebarFooter(claims: ReadonlyArray<Claim>): Extract<Claim, { append: '
 }
 
 describe('the Plugin entry', () => {
-  test('has the id @a1exk-dev/opencode-tui', () => {
+  test('has the id a1exk-dev.opencode-tui', () => {
     const definition: Plugin.Definition = plugin;
-    expect(definition.id).toBe('@a1exk-dev/opencode-tui');
+    expect(definition.id).toBe('a1exk-dev.opencode-tui');
+  });
+
+  test('has an id that the host accepts in a storage file name', () => {
+    expect(plugin.id).toMatch(STORAGE_SEGMENT);
   });
 
   test('claims append on sidebar.content and sidebar.footer with no options', () => {

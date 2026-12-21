@@ -17,7 +17,7 @@ import { StatusLine } from './plugins/status-line/status-line.tsx';
 import type { StreamedText } from './plugins/status-line/turn.ts';
 import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-line/turn.ts';
 
-export const PLUGIN_ID = '@a1exk-dev/opencode-tui';
+export const PLUGIN_ID = 'a1exk-dev.opencode-tui';
 
 type Context = Plugin.Context;
 
