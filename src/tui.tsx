@@ -1,9 +1,12 @@
-import { Plugin } from '@opencode/plugin/tui';
-import type { RGBA } from '@opentui/core';
+import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
 import { parseOptions } from './options.ts';
+import { builtinSections } from './plugins/sidebar/registry.ts';
+import type { Folded } from './plugins/sidebar/section.ts';
+import type { SectionProvider, SectionsTheme } from './plugins/sidebar/sections.tsx';
+import { Sections } from './plugins/sidebar/sections.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
 import { formatKey } from './plugins/status-line/layout.ts';
 import type { StatusColors } from './plugins/status-line/status-line.tsx';
@@ -27,11 +30,8 @@ export type Host = {
     readonly session: { readonly message: Pick<Context['data']['session']['message'], 'list'> };
   };
   readonly keymap: Pick<Context['keymap'], 'shortcuts'>;
-  // The theme colors that the Plugin reads. The type of Context['theme'] comes from a package that is not installed.
-  readonly theme: {
-    readonly text: { readonly base: RGBA; readonly muted: RGBA };
-    readonly hue: { readonly accent: { readonly 500: RGBA } };
-  };
+  readonly theme: SectionsTheme;
+  readonly storage: Pick<Context['storage'], 'store'>;
 };
 
 // Claims the Status line for one session, until the owner of the claim is disposed.
@@ -86,13 +86,47 @@ function watchStatusLine(host: Host): () => void {
   });
 }
 
-export function start(host: Host): () => void {
+function withoutProvider(props: { readonly children: JSX.Element }): JSX.Element {
+  return props.children;
+}
+
+// `provider` gives the Plugin Context to each Section. The entry test has no Plugin Context, so it gives no provider.
+export function start(host: Host, provider: SectionProvider = withoutProvider): () => void {
   const options = parseOptions(host.options);
   for (const message of options.warnings) {
     host.ui.toast.show({ variant: 'warning', title: 'opencode-tui', message });
   }
   const releases: Array<() => void> = [];
   if (options.sidebar) {
+    // The fold state of each Section id. The store is Plugin-level, so it stays after a restart and in each project.
+    const [folded, setFolded] = host.storage.store<Record<string, boolean>>('folded', {
+      initial: {},
+    });
+    const onToggle = (id: string, next: boolean): void => {
+      setFolded((draft) => {
+        draft[id] = next;
+      }).catch(() => {
+        host.ui.toast.show({
+          variant: 'error',
+          title: 'opencode-tui',
+          message: 'The fold state was not saved.',
+        });
+      });
+    };
+    releases.push(
+      host.ui.slot({
+        append: 'sidebar.content',
+        render: (): JSX.Element => (
+          <Sections
+            sections={builtinSections}
+            folded={(): Folded => folded}
+            onToggle={onToggle}
+            theme={host.theme}
+            provider={provider}
+          />
+        ),
+      }),
+    );
     const versions = { opencode: host.app.version, opencodeTui: pkg.version };
     releases.push(
       host.ui.slot({
@@ -111,4 +145,10 @@ export function start(host: Host): () => void {
   };
 }
 
-export default Plugin.define({ id: PLUGIN_ID, setup: (context) => start(context) });
+export default Plugin.define({
+  id: PLUGIN_ID,
+  setup: (context) =>
+    start(context, (props): JSX.Element => (
+      <PluginContextProvider value={context}>{props.children}</PluginContextProvider>
+    )),
+});

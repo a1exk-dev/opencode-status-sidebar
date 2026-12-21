@@ -35,6 +35,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.3.0",
     "@opencode/plugin": "^2.6.4",
+    "@opencode/theme": "^2.6.4",
     "@opentui/core": "^0.9.13",
     "@opentui/solid": "^0.9.13",
     "@types/node": "^26.6.12",
