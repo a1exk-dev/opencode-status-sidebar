@@ -1,6 +1,7 @@
-import type { BoxRenderable, RGBA } from '@opentui/core';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js';
+import { createWidth } from '../width.ts';
 import type { Keys, Line, Segment, Tone } from './layout.ts';
 import { buildLine, fitLine, leftSegments, rightSegments, SPINNER_FRAMES } from './layout.ts';
 import { turnStats } from './stats.ts';
@@ -37,7 +38,7 @@ export function StatusLine(props: {
   readonly armed: boolean;
   readonly clock: () => number;
 }): JSX.Element {
-  const [width, setWidth] = createSignal(Number.POSITIVE_INFINITY);
+  const measured = createWidth(Number.POSITIVE_INFINITY);
   const [frame, setFrame] = createSignal(0);
   createEffect(() => {
     if (!props.turn.running) {
@@ -52,16 +53,14 @@ export function StatusLine(props: {
   const line = createMemo((): Line => {
     frame();
     const stats = turnStats(props.turn, props.clock());
-    return fitLine(buildLine(stats, props.turn.running, props.keys, props.armed), width());
+    return fitLine(buildLine(stats, props.turn.running, props.keys, props.armed), measured.width());
   });
   return (
     <box
       width="100%"
       flexDirection="row"
       justifyContent="space-between"
-      onSizeChange={function (this: BoxRenderable): void {
-        setWidth(this.width);
-      }}
+      onSizeChange={measured.onSizeChange}
     >
       <Segments segments={leftSegments(line())} colors={props.colors} />
       <Segments

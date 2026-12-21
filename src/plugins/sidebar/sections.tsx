@@ -1,6 +1,7 @@
-import type { BoxRenderable, MouseEvent, RGBA } from '@opentui/core';
+import type { MouseEvent, RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createMemo, createSignal, ErrorBoundary, Index, Show, untrack } from 'solid-js';
+import { createWidth } from '../width.ts';
 import type { Folded, Section } from './section.ts';
 import { sectionRows } from './section.ts';
 
@@ -112,17 +113,12 @@ function SectionError(props: { readonly error: unknown; readonly color: RGBA }):
   return <text fg={props.color}>Error: {message()}</text>;
 }
 
-// A rule across the full width. It measures its width, because the host gives no width to a sidebar claim.
+// A rule across the full width.
 function Rule(props: { readonly color: RGBA }): JSX.Element {
-  const [width, setWidth] = createSignal(0);
+  const measured = createWidth(0);
   return (
-    <box
-      width="100%"
-      onSizeChange={function (this: BoxRenderable): void {
-        setWidth(this.width);
-      }}
-    >
-      <text fg={props.color}>{'─'.repeat(width())}</text>
+    <box width="100%" onSizeChange={measured.onSizeChange}>
+      <text fg={props.color}>{'─'.repeat(measured.width())}</text>
     </box>
   );
 }
