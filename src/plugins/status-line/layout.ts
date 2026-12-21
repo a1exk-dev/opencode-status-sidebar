@@ -25,7 +25,7 @@ export type Keys = { readonly interrupt: string; readonly commands: string };
 export const STAT_SEPARATOR = ' · ';
 
 // The items that a narrow line drops, in this sequence. The other items stay.
-export const DROP_ORDER: ReadonlyArray<StatId | HintId> = ['commands', 'pp', 'ttft'];
+const DROP_ORDER: ReadonlyArray<StatId | HintId> = ['commands', 'pp', 'ttft'];
 
 const NO_VALUE = '-';
 
@@ -34,7 +34,7 @@ export function formatKey(shortcut: string): string {
   return shortcut.replaceAll(/\bescape\b/g, 'esc');
 }
 
-export function formatSeconds(ms: number): string {
+function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 

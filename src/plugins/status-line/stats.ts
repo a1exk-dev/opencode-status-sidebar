@@ -1,7 +1,7 @@
 import type { Step, Turn } from './turn.ts';
 
 // The token counts arrive only when a step ends. While a step streams, the estimate uses this text length for 1 token.
-export const CHARS_PER_TOKEN = 4;
+const CHARS_PER_TOKEN = 4;
 
 // ttft in ms, pp and tg in tokens per second. A value is not there when the turn has no data for it.
 // `estimate` is true while the reply runs, because TG then uses the streamed text length.

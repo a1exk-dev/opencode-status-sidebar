@@ -80,6 +80,11 @@ function fakeHost({ options = {}, stored = new Map(), write, messages = [] }: Fa
   return { host, claims, released, toasts, layers, setRoute };
 }
 
+// The entry test has no Plugin Context, so each Section draws with no provider.
+function Pass(props: { readonly children: JSX.Element }): JSX.Element {
+  return props.children;
+}
+
 const FIRST_RUN_TOAST: ToastOptions = {
   variant: 'info',
   title: 'opencode-tui',
@@ -143,29 +148,29 @@ describe('the Plugin entry', () => {
 
   test('claims append on sidebar.content and sidebar.footer with no options', () => {
     const { host, claims } = fakeHost();
-    start(host);
+    start(host, Pass);
     expect(claims.map(placement)).toEqual(['append sidebar.content', 'append sidebar.footer']);
   });
 
   test('shows the first-run toast on the first setup and no toast on the second setup', () => {
     const stored: Stored = new Map();
     const first = fakeHost({ stored });
-    start(first.host);
+    start(first.host, Pass);
     expect(first.toasts).toEqual([FIRST_RUN_TOAST]);
     const second = fakeHost({ stored });
-    start(second.host);
+    start(second.host, Pass);
     expect(second.toasts).toEqual([]);
   });
 
   test('shows the first-run toast also with sidebar: false', () => {
     const { host, toasts } = fakeHost({ options: { sidebar: false } });
-    start(host);
+    start(host, Pass);
     expect(toasts).toEqual([FIRST_RUN_TOAST]);
   });
 
   test('shows an error toast after the first-run toast when the host cannot save the first-run flag', async () => {
     const { host, toasts } = fakeHost({ write: 'rejects' });
-    start(host);
+    start(host, Pass);
     await settleWrites();
     expect(toasts).toEqual([
       FIRST_RUN_TOAST,
@@ -179,13 +184,13 @@ describe('the Plugin entry', () => {
 
   test('claims no sidebar slot with sidebar: false', () => {
     const { host, claims } = fakeHost({ options: { sidebar: false } });
-    start(host);
+    start(host, Pass);
     expect(claims.map(placement).filter((p) => p.includes('sidebar.'))).toEqual([]);
   });
 
   test('shows a warning toast for an incorrect value and claims the sidebar footer', () => {
     const { host, claims, toasts } = fakeHost({ options: { sidebar: 'no' } });
-    start(host);
+    start(host, Pass);
     expect(toasts).toEqual([
       {
         variant: 'warning',
@@ -199,7 +204,7 @@ describe('the Plugin entry', () => {
 
   test('draws the opencode version and the opencode-tui version in the sidebar footer', async () => {
     const { host, claims } = fakeHost();
-    start(host);
+    start(host, Pass);
     const footer = findClaim(claims, 'sidebar.footer');
     const frame = await drawFrame((): JSX.Element => footer.render({ sessionID: 'ses_1' }), {
       width: 60,
@@ -210,20 +215,20 @@ describe('the Plugin entry', () => {
 
   test('claims replace on prompt.footer on the session route', () => {
     const { host, claims, setRoute } = fakeHost();
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(claims.map(placement)).toContain('replace prompt.footer');
   });
 
   test('claims no prompt.footer on the home route', () => {
     const { host, claims } = fakeHost();
-    start(host);
+    start(host, Pass);
     expect(claims.map(placement)).not.toContain('replace prompt.footer');
   });
 
   test('releases the prompt.footer claim when the route changes from session to home', () => {
     const { host, claims, released, setRoute } = fakeHost();
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     setRoute({ type: 'home' });
     expect(released.map(placement)).toEqual(['replace prompt.footer']);
@@ -236,14 +241,14 @@ describe('the Plugin entry', () => {
 
   test('claims no prompt.footer with statusLine: false', () => {
     const { host, claims, setRoute } = fakeHost({ options: { statusLine: false } });
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(claims.map(placement)).not.toContain('replace prompt.footer');
   });
 
   test('draws the Status line with the key of the command palette', async () => {
     const { host, claims, setRoute } = fakeHost();
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     const footer = findClaim(claims, 'prompt.footer');
     const frame = await drawFrame(
@@ -255,7 +260,7 @@ describe('the Plugin entry', () => {
 
   test('draws no row in sidebar.content with the empty registry of built-in Sections', async () => {
     const { host, claims } = fakeHost();
-    start(host);
+    start(host, Pass);
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
@@ -266,7 +271,7 @@ describe('the Plugin entry', () => {
 
   test('releases each claim on cleanup', () => {
     const { host, claims, released, setRoute } = fakeHost();
-    const cleanup = start(host);
+    const cleanup = start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     cleanup();
     expect(released).toEqual(claims);
@@ -274,7 +279,7 @@ describe('the Plugin entry', () => {
 
   test('registers a shadow command for session.interrupt that binds no key', () => {
     const { host, layers, setRoute } = fakeHost();
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(layers).toEqual([
       {
@@ -287,14 +292,14 @@ describe('the Plugin entry', () => {
 
   test('lets the host command run after the shadow command', () => {
     const { host, layers, setRoute } = fakeHost();
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(interruptCommand(layers).run()).toBe(false);
   });
 
   test('draws esc again to interrupt after the first press of the interrupt key', async () => {
     const { host, claims, layers, setRoute } = fakeHost({ messages: [RUNNING_REPLY] });
-    start(host);
+    start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(interruptCommand(layers).run()).toBe(false);
     const footer = findClaim(claims, 'prompt.footer');

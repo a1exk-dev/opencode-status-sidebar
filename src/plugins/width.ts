@@ -1,7 +1,7 @@
 import type { BoxRenderable } from '@opentui/core';
 import { createSignal } from 'solid-js';
 
-export type Width = {
+type Width = {
   readonly width: () => number;
   // Give it to `onSizeChange` of a box. The box then writes its width to `width`.
   readonly onSizeChange: (this: BoxRenderable) => void;

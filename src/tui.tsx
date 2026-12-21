@@ -20,7 +20,7 @@ import type { StreamedText } from './plugins/status-line/turn.ts';
 import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-line/turn.ts';
 import { TOAST_TITLE } from './toast.ts';
 
-export const PLUGIN_ID = 'a1exk-dev.opencode-tui';
+const PLUGIN_ID = 'a1exk-dev.opencode-tui';
 
 // Claims the Status line for one session. The disposal of the owner of the claim releases the claim.
 function claimStatusLine(host: Host, sessionID: string, interrupt: InterruptKey): void {
@@ -91,12 +91,8 @@ function watchStatusLine(host: Host): () => void {
   };
 }
 
-function withoutProvider(props: { readonly children: JSX.Element }): JSX.Element {
-  return props.children;
-}
-
-// `provider` gives the Plugin Context to each Section. The entry test has no Plugin Context, so it gives no provider.
-export function start(host: Host, provider: SectionProvider = withoutProvider): () => void {
+// `provider` gives the Plugin Context to each Section.
+export function start(host: Host, provider: SectionProvider): () => void {
   const options = parseOptions(host.options);
   for (const message of options.warnings) {
     host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });

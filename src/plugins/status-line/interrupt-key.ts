@@ -4,7 +4,7 @@ import type { PromptMode } from './interrupt.ts';
 import { NO_PRESSES, press, RESET_MS, settle } from './interrupt.ts';
 
 // The state of the session that the Status line shows. The shadow command reads this state at each press.
-export type PressSource = { readonly running: () => boolean; readonly mode: () => PromptMode };
+type PressSource = { readonly running: () => boolean; readonly mode: () => PromptMode };
 
 export type InterruptKey = {
   // True while the count is more than 0.

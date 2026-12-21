@@ -2,7 +2,7 @@ import type { Host } from '../../host.ts';
 import { toastFailedWrite } from '../../toast.ts';
 import type { Folded } from './section.ts';
 
-export type FoldState = {
+type FoldState = {
   readonly folded: () => Folded;
   readonly toggle: (id: string, folded: boolean) => void;
 };
