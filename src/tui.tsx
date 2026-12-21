@@ -10,8 +10,8 @@ import { builtinSections } from './plugins/sidebar/registry.ts';
 import type { SectionProvider } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
-import type { StatusColors } from './plugins/status-line/status-line.tsx';
-import { StatusLine } from './plugins/status-line/status-line.tsx';
+import type { SpeedStatsColors } from './plugins/status-line/status-line.tsx';
+import { SpeedStats } from './plugins/status-line/status-line.tsx';
 import type { StreamedText } from './plugins/status-line/turn.ts';
 import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-line/turn.ts';
 import { TOAST_TITLE } from './toast.ts';
@@ -28,9 +28,9 @@ function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRende
 }
 
 // Adds the speed stats to the right end of the Status line of one session. opencode draws the other items of the row.
-// The Plugin makes no claim on `prompt.footer.status`, so opencode draws its spinner and its interrupt text.
+// The Plugin makes no claim on `prompt.footer.status`, so opencode draws its spinner and its key hints.
 // The disposal of the owner of the claim releases the claim.
-function claimStatusLine(host: Host, sessionID: string): void {
+function appendSpeedStats(host: Host, sessionID: string): void {
   const [turn, setTurn] = createSignal(EMPTY_TURN);
   createEffect(() => {
     const messages = host.data.session.message.list(sessionID);
@@ -41,7 +41,7 @@ function claimStatusLine(host: Host, sessionID: string): void {
   };
   onCleanup(host.data.on('session.text.delta', addText));
   onCleanup(host.data.on('session.reasoning.delta', addText));
-  const colors: StatusColors = {
+  const colors: SpeedStatsColors = {
     get base() {
       return host.theme.text.base;
     },
@@ -52,18 +52,18 @@ function claimStatusLine(host: Host, sessionID: string): void {
   onCleanup(
     host.ui.slot({
       append: 'prompt.footer',
-      render: (): JSX.Element => <StatusLine turn={turn()} colors={colors} clock={Date.now} />,
+      render: (): JSX.Element => <SpeedStats turn={turn()} colors={colors} clock={Date.now} />,
     }),
   );
 }
 
 // The setup of a Plugin does not run under a Solid owner, so the route watch has its own root.
-function watchStatusLine(host: Host): () => void {
+function watchSpeedStats(host: Host): () => void {
   const dispose = createRoot((disposeRoot) => {
     createEffect(() => {
       const route = host.ui.router.current();
       if (route.type === 'session') {
-        claimStatusLine(host, route.sessionID);
+        appendSpeedStats(host, route.sessionID);
       }
     });
     return disposeRoot;
@@ -103,7 +103,7 @@ export function start(host: Host, provider: SectionProvider): () => void {
     );
   }
   if (options.statusLine) {
-    releases.push(watchStatusLine(host));
+    releases.push(watchSpeedStats(host));
   }
   return () => {
     for (const release of releases) {

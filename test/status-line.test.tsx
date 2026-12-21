@@ -3,7 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test, vi } from 'vitest';
-import { StatusLine } from '../src/plugins/status-line/status-line.tsx';
+import { SpeedStats } from '../src/plugins/status-line/status-line.tsx';
 import type { Step, Turn } from '../src/plugins/status-line/turn.ts';
 
 const colors = {
@@ -29,28 +29,49 @@ const running: Turn = {
 
 type Row = { readonly text: string; readonly fg: (column: number) => RGBA | undefined };
 
-async function drawRow(turn: Turn, width: number): Promise<Row> {
-  const t = await testRender(
-    (): JSX.Element => <StatusLine turn={turn} colors={colors} clock={() => 3500} />,
-    { width, height: 1 },
-  );
-  // The first pass gives the Status line its width. The next pass draws the items for that width.
-  await t.renderOnce();
-  await t.renderOnce();
-  const text = t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '';
-  const spans = t.captureSpans().lines[0]?.spans ?? [];
-  t.renderer.destroy();
-  const fg = (column: number): RGBA | undefined => {
-    let start = 0;
-    for (const span of spans) {
-      if (column < start + span.width) {
-        return span.fg;
-      }
-      start += span.width;
+type Draw = (width?: number) => Promise<Row>;
+
+// Renders `ui` in a row of `width` columns, and gives `steps` a function that draws the row again.
+// When `draw` gets a width, `draw` first changes the row to that width.
+async function withRow<T>(
+  ui: () => JSX.Element,
+  width: number,
+  steps: (draw: Draw) => Promise<T>,
+): Promise<T> {
+  const t = await testRender(ui, { width, height: 1 });
+  const result = await steps(async (newWidth) => {
+    if (newWidth !== undefined) {
+      t.resize(newWidth, 1);
     }
-    return undefined;
+    // The first pass gives the speed stats their width. The next pass draws the stats for that width.
+    await t.renderOnce();
+    await t.renderOnce();
+    const text = t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '';
+    const spans = t.captureSpans().lines[0]?.spans ?? [];
+    const fg = (column: number): RGBA | undefined => {
+      let start = 0;
+      for (const span of spans) {
+        if (column < start + span.width) {
+          return span.fg;
+        }
+        start += span.width;
+      }
+      return undefined;
+    };
+    return { text, fg };
+  });
+  t.renderer.destroy();
+  return result;
+}
+
+function speedStats(turn: Turn, clock: () => number = () => 3500): () => JSX.Element {
+  return function Ui(): JSX.Element {
+    return <SpeedStats turn={turn} colors={colors} clock={clock} />;
   };
-  return { text, fg };
+}
+
+async function drawRow(turn: Turn, width: number): Promise<Row> {
+  return withRow(speedStats(turn), width, (draw) => draw());
 }
 
 async function row(turn: Turn, width: number): Promise<string> {
@@ -70,22 +91,19 @@ function FooterRow(): JSX.Element {
       <text wrapMode="none" flexShrink={0}>
         ctrl+p commands
       </text>
-      <StatusLine turn={idle} colors={colors} clock={() => 3500} />
+      <SpeedStats turn={idle} colors={colors} clock={() => 3500} />
     </box>
   );
 }
 
 async function footerRows(widths: ReadonlyArray<number>): Promise<Array<string>> {
-  const t = await testRender(FooterRow, { width: widths[0] ?? 0, height: 1 });
-  const rows: Array<string> = [];
-  for (const width of widths) {
-    t.resize(width, 1);
-    await t.renderOnce();
-    await t.renderOnce();
-    rows.push(t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '');
-  }
-  t.renderer.destroy();
-  return rows;
+  return withRow(FooterRow, widths[0] ?? 0, async (draw) => {
+    const rows: Array<string> = [];
+    for (const width of widths) {
+      rows.push((await draw(width)).text);
+    }
+    return rows;
+  });
 }
 
 const LABEL = 'x'.repeat(20);
@@ -94,7 +112,7 @@ const SHORT_LABEL = 'xxxx...xxxxx';
 // At 80 columns, the left box grows to 26 columns.
 const WIDE_LABEL = `${LABEL}${' '.repeat(6)}`;
 
-describe('StatusLine', () => {
+describe('SpeedStats', () => {
   test('draws only the speed stats of the last reply when the session is idle', async () => {
     expect(await row(idle, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG 52 t/s');
   });
@@ -129,49 +147,39 @@ describe('StatusLine', () => {
     });
   });
 
-  test('drops PP on a narrow line', async () => {
+  test('drops PP on a narrow row', async () => {
     expect(await row(idle, 30)).toBe('TTFT 0.8s · TG 52 t/s');
   });
 
-  test('also drops TTFT on a narrower line, and keeps TG', async () => {
+  test('also drops TTFT on a narrower row, and keeps TG', async () => {
     expect(await row(idle, 12)).toBe('TG 52 t/s');
     expect(await row(running, 12)).toBe('TG ~50 t/s');
   });
 
-  test('draws PP and TTFT again when the line gets wider after a narrow width', async () => {
-    const t = await testRender(
-      (): JSX.Element => <StatusLine turn={idle} colors={colors} clock={() => 3500} />,
-      { width: 12, height: 1 },
-    );
-    await t.renderOnce();
-    await t.renderOnce();
-    const narrow = t.captureCharFrame().trimEnd();
-    t.resize(60, 1);
-    await t.renderOnce();
-    await t.renderOnce();
-    const wide = t.captureCharFrame().trimEnd();
-    t.renderer.destroy();
-    expect([narrow, wide]).toEqual(['TG 52 t/s', 'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s']);
+  test('draws PP and TTFT again when the row gets wider after a narrow width', async () => {
+    const rows = await withRow(speedStats(idle), 12, async (draw) => [
+      (await draw()).text,
+      (await draw(60)).text,
+    ]);
+    expect(rows).toEqual(['TG 52 t/s', 'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s']);
   });
 
   test('draws the TG estimate again on a timer while the reply runs', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let now = 3500;
-    const t = await testRender(
-      (): JSX.Element => <StatusLine turn={running} colors={colors} clock={() => now} />,
-      { width: 60, height: 1 },
+    const rows = await withRow(
+      speedStats(running, () => now),
+      60,
+      async (draw) => {
+        const before = (await draw()).text;
+        // The first step: 52 tokens in 1 s. The second step: 48 tokens in 2 s. TG is 100 tokens in 3 s.
+        now = 4500;
+        vi.advanceTimersByTime(1000);
+        return [before, (await draw()).text];
+      },
     );
-    await t.renderOnce();
-    await t.renderOnce();
-    const before = t.captureCharFrame().trimEnd();
-    // The first step: 52 tokens in 1 s. The second step: 48 tokens in 2 s. TG is 100 tokens in 3 s.
-    now = 4500;
-    vi.advanceTimersByTime(1000);
-    await t.renderOnce();
-    const after = t.captureCharFrame().trimEnd();
-    t.renderer.destroy();
     vi.useRealTimers();
-    expect([before, after]).toEqual([
+    expect(rows).toEqual([
       'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s',
       'TTFT 0.8s · PP 1.2k t/s · TG ~33 t/s',
     ]);
@@ -180,36 +188,34 @@ describe('StatusLine', () => {
   test('stops the timer when the reply ends', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const [turn, setTurn] = createSignal(running);
-    const t = await testRender(
-      (): JSX.Element => <StatusLine turn={turn()} colors={colors} clock={() => 3500} />,
-      { width: 60, height: 1 },
+    const counts = await withRow(
+      (): JSX.Element => <SpeedStats turn={turn()} colors={colors} clock={() => 3500} />,
+      60,
+      async (draw) => {
+        await draw();
+        const whileRunning = vi.getTimerCount();
+        setTurn(idle);
+        await draw();
+        return [whileRunning, vi.getTimerCount()];
+      },
     );
-    await t.renderOnce();
-    const whileRunning = vi.getTimerCount();
-    setTurn(idle);
-    await t.renderOnce();
-    const afterEnd = vi.getTimerCount();
-    t.renderer.destroy();
     vi.useRealTimers();
-    expect([whileRunning, afterEnd]).toEqual([1, 0]);
+    expect(counts).toEqual([1, 0]);
   });
 
   test('keeps its width next to a growing box in a row, as in the opencode footer row', async () => {
-    const t = await testRender(
+    const { text } = await withRow(
       (): JSX.Element => (
         <box flexDirection="row" gap={2}>
           <box flexGrow={1}>
             <text wrapMode="none">{'x'.repeat(10)}</text>
           </box>
-          <StatusLine turn={idle} colors={colors} clock={() => 3500} />
+          <SpeedStats turn={idle} colors={colors} clock={() => 3500} />
         </box>
       ),
-      { width: 60, height: 1 },
+      60,
+      (draw) => draw(),
     );
-    await t.renderOnce();
-    await t.renderOnce();
-    const text = t.captureCharFrame().split('\n')[0]?.trimEnd();
-    t.renderer.destroy();
     expect(text).toBe(`${'x'.repeat(10)}${' '.repeat(15)}TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`);
   });
 
