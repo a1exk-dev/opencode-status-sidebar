@@ -113,12 +113,12 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The tests and the build read this folder. The base plugin milestone (M3) adds `src/tui.tsx`.                 |
-| `dist/`    | The output of `bun run build`. The package ships this folder, and `./tui` in `exports` points to `dist/tui.js`. Git ignores it. |
-| `test/`    | The vitest tests.                                                                                                               |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                  |
+| Path       | Contents                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry, and only the entry reads the Plugin Context. |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `./tui` in `exports` points to `dist/tui.js`. Git ignores it.       |
+| `test/`    | The vitest tests.                                                                                                                     |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                        |
 
 ## Build
 
@@ -132,10 +132,11 @@ The build does these steps:
 
 1. It deletes the old `dist/`.
 2. It runs the Solid transform of `@opentui/solid` on each `.ts` and `.tsx` file in `src/`.
-3. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
-4. It writes the result to `dist/`, with the `.js` extension.
+3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-tui version as text.
+4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
+5. It writes the result to `dist/`, with the `.js` extension.
 
-The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
+The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
 CI does not build. The release job that the release milestone (M7) adds will build before `npm publish`, because the opencode installer runs no scripts.
 
@@ -164,3 +165,5 @@ Open a session. The Plugin must draw in the sidebar and in the Status line.
 ## Render tests
 
 `vitest.config.ts` compiles TSX with vite-plugin-solid for `@opentui/solid`. Thus a test can render a component with `testRender` from `@opentui/solid`. The render tests need Node 26.4 or newer.
+
+`@opentui/solid` imports `solid-js/dist/solid.js`. `vitest.config.ts` sets the alias `solid-js` to the same file. Without the alias, the test code and `@opentui/solid` use 2 copies of Solid, and a signal change does not draw again.
