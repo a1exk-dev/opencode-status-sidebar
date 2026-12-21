@@ -4,7 +4,13 @@ export type StatId = 'ttft' | 'pp' | 'tg';
 export type Stat = { readonly id: StatId; readonly label: string; readonly value: string };
 
 export type HintId = 'interrupt' | 'commands';
-export type Hint = { readonly id: HintId; readonly key: string; readonly action: string };
+// `armed` is true after the first press of the interrupt key: the next press stops the reply.
+export type Hint = {
+  readonly id: HintId;
+  readonly key: string;
+  readonly action: string;
+  readonly armed: boolean;
+};
 
 // The stats go on the left. The spinner and the key hints go on the right.
 export type Line = {
@@ -36,12 +42,17 @@ export function formatRate(rate: number): string {
   return Math.round(rate) < 1000 ? String(Math.round(rate)) : `${(rate / 1000).toFixed(1)}k`;
 }
 
-export function buildLine(stats: Stats, running: boolean, keys: Keys): Line {
+export function buildLine(stats: Stats, running: boolean, keys: Keys, armed: boolean): Line {
   const rate = (value: number | undefined, prefix = ''): string =>
     value === undefined ? NO_VALUE : `${prefix}${formatRate(value)} t/s`;
   const hint: Hint = running
-    ? { id: 'interrupt', key: keys.interrupt, action: 'interrupt' }
-    : { id: 'commands', key: keys.commands, action: 'commands' };
+    ? {
+        id: 'interrupt',
+        key: keys.interrupt,
+        action: armed ? 'again to interrupt' : 'interrupt',
+        armed,
+      }
+    : { id: 'commands', key: keys.commands, action: 'commands', armed: false };
   return {
     stats: [
       {

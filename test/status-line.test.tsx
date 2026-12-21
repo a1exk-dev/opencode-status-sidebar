@@ -9,6 +9,7 @@ const colors = {
   base: RGBA.fromHex('#ffffff'),
   muted: RGBA.fromHex('#808080'),
   accent: RGBA.fromHex('#ff8000'),
+  warning: RGBA.fromHex('#ffff00'),
 };
 const keys = { interrupt: 'esc', commands: 'ctrl+p' };
 
@@ -28,17 +29,36 @@ const running: Turn = {
   running: true,
 };
 
-async function row(turn: Turn, width: number): Promise<string> {
+type Row = { readonly text: string; readonly fg: (column: number) => RGBA | undefined };
+
+async function drawRow(turn: Turn, width: number, armed = false): Promise<Row> {
   const t = await testRender(
-    (): JSX.Element => <StatusLine turn={turn} keys={keys} colors={colors} clock={() => 3500} />,
+    (): JSX.Element => (
+      <StatusLine turn={turn} keys={keys} colors={colors} armed={armed} clock={() => 3500} />
+    ),
     { width, height: 1 },
   );
   // The first pass gives the Status line its width. The next pass draws the items for that width.
   await t.renderOnce();
   await t.renderOnce();
-  const frame = t.captureCharFrame();
+  const text = t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '';
+  const spans = t.captureSpans().lines[0]?.spans ?? [];
   t.renderer.destroy();
-  return frame.split('\n')[0]?.trimEnd() ?? '';
+  const fg = (column: number): RGBA | undefined => {
+    let start = 0;
+    for (const span of spans) {
+      if (column < start + span.width) {
+        return span.fg;
+      }
+      start += span.width;
+    }
+    return undefined;
+  };
+  return { text, fg };
+}
+
+async function row(turn: Turn, width: number): Promise<string> {
+  return (await drawRow(turn, width)).text;
 }
 
 describe('StatusLine', () => {
@@ -46,6 +66,16 @@ describe('StatusLine', () => {
     expect(await row(running, 60)).toBe(
       'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s         ⠋ esc interrupt',
     );
+  });
+
+  test('draws the armed interrupt hint in the warning color while the count is more than 0', async () => {
+    const { text, fg } = await drawRow(running, 70, true);
+    expect(text).toBe('TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s          ⠋ esc again to interrupt');
+    const hint = text.indexOf('esc again');
+    expect([fg(hint), fg(hint + 'esc again to interrupt'.length - 1)]).toEqual([
+      colors.warning,
+      colors.warning,
+    ]);
   });
 
   test('draws the stats and the commands hint when the session is idle', async () => {

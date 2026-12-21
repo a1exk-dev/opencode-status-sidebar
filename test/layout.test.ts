@@ -10,8 +10,8 @@ import {
 
 const keys = { interrupt: 'esc', commands: 'ctrl+p' };
 
-const running = buildLine({ ttft: 800, pp: 1200, tg: 48.3, estimate: true }, true, keys);
-const idle = buildLine({ ttft: 800, pp: 1200, tg: 52, estimate: false }, false, keys);
+const running = buildLine({ ttft: 800, pp: 1200, tg: 48.3, estimate: true }, true, keys, false);
+const idle = buildLine({ ttft: 800, pp: 1200, tg: 52, estimate: false }, false, keys, false);
 
 const ids = (line: Line): Array<string> => [
   ...line.stats.map((stat) => stat.id),
@@ -28,23 +28,34 @@ describe('buildLine', () => {
         { id: 'tg', label: 'TG', value: '~48 t/s' },
       ],
       spinner: true,
-      hints: [{ id: 'interrupt', key: 'esc', action: 'interrupt' }],
+      hints: [{ id: 'interrupt', key: 'esc', action: 'interrupt', armed: false }],
     });
   });
 
   test('gives the stats and only the commands hint when the session is idle', () => {
     expect(idle.spinner).toBe(false);
-    expect(idle.hints).toEqual([{ id: 'commands', key: 'ctrl+p', action: 'commands' }]);
+    expect(idle.hints).toEqual([
+      { id: 'commands', key: 'ctrl+p', action: 'commands', armed: false },
+    ]);
     expect(idle.stats[2]).toEqual({ id: 'tg', label: 'TG', value: '52 t/s' });
   });
 
+  test('gives the armed interrupt hint after the first press of the interrupt key', () => {
+    const armed = buildLine({ estimate: true }, true, keys, true);
+    expect(armed.hints).toEqual([
+      { id: 'interrupt', key: 'esc', action: 'again to interrupt', armed: true },
+    ]);
+  });
+
   test('shows a dash for a value that the turn does not have', () => {
-    const line = buildLine({ estimate: false }, false, keys);
+    const line = buildLine({ estimate: false }, false, keys, false);
     expect(line.stats.map((stat) => stat.value)).toEqual(['-', '-', '-']);
   });
 
   test('gives no hint for a command with no key', () => {
-    expect(buildLine({ estimate: true }, true, { interrupt: '', commands: '' }).hints).toEqual([]);
+    expect(
+      buildLine({ estimate: true }, true, { interrupt: '', commands: '' }, false).hints,
+    ).toEqual([]);
   });
 });
 
