@@ -2,71 +2,45 @@ import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js';
 import { createWidth } from '../width.ts';
-import type { Keys, Line, Segment, Tone } from './layout.ts';
-import { buildLine, fitLine, leftSegments, rightSegments, SPINNER_FRAMES } from './layout.ts';
+import type { Line, Tone } from './layout.ts';
+import { buildLine, fitLine, segments } from './layout.ts';
 import { turnStats } from './stats.ts';
 import type { Turn } from './turn.ts';
 
-const SPINNER_MS = 80;
+// The time between 2 draws of the TG estimate while a reply runs.
+const REDRAW_MS = 500;
 
 export type StatusColors = Readonly<Record<Tone, RGBA>>;
 
-function Segments(props: {
-  readonly segments: Array<Segment>;
+// The speed stats of the last turn, with no separator before the first stat.
+// `clock` gives the time in ms for the TG estimate. While a reply runs, a timer reads the clock again.
+export function StatusLine(props: {
+  readonly turn: Turn;
   readonly colors: StatusColors;
+  readonly clock: () => number;
 }): JSX.Element {
+  const measured = createWidth(Number.POSITIVE_INFINITY);
+  const [tick, setTick] = createSignal(0);
+  createEffect(() => {
+    if (!props.turn.running) {
+      return;
+    }
+    const timer = setInterval(() => setTick((count) => count + 1), REDRAW_MS);
+    onCleanup(() => clearInterval(timer));
+  });
+  const line = createMemo((): Line => {
+    tick();
+    return fitLine(buildLine(turnStats(props.turn, props.clock())), measured.width());
+  });
   return (
-    <box flexDirection="row">
-      <For each={props.segments}>
+    <box flexDirection="row" onSizeChange={measured.onSizeChange}>
+      <For each={segments(line())}>
         {(segment): JSX.Element => (
           <text wrapMode="none" fg={props.colors[segment.tone]}>
             {segment.text}
           </text>
         )}
       </For>
-    </box>
-  );
-}
-
-// 1 row: the speed stats of the last turn on the left, the spinner and the key hints on the right.
-// `armed` is true while the Plugin copy of the interrupt press count is more than 0.
-// `clock` gives the time in ms for the TG estimate. The Status line reads it again on each spinner frame.
-export function StatusLine(props: {
-  readonly turn: Turn;
-  readonly keys: Keys;
-  readonly colors: StatusColors;
-  readonly armed: boolean;
-  readonly clock: () => number;
-}): JSX.Element {
-  const measured = createWidth(Number.POSITIVE_INFINITY);
-  const [frame, setFrame] = createSignal(0);
-  createEffect(() => {
-    if (!props.turn.running) {
-      return;
-    }
-    const timer = setInterval(
-      () => setFrame((index) => (index + 1) % SPINNER_FRAMES.length),
-      SPINNER_MS,
-    );
-    onCleanup(() => clearInterval(timer));
-  });
-  const line = createMemo((): Line => {
-    frame();
-    const stats = turnStats(props.turn, props.clock());
-    return fitLine(buildLine(stats, props.turn.running, props.keys, props.armed), measured.width());
-  });
-  return (
-    <box
-      width="100%"
-      flexDirection="row"
-      justifyContent="space-between"
-      onSizeChange={measured.onSizeChange}
-    >
-      <Segments segments={leftSegments(line())} colors={props.colors} />
-      <Segments
-        segments={rightSegments(line(), SPINNER_FRAMES[frame()] ?? '')}
-        colors={props.colors}
-      />
     </box>
   );
 }

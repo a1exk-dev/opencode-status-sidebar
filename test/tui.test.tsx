@@ -1,7 +1,7 @@
 import type { Plugin } from '@opencode/plugin/tui';
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { createSignal, getOwner, untrack } from 'solid-js';
+import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import type { Host, SlotClaim as Claim } from '../src/host.ts';
@@ -12,7 +12,8 @@ import { fakeStorage, fakeToast } from './fakes.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
 type Route = ReturnType<Host['ui']['router']['current']>;
-type Layer = ReturnType<Parameters<Host['keymap']['layer']>[0]>;
+// A layer of the keymap of the Plugin Context. `Host` has no keymap, so the fake host has no keymap.
+type KeymapLayer = ReturnType<Parameters<Plugin.Context['keymap']['layer']>[0]>;
 type Message = ReturnType<Host['data']['session']['message']['list']>[number];
 
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
@@ -29,11 +30,9 @@ function fakeHost({ options = {}, messages = [] }: FakeHostInput = {}): {
   claims: Array<Claim>;
   released: Array<Claim>;
   toasts: Array<ToastOptions>;
-  layers: Array<Layer>;
   setRoute: (route: Route) => void;
 } {
   const [route, setRoute] = createSignal<Route>({ type: 'home' });
-  const layers: Array<Layer> = [];
   const claims: Array<Claim> = [];
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
@@ -53,18 +52,6 @@ function fakeHost({ options = {}, messages = [] }: FakeHostInput = {}): {
       router: { current: route },
     },
     data: { on: () => () => {}, session: { message: { list: () => [...messages] } } },
-    keymap: {
-      shortcuts: (id) => (id === 'session.interrupt' ? ['escape'] : ['ctrl+p']),
-      // Like the host, the keymap runs the factory once untracked. The host makes the layer under the owner of the
-      // caller, if there is one, and finds the keymap provider from that owner. An owner that the Plugin made has no
-      // provider, so the host then fails.
-      layer: (factory) => {
-        if (getOwner() !== null) {
-          throw new Error('Keymap.Provider is missing');
-        }
-        layers.push(untrack(factory));
-      },
-    },
     storage: {
       store: (key, input) => {
         const segment = `plugin.${plugin.id}.${key}`;
@@ -75,7 +62,7 @@ function fakeHost({ options = {}, messages = [] }: FakeHostInput = {}): {
       },
     },
   };
-  return { host, claims, released, toasts, layers, setRoute };
+  return { host, claims, released, toasts, setRoute };
 }
 
 // The entry test has no Plugin Context, so each Section draws with no provider.
@@ -83,27 +70,16 @@ function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
 }
 
-// An assistant message with no completed time: the reply runs.
-const RUNNING_REPLY: Message = {
+// An assistant message of a reply that ended: TTFT 800 ms, PP 1200 tokens in 0.8 s, and 50 tokens in 1 s.
+const COMPLETED_REPLY: Message = {
   id: 'a1',
   type: 'assistant',
-  time: { created: 0 },
+  time: { created: 0, firstToken: 800, streamed: 1800, completed: 1900 },
   agent: 'build',
   model: { id: 'model', providerID: 'local' },
   content: [],
+  tokens: { input: 900, output: 40, reasoning: 10, cache: { read: 0, write: 60 } },
 };
-
-type Command = NonNullable<Layer['commands']>[number];
-
-function interruptCommand(layers: ReadonlyArray<Layer>): Command {
-  const command = layers
-    .flatMap((layer) => layer.commands ?? [])
-    .find((c) => c.id === 'session.interrupt');
-  if (command === undefined) {
-    throw new Error('The Plugin registered no session.interrupt command.');
-  }
-  return command;
-}
 
 const placement = (claim: Claim): string =>
   Object.entries(claim)
@@ -245,17 +221,26 @@ describe('the Plugin entry', () => {
     });
   });
 
-  test('claims replace on prompt.footer on the session route', () => {
+  test('claims one append on prompt.footer and no replace on the session route', () => {
     const { host, claims, setRoute } = fakeHost();
     start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
-    expect(claims.map(placement)).toContain('replace prompt.footer');
+    expect(claims.map(placement).filter((p) => p.includes('prompt.footer'))).toEqual([
+      'append prompt.footer',
+    ]);
+  });
+
+  test('claims nothing on prompt.footer.status on the session route', () => {
+    const { host, claims, setRoute } = fakeHost();
+    start(host, Pass);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    expect(claims.map(placement).filter((p) => p.includes('prompt.footer.status'))).toEqual([]);
   });
 
   test('claims no prompt.footer on the home route', () => {
     const { host, claims } = fakeHost();
     start(host, Pass);
-    expect(claims.map(placement)).not.toContain('replace prompt.footer');
+    expect(claims.map(placement).filter((p) => p.includes('prompt.footer'))).toEqual([]);
   });
 
   test('releases the prompt.footer claim when the route changes from session to home', () => {
@@ -263,11 +248,11 @@ describe('the Plugin entry', () => {
     start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     setRoute({ type: 'home' });
-    expect(released.map(placement)).toEqual(['replace prompt.footer']);
+    expect(released.map(placement)).toEqual(['append prompt.footer']);
     expect(claims.map(placement)).toEqual([
       'replace sidebar.content',
       'replace sidebar.footer',
-      'replace prompt.footer',
+      'append prompt.footer',
     ]);
   });
 
@@ -275,19 +260,19 @@ describe('the Plugin entry', () => {
     const { host, claims, setRoute } = fakeHost({ options: { statusLine: false } });
     start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
-    expect(claims.map(placement)).not.toContain('replace prompt.footer');
+    expect(claims.map(placement).filter((p) => p.includes('prompt.footer'))).toEqual([]);
   });
 
-  test('draws the Status line with the key of the command palette', async () => {
-    const { host, claims, setRoute } = fakeHost();
+  test('draws the speed stats of the session messages in the prompt.footer claim', async () => {
+    const { host, claims, setRoute } = fakeHost({ messages: [COMPLETED_REPLY] });
     start(host, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     const footer = findClaim(claims, 'prompt.footer');
     const frame = await drawFrame(
       (): JSX.Element => footer.render({ sessionID: 'ses_1', mode: 'normal', showDetails: false }),
-      { width: 40, height: 1 },
+      { width: 60, height: 1 },
     );
-    expect(frame.trimEnd()).toBe('TTFT - · PP - · TG -     ctrl+p commands');
+    expect(frame.trimEnd()).toBe('TTFT 0.8s · PP 1.2k t/s · TG 50 t/s');
   });
 
   test('draws no row in sidebar.content with the empty registry of built-in Sections', async () => {
@@ -309,36 +294,20 @@ describe('the Plugin entry', () => {
     expect(released).toEqual(claims);
   });
 
-  test('registers a shadow command for session.interrupt that binds no key', () => {
-    const { host, layers, setRoute } = fakeHost();
-    start(host, Pass);
-    setRoute({ type: 'session', sessionID: 'ses_1' });
-    expect(layers).toEqual([
-      {
-        mode: 'global',
-        priority: 1,
-        commands: [expect.objectContaining({ id: 'session.interrupt', bind: false })],
+  test('registers no keymap layer and so no command', () => {
+    const { host, setRoute } = fakeHost();
+    const layers: Array<KeymapLayer> = [];
+    // A Plugin registers each command in a layer of the keymap of the Plugin Context.
+    const context = {
+      ...host,
+      keymap: {
+        layer: (factory: () => KeymapLayer) => {
+          layers.push(factory());
+        },
       },
-    ]);
-  });
-
-  test('lets the host command run after the shadow command', () => {
-    const { host, layers, setRoute } = fakeHost();
-    start(host, Pass);
+    };
+    start(context, Pass);
     setRoute({ type: 'session', sessionID: 'ses_1' });
-    expect(interruptCommand(layers).run()).toBe(false);
-  });
-
-  test('draws esc again to interrupt after the first press of the interrupt key', async () => {
-    const { host, claims, layers, setRoute } = fakeHost({ messages: [RUNNING_REPLY] });
-    start(host, Pass);
-    setRoute({ type: 'session', sessionID: 'ses_1' });
-    expect(interruptCommand(layers).run()).toBe(false);
-    const footer = findClaim(claims, 'prompt.footer');
-    const frame = await drawFrame(
-      (): JSX.Element => footer.render({ sessionID: 'ses_1', mode: 'normal', showDetails: true }),
-      { width: 60, height: 1 },
-    );
-    expect(frame.trimEnd()).toMatch(/esc again to interrupt$/);
+    expect(layers).toEqual([]);
   });
 });

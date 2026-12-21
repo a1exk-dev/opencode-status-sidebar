@@ -9,7 +9,6 @@ export const theme = {
     base: RGBA.fromHex('#eeeeee'),
     muted: RGBA.fromHex('#888888'),
     faint: RGBA.fromHex('#555555'),
-    feedback: { warning: { base: RGBA.fromHex('#ffff00') } },
   },
   hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
   border: { base: RGBA.fromHex('#444444') },

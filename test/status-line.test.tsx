@@ -1,17 +1,15 @@
 import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import { describe, expect, test } from 'vitest';
+import { createSignal } from 'solid-js';
+import { describe, expect, test, vi } from 'vitest';
 import { StatusLine } from '../src/plugins/status-line/status-line.tsx';
 import type { Step, Turn } from '../src/plugins/status-line/turn.ts';
 
 const colors = {
   base: RGBA.fromHex('#ffffff'),
   muted: RGBA.fromHex('#808080'),
-  accent: RGBA.fromHex('#ff8000'),
-  warning: RGBA.fromHex('#ffff00'),
 };
-const keys = { interrupt: 'esc', commands: 'ctrl+p' };
 
 // TTFT 800 ms, PP 1.2k t/s, and 52 tokens in 1 s of streaming.
 const done: Step = {
@@ -31,11 +29,9 @@ const running: Turn = {
 
 type Row = { readonly text: string; readonly fg: (column: number) => RGBA | undefined };
 
-async function drawRow(turn: Turn, width: number, armed = false): Promise<Row> {
+async function drawRow(turn: Turn, width: number): Promise<Row> {
   const t = await testRender(
-    (): JSX.Element => (
-      <StatusLine turn={turn} keys={keys} colors={colors} armed={armed} clock={() => 3500} />
-    ),
+    (): JSX.Element => <StatusLine turn={turn} colors={colors} clock={() => 3500} />,
     { width, height: 1 },
   );
   // The first pass gives the Status line its width. The next pass draws the items for that width.
@@ -62,33 +58,102 @@ async function row(turn: Turn, width: number): Promise<string> {
 }
 
 describe('StatusLine', () => {
-  test('draws the stats, the spinner, and the interrupt hint while a reply runs', async () => {
-    expect(await row(running, 60)).toBe(
-      'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s         ⠋ esc interrupt',
-    );
+  test('draws only the speed stats of the last reply when the session is idle', async () => {
+    expect(await row(idle, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG 52 t/s');
   });
 
-  test('draws the armed interrupt hint in the warning color while the count is more than 0', async () => {
-    const { text, fg } = await drawRow(running, 70, true);
-    expect(text).toBe('TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s          ⠋ esc again to interrupt');
-    const hint = text.indexOf('esc again');
-    expect([fg(hint), fg(hint + 'esc again to interrupt'.length - 1)]).toEqual([
-      colors.warning,
-      colors.warning,
-    ]);
+  test('draws a dash for each value before the first reply ends', async () => {
+    expect(await row({ steps: [], running: false }, 60)).toBe('TTFT - · PP - · TG -');
   });
 
-  test('draws the stats and the commands hint when the session is idle', async () => {
-    expect(await row(idle, 60)).toBe(
-      'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s          ctrl+p commands',
-    );
+  test('draws ~ before the TG value while the reply runs', async () => {
+    expect(await row(running, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s');
   });
 
-  test('drops the commands hint and PP on a narrow line', async () => {
+  test('draws the labels and the separators in muted and the values in base', async () => {
+    const { text, fg } = await drawRow(idle, 60);
+    const at = (part: string): RGBA | undefined => fg(text.indexOf(part));
+    expect({
+      ttftLabel: at('TTFT'),
+      ttftValue: at('0.8s'),
+      separator: at('·'),
+      ppLabel: at('PP'),
+      ppValue: at('1.2k'),
+      tgLabel: at('TG'),
+      tgValue: at('52'),
+    }).toEqual({
+      ttftLabel: colors.muted,
+      ttftValue: colors.base,
+      separator: colors.muted,
+      ppLabel: colors.muted,
+      ppValue: colors.base,
+      tgLabel: colors.muted,
+      tgValue: colors.base,
+    });
+  });
+
+  test('drops PP on a narrow line', async () => {
     expect(await row(idle, 30)).toBe('TTFT 0.8s · TG 52 t/s');
   });
 
-  test('keeps TG and the spinner on a very narrow line', async () => {
-    expect(await row(running, 26)).toBe('TG ~50 t/s ⠋ esc interrupt');
+  test('also drops TTFT on a narrower line, and keeps TG', async () => {
+    expect(await row(idle, 12)).toBe('TG 52 t/s');
+    expect(await row(running, 12)).toBe('TG ~50 t/s');
+  });
+
+  test('draws PP and TTFT again when the line gets wider after a narrow width', async () => {
+    const t = await testRender(
+      (): JSX.Element => <StatusLine turn={idle} colors={colors} clock={() => 3500} />,
+      { width: 12, height: 1 },
+    );
+    await t.renderOnce();
+    await t.renderOnce();
+    const narrow = t.captureCharFrame().trimEnd();
+    t.resize(60, 1);
+    await t.renderOnce();
+    await t.renderOnce();
+    const wide = t.captureCharFrame().trimEnd();
+    t.renderer.destroy();
+    expect([narrow, wide]).toEqual(['TG 52 t/s', 'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s']);
+  });
+
+  test('draws the TG estimate again on a timer while the reply runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let now = 3500;
+    const t = await testRender(
+      (): JSX.Element => <StatusLine turn={running} colors={colors} clock={() => now} />,
+      { width: 60, height: 1 },
+    );
+    await t.renderOnce();
+    await t.renderOnce();
+    const before = t.captureCharFrame().trimEnd();
+    // The first step: 52 tokens in 1 s. The second step: 48 tokens in 2 s. TG is 100 tokens in 3 s.
+    now = 4500;
+    vi.advanceTimersByTime(1000);
+    await t.renderOnce();
+    const after = t.captureCharFrame().trimEnd();
+    t.renderer.destroy();
+    vi.useRealTimers();
+    expect([before, after]).toEqual([
+      'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s',
+      'TTFT 0.8s · PP 1.2k t/s · TG ~33 t/s',
+    ]);
+  });
+
+  test('stops the timer when the reply ends', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const [turn, setTurn] = createSignal(running);
+    const t = await testRender(
+      (): JSX.Element => <StatusLine turn={turn()} colors={colors} clock={() => 3500} />,
+      { width: 60, height: 1 },
+    );
+    await t.renderOnce();
+    const whileRunning = vi.getTimerCount();
+    setTurn(idle);
+    await t.renderOnce();
+    const afterEnd = vi.getTimerCount();
+    t.renderer.destroy();
+    vi.useRealTimers();
+    expect([whileRunning, afterEnd]).toEqual([1, 0]);
   });
 });

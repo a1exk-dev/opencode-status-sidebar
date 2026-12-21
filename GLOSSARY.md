@@ -9,7 +9,7 @@ One foldable part of the sidebar, for example the todo list or the context windo
 _Avoid_: Sidebar plugin, widget, panel
 
 **Status line**:
-The lines below the prompt, with speed stats and key hints. Only this plugin draws its items, and no third-party **Plugin** adds to it.
+The footer row below the prompt. opencode draws the left side, the counts, the goal, the usage, and the cost. This Plugin adds only the speed stats at the right end.
 _Avoid_: Prompt footer, hint bar
 
 **Plugin**:
