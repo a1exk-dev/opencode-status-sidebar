@@ -11,7 +11,7 @@ import type { SectionProvider } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
 import type { InterruptKey } from './plugins/status-line/interrupt-key.ts';
-import { watchInterruptKey } from './plugins/status-line/interrupt-key.ts';
+import { claimPrototypeStatusLine } from './plugins/status-line/PROTOTYPE-host-footer.tsx';
 import type { PromptMode } from './plugins/status-line/interrupt.ts';
 import { formatKey } from './plugins/status-line/layout.ts';
 import type { StatusColors } from './plugins/status-line/status-line.tsx';
@@ -84,19 +84,22 @@ function claimStatusLine(host: Host, sessionID: string, interrupt: InterruptKey)
 
 // The setup of a Plugin does not run under a Solid owner, so the route watch has its own root.
 function watchStatusLine(host: Host): () => void {
-  const interrupt = watchInterruptKey(host.keymap);
+  // PROTOTYPE: no shadow interrupt command. The host draws the interrupt text.
+  const interrupt = undefined as unknown as InterruptKey;
   const dispose = createRoot((disposeRoot) => {
     createEffect(() => {
       const route = host.ui.router.current();
       if (route.type === 'session') {
-        claimStatusLine(host, route.sessionID, interrupt);
+        // PROTOTYPE: the old Status line stays in the file, unused.
+        void claimStatusLine;
+        void interrupt;
+        claimPrototypeStatusLine(host as unknown as Plugin.Context, route.sessionID);
       }
     });
     return disposeRoot;
   });
   return () => {
     dispose();
-    interrupt.dispose();
   };
 }
 

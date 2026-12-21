@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status line use cases</title>
+<meta name="claude:search" content="A board of terminal mock-ups that shows one footer row below a TUI prompt for each use case: idle, reply running, armed interrupt, subagent and shell counts, shell mode, and narrow terminals. A width control redraws each row at a chosen column count, scaled to fit the card with no sideways scroll. It looks like a set of light terminal windows on a stone ground, like a design review sheet for a command-line status bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--sub:light-dark(#5b5650,#a59f97);--brick:#c8371e;--panel:light-dark(#fff,#211e1b);--rule:light-dark(#cfcac2,#3a3530);
+--t-bg:light-dark(#fbfbfa,#121212);--t-base:light-dark(#1c1c1c,#e6e6e6);--t-muted:light-dark(#8b8b8b,#7d7d7d);--t-warn:light-dark(#b86e00,#f0a43a);--t-agent:light-dark(#2f6fe0,#6ea1ff);--t-border:light-dark(#e4e4e2,#2a2a2a);--t-dim:light-dark(#c2c2c2,#4a4a4a);--t-acc:light-dark(#7a4bd3,#b08bff);--t-int:light-dark(#3f86e6,#8fb8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 12px;font-weight:700}
+h2{font-size:22px;margin:36px 0 12px;font-weight:700}
+p{margin:0 0 12px;max-width:70ch}
+.lede{color:var(--sub)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 28px;margin:20px 0 0;padding:16px 0 0;border-top:1px solid var(--rule)}
+.legend div{flex:1 1 260px}
+.legend b{display:block}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:20px 0 0}
+.ctl span{font-weight:600;margin-right:6px}
+.ctl button{font:600 16px/1 "Schibsted Grotesk",sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl button:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.case{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:16px}
+.case h3{margin:0 0 4px;font-size:17px}
+.case .n{color:var(--brick);margin-right:8px}
+.case p{font-size:15px;color:var(--sub);margin:8px 0 0}
+.case.flag{border-color:var(--brick)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:#fff;background:var(--brick);border-radius:4px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+.fit{container-type:inline-size;overflow:hidden}
+.term{background:var(--t-bg);color:var(--t-base);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:min(15px,calc((100cqi - 26px) / (var(--cols) * 0.61)));line-height:1.45;padding:10px 12px;border-radius:6px;border:1px solid var(--t-border);white-space:pre;overflow:hidden;width:100%}
+.term .row{display:block}
+.m{color:var(--t-muted)}.b{color:var(--t-base)}.w{color:var(--t-warn)}.a{color:var(--t-agent)}.x{color:var(--t-dim)}.c{color:var(--t-acc)}.i{color:var(--t-int)}.d{color:var(--t-dim)}
+.hov{color:var(--t-base);text-decoration:underline dotted}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+code{font:14px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<h1>Status line: one row for each use case</h1>
+<p class="lede">The left side shows the key hint, or the opencode spinner and interrupt text while a reply runs. The right side shows the opencode subagent, shell, and script counts, then the speed stats. Each mock-up is the prompt bar and the footer row below it, at the width that you select.</p>
+<div class="legend">
+<div><b>Left side</b>Idle: <code>ctrl+p commands</code>. Shell mode: <code>esc exit shell mode</code>. Reply runs: the opencode spinner and <code>esc interrupt</code>, drawn by opencode.</div>
+<div><b>Right side</b>The counts with the opencode key and click, then <code>TTFT · PP · TG</code>. No goal, context usage, cost, or other key hints.</div>
+<div><b>Narrow row (proposed)</b>Drops PP, then TTFT, then the counts key, then the counts. TG and the left side stay.</div>
+</div>
+<div class="ctl" role="group" aria-label="Terminal width">
+<span>Terminal width</span>
+<button id="w140" data-w="140">140 cols</button>
+<button id="w100" data-w="100">100 cols</button>
+<button id="w80" data-w="80">80 cols</button>
+<button id="w60" data-w="60">60 cols</button>
+<button id="w44" data-w="44">44 cols</button>
+</div>
+</div>
+</section>
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<h2>Session screen</h2>
+<div class="grid" id="cases"></div>
+<h2>Edge cases: target look</h2>
+<div class="grid" id="gaps"></div>
+<h2>Home screen</h2>
+<div class="grid" id="home"></div>
+<h2>Where each part comes from</h2>
+<div>
+<table class="stack">
+<thead><tr><th>Part</th><th>Who draws it</th><th>How</th></tr></thead>
+<tbody>
+<tr><td>Spinner and interrupt text</td><td>opencode</td><td>The Plugin releases its <code>replace</code> claim on <code>prompt.footer.status</code> while the session status is <code>running</code>.</td></tr>
+<tr><td>Key hint</td><td>Plugin</td><td>A <code>replace</code> claim on <code>prompt.footer.status</code> while the session is idle.</td></tr>
+<tr><td>Counts and speed stats</td><td>Plugin</td><td>An <code>append</code> claim on <code>prompt.footer</code>. The counts copy <code>busyCounts</code> of opencode.</td></tr>
+<tr><td>/btw spinner, worktree progress</td><td>opencode</td><td>Open. The Plugin must keep these opencode items on the left. See the edge cases.</td></tr>
+<tr><td>opencode right side</td><td>Nobody</td><td>The entry <code>"-opencode.prompt.footer"</code> in <code>plugins</code> of <code>cli.json</code> turns off the built-in footer Plugin.</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin-top:12px;font-size:14px;color:var(--sub)">The model name, numbers, and counts are sample values.</p>
+</div>
+</section>
+<script>
+{
+  const W = { now: 100 };
+  const PROMPT = { agent: 'Build', model: 'Qwen4 35B-A3B Q4 llama-server', variant: 'high' };
+  const HINT_CMD = [['ctrl+p', 'b'], [' commands', 'm']];
+  const HINT_SHELL = [['esc', 'b'], [' exit shell mode', 'm']];
+  const RUN = [['@spin', 'a'], [' ', 'm'], ['esc', 'b'], [' interrupt', 'm']];
+  const ARMED = [['@spin', 'a'], [' ', 'm'], ['esc', 'w'], [' again to interrupt', 'w']];
+  const NOANIM = [['[⋯]', 'm'], [' ', 'm'], ['esc', 'b'], [' interrupt', 'm']];
+  const NONE = { ttft: '-', pp: '-', tg: '-' };
+  const DONE = { ttft: '0.8s', pp: '1.2k t/s', tg: '52 t/s' };
+  const LIVE = { ttft: '0.8s', pp: '1.2k t/s', tg: '~48 t/s' };
+  const counts = (o) => [o.scripts && `${o.scripts} script${o.scripts > 1 ? 's' : ''}`, o.subagents && `${o.subagents} subagent${o.subagents > 1 ? 's' : ''}`, o.shells && `${o.shells} shell${o.shells > 1 ? 's' : ''}`].filter(Boolean);
+
+  const cases = [
+    { t: 'New session, idle, no reply yet', l: HINT_CMD, s: NONE, c: {}, n: 'The speed stats show a dash until the first reply ends.' },
+    { t: 'Idle after a reply', l: HINT_CMD, s: DONE, c: {}, n: 'The speed stats of the last turn. TG is final, with no tilde.' },
+    { t: 'Reply starts, no token yet', l: RUN, s: NONE, c: {}, n: 'opencode draws the spinner and the interrupt text. The new turn has no stats yet.' },
+    { t: 'Reply streams', l: RUN, s: LIVE, c: {}, n: 'TG shows a live estimate with a tilde.' },
+    { t: 'First esc press: armed', l: ARMED, s: LIVE, c: {}, n: 'opencode draws "esc again to interrupt" in the warning color with a short flash, for 5 seconds.' },
+    { t: 'Reply runs with subagents', l: RUN, s: LIVE, c: { subagents: 2 }, n: 'The counts come first on the right, with the opencode key. A click on the counts opens the subagent picker.' },
+    { t: 'Idle with a background shell and a script', l: HINT_CMD, s: DONE, c: { scripts: 1, shells: 1 }, n: 'The counts stay while jobs run, also when the session is idle.' },
+    { t: 'All counts, mouse on the counts', l: RUN, s: LIVE, c: { scripts: 1, subagents: 3, shells: 2 }, hover: true, n: 'The counts text changes from the muted color to the base color on hover, as in opencode.' },
+    { t: 'Shell mode, idle', l: HINT_SHELL, s: DONE, c: {}, n: 'After "!" in an empty prompt. The hint replaces "ctrl+p commands".' },
+    { t: 'Shell mode while a reply runs', l: RUN, s: LIVE, c: {}, n: 'The running state wins on the left, as in opencode.' },
+    { t: 'Animations off in the config', l: NOANIM, s: LIVE, c: {}, n: 'With "animations": false, opencode draws [⋯] in place of the spinner.' },
+  ];
+
+  const gaps = [
+    { t: 'Side question with /btw while idle', l: [['@brl', 'i'], [' /btw', 'i']], s: DONE, c: {}, tag: 'Needs research', n: 'While a /btw answer is pending, the left side shows only the opencode "⠋ /btw" spinner. The key hint is hidden, as in the worktree cases. Open: the idle replace claim also removes the /btw claim, so the Plugin must find another claim or read the pending state.' },
+    { t: 'Worktree move in progress', l: [['   ', 'm'], ['@brl', 'c'], [' Creating worktree', 'c'], ['...', 'm']], s: DONE, c: {}, tag: 'Needs research', n: 'opencode draws the move progress in place of the left side, as for a running reply. The key hint is hidden. The Plugin gives the left side back to opencode while the move runs. Open: how the Plugin sees that a move runs.' },
+    { t: 'New worktree pending', l: [['   ', 'm'], ['(new worktree)', 'c']], s: DONE, c: {}, tag: 'Needs research', n: 'opencode draws "(new worktree)" in place of the left side until the first prompt goes out. The key hint is hidden. Same open point as the worktree move.' },
+    { t: 'Side panel has the focus', l: HINT_CMD, s: DONE, c: {}, dim: true, tag: 'Needs research', n: 'opencode dims its key hints while the session does not own the input. The Plugin dims "ctrl+p commands" the same way. The counts and the speed stats do not dim. Open: how the Plugin reads the input owner.' },
+    { t: 'opencode footer Plugin turned off', l: RUN, s: LIVE, c: { subagents: 2 }, tag: 'Needs research', n: 'The row is the same as S6: the counts show 1 time, with no goal, usage, or cost. Open: whether the Plugin can turn off "opencode.prompt.footer" itself. Else the README tells the user to add "-opencode.prompt.footer" to cli.json.' },
+  ];
+
+  const home = [
+    { t: 'Home screen', homeRow: true, n: 'No change. The Plugin claims nothing on the home route, so opencode draws its own footer.' },
+  ];
+
+  const frames = (() => {
+    const n = 8, out = [];
+    const seq = [...Array(n).keys(), ...[...Array(n - 2).keys()].map((i) => n - 2 - i)];
+    for (const p of seq) out.push([...Array(n)].map((_, i) => (Math.abs(i - p) <= 1 ? '■' : '⬝')).join(''));
+    return out;
+  })();
+  const BRL = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  let frame = 0;
+
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const span = (text, cls) => `<span class="${cls}">${esc(text)}</span>`;
+  const len = (segs) => segs.reduce((n, [t]) => n + (t === '@spin' ? 8 : t === '@brl' ? 1 : [...t].length), 0);
+
+  function rightSegs(k, keep, hover) {
+    const parts = [];
+    const live = counts(k.c);
+    if (live.length && keep.counts) {
+      const seg = [];
+      if (keep.key) seg.push(['down ', 'b']);
+      seg.push([live.join(' · '), hover ? 'hov' : 'm']);
+      parts.push(seg);
+    }
+    const stats = [];
+    if (keep.ttft) stats.push([['TTFT ', 'm'], [k.s.ttft, 'b']]);
+    if (keep.pp) stats.push([['PP ', 'm'], [k.s.pp, 'b']]);
+    stats.push([['TG ', 'm'], [k.s.tg, 'b']]);
+    parts.push(stats.flatMap((s, i) => (i ? [[' · ', 'm'], ...s] : s)));
+    return parts.flatMap((p, i) => (i ? [[' · ', 'm'], ...p] : p));
+  }
+
+  function fit(k, width) {
+    const keep = { pp: true, ttft: true, key: true, counts: true };
+    for (const id of ['pp', 'ttft', 'key', 'counts']) {
+      if (len(k.l) + 2 + len(rightSegs(k, keep)) <= width) break;
+      keep[id] = false;
+    }
+    return rightSegs(k, keep, k.hover);
+  }
+
+  const glyph = (t) => (t === '@spin' ? frames[frame] : t === '@brl' ? BRL[frame % BRL.length] : t);
+  const draw = (segs, dim) => segs.map(([t, c]) => span(glyph(t), dim ? 'd' : c)).join('');
+
+  function footer(k, width) {
+    const inner = width - 4;
+    if (k.homeRow) {
+      const l = [['~/Projects/opencode-tui:develop', 'm']];
+      const r = [['tab ', 'b'], ['agents', 'm'], ['  ', 'm'], ['ctrl+p ', 'b'], ['commands', 'm']];
+      return draw(l) + ' '.repeat(Math.max(1, inner - len(l) - len(r))) + draw(r);
+    }
+    const mid = k.mid ? [...k.mid, ['  ', 'm']] : [];
+    const r = fit(k, inner - len(mid));
+    const gap = Math.max(2, inner - len(k.l) - len(mid) - len(r));
+    return draw(k.l, k.dim) + ' '.repeat(gap) + draw(mid) + draw(r);
+  }
+
+  function prompt(width) {
+    const inner = width - 4;
+    const meta = `${PROMPT.agent} · ${PROMPT.model} · ${PROMPT.variant}`;
+    const cut = [...meta].slice(0, inner - 3).join('');
+    return [
+      `${span('┃', 'a')}`,
+      `${span('┃', 'a')}  ${span(cut.split(' · ')[0], 'a')}${span(cut.slice(cut.indexOf(' · ')), 'm')}`,
+      `${span('╹' + '▀'.repeat(inner - 1), 'x')}`,
+    ];
+  }
+
+  function card(k, i, prefix) {
+    const rows = [...prompt(W.now), footer(k, W.now)].map((r) => `<span class="row">  ${r}</span>`).join('');
+    return `<article class="case${k.tag ? ' flag' : ''}"><h3><span class="n">${prefix}${i + 1}</span>${esc(k.t)}${k.tag ? `<span class="tag">${esc(k.tag)}</span>` : ''}</h3><div class="fit"><div class="term" style="--cols:${W.now + 2}">${rows}</div></div><p>${esc(k.n)}</p></article>`;
+  }
+
+  function render() {
+    document.getElementById('cases').innerHTML = cases.map((k, i) => card(k, i, 'S')).join('');
+    document.getElementById('gaps').innerHTML = gaps.map((k, i) => card(k, i, 'G')).join('');
+    document.getElementById('home').innerHTML = home.map((k, i) => card(k, i, 'H')).join('');
+    for (const b of document.querySelectorAll('.ctl button')) b.setAttribute('aria-pressed', String(Number(b.dataset.w) === W.now));
+  }
+
+  for (const b of document.querySelectorAll('.ctl button')) {
+    b.addEventListener('click', () => {
+      W.now = Number(b.dataset.w);
+      try { localStorage.setItem('footer-width', String(W.now)); } catch {}
+      render();
+    });
+  }
+  try { const v = Number(localStorage.getItem('footer-width')); if (v) W.now = v; } catch {}
+  render();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => { frame = (frame + 1) % frames.length; render(); }, 120);
+  }
+}
+</script>
+</body>
+</html>
