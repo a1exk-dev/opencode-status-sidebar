@@ -1,6 +1,8 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
+import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import type { RawOptions } from '../src/options.ts';
@@ -9,6 +11,7 @@ import plugin, { start } from '../src/tui.tsx';
 
 type Claim = Parameters<Host['ui']['slot']>[0];
 type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
+type Route = ReturnType<Host['ui']['router']['current']>;
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 // Later tickets add the members that they use, for example the router and storage.store.
@@ -17,7 +20,9 @@ function fakeHost(options: RawOptions = {}): {
   claims: Array<Claim>;
   released: Array<Claim>;
   toasts: Array<ToastOptions>;
+  setRoute: (route: Route) => void;
 } {
+  const [route, setRoute] = createSignal<Route>({ type: 'home' });
   const claims: Array<Claim> = [];
   const released: Array<Claim> = [];
   const toasts: Array<ToastOptions> = [];
@@ -36,9 +41,16 @@ function fakeHost(options: RawOptions = {}): {
           toasts.push(toast);
         },
       },
+      router: { current: route },
+    },
+    data: { on: () => () => {}, session: { message: { list: () => [] } } },
+    keymap: { shortcuts: (id) => (id === 'session.interrupt' ? ['escape'] : ['ctrl+p']) },
+    theme: {
+      text: { base: RGBA.fromHex('#ffffff'), muted: RGBA.fromHex('#808080') },
+      hue: { accent: { 500: RGBA.fromHex('#ff8000') } },
     },
   };
-  return { host, claims, released, toasts };
+  return { host, claims, released, toasts, setRoute };
 }
 
 const placement = (claim: Claim): string =>
@@ -104,9 +116,57 @@ describe('the Plugin entry', () => {
     expect(frame.split('\n')[0]?.trimEnd()).toBe(`opencode: 2.5.1 │ opencode-tui: ${pkg.version}`);
   });
 
+  test('claims replace on prompt.footer on the session route', () => {
+    const { host, claims, setRoute } = fakeHost();
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    expect(claims.map(placement)).toContain('replace prompt.footer');
+  });
+
+  test('claims no prompt.footer on the home route', () => {
+    const { host, claims } = fakeHost();
+    start(host);
+    expect(claims.map(placement)).not.toContain('replace prompt.footer');
+  });
+
+  test('releases the prompt.footer claim when the route changes from session to home', () => {
+    const { host, claims, released, setRoute } = fakeHost();
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    setRoute({ type: 'home' });
+    expect(released.map(placement)).toEqual(['replace prompt.footer']);
+    expect(claims.map(placement)).toEqual(['append sidebar.footer', 'replace prompt.footer']);
+  });
+
+  test('claims no prompt.footer with statusLine: false', () => {
+    const { host, claims, setRoute } = fakeHost({ statusLine: false });
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    expect(claims.map(placement)).not.toContain('replace prompt.footer');
+  });
+
+  test('draws the Status line with the key of the command palette', async () => {
+    const { host, claims, setRoute } = fakeHost();
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    const footer = claims.find(
+      (c): c is Extract<Claim, { replace: 'prompt.footer' }> => c.replace === 'prompt.footer',
+    );
+    const t = await testRender(
+      (): JSX.Element => footer?.render({ sessionID: 'ses_1', mode: 'normal', showDetails: false }),
+      { width: 40, height: 1 },
+    );
+    await t.renderOnce();
+    await t.renderOnce();
+    const frame = t.captureCharFrame();
+    t.renderer.destroy();
+    expect(frame.trimEnd()).toBe('TTFT - · PP - · TG -     ctrl+p commands');
+  });
+
   test('releases each claim on cleanup', () => {
-    const { host, claims, released } = fakeHost();
+    const { host, claims, released, setRoute } = fakeHost();
     const cleanup = start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
     cleanup();
     expect(released).toEqual(claims);
   });
