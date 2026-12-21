@@ -7,6 +7,7 @@
 - Change the package to export `./dist/tui.js` and ship only `dist`, so that opencode draws the Plugin after an npm install ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
 - Change the peers `@opentui/core`, `@opentui/solid`, and `solid-js` to optional ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
 - Replace the opencode sidebar Sections and the opencode `<directory>:<branch>` row by default, so that a user needs no `-opencode.sidebar.*` entry in `cli.json` ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
+- Change the Status line to add only TTFT, PP, and TG at the right end of the opencode footer row. opencode now draws its spinner, its key hints, the counts, the goal, the usage, and the cost again ([#68](https://github.com/a1exk-dev/opencode-tui/pull/68)) (Aliaksandr Katkou)
 
 ### Added
 
@@ -29,6 +30,7 @@
 ### Removed
 
 - Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
+- Remove the spinner, the key hints, and the shadow `session.interrupt` command of the Status line, because opencode draws its own spinner and key hints ([#68](https://github.com/a1exk-dev/opencode-tui/pull/68)) (Aliaksandr Katkou)
 
 ### Fixed
 

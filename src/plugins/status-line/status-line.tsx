@@ -2,71 +2,64 @@ import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js';
 import { createWidth } from '../width.ts';
-import type { Keys, Line, Segment, Tone } from './layout.ts';
-import { buildLine, fitLine, leftSegments, rightSegments, SPINNER_FRAMES } from './layout.ts';
+import type { Stat, Tone } from './layout.ts';
+import { fitStats, formatStats, minStatsWidth, statsWidth, toSegments } from './layout.ts';
 import { turnStats } from './stats.ts';
 import type { Turn } from './turn.ts';
 
-const SPINNER_MS = 80;
+// The time between 2 draws of the TG estimate while a reply runs.
+const REDRAW_MS = 500;
 
-export type StatusColors = Readonly<Record<Tone, RGBA>>;
+export type SpeedStatsColors = Readonly<Record<Tone, RGBA>>;
 
-function Segments(props: {
-  readonly segments: Array<Segment>;
-  readonly colors: StatusColors;
-}): JSX.Element {
-  return (
-    <box flexDirection="row">
-      <For each={props.segments}>
-        {(segment): JSX.Element => (
-          <text wrapMode="none" fg={props.colors[segment.tone]}>
-            {segment.text}
-          </text>
-        )}
-      </For>
-    </box>
-  );
-}
+// Much larger than the `flexShrink={1}` of the opencode items, also when the opencode items are 100 times wider than the
+// speed stats. A value less than 1 does not work: Yoga then divides only a part of the shrink.
+const SHRINK_FIRST = 10_000;
 
-// 1 row: the speed stats of the last turn on the left, the spinner and the key hints on the right.
-// `armed` is true while the Plugin copy of the interrupt press count is more than 0.
-// `clock` gives the time in ms for the TG estimate. The Status line reads it again on each spinner frame.
-export function StatusLine(props: {
+// The speed stats of the last turn, with no separator before the first stat.
+// `clock` gives the time in ms for the TG estimate. While a reply runs, a timer reads the clock again.
+export function SpeedStats(props: {
   readonly turn: Turn;
-  readonly keys: Keys;
-  readonly colors: StatusColors;
-  readonly armed: boolean;
+  readonly colors: SpeedStatsColors;
   readonly clock: () => number;
 }): JSX.Element {
   const measured = createWidth(Number.POSITIVE_INFINITY);
-  const [frame, setFrame] = createSignal(0);
+  const [tick, setTick] = createSignal(0);
   createEffect(() => {
     if (!props.turn.running) {
       return;
     }
-    const timer = setInterval(
-      () => setFrame((index) => (index + 1) % SPINNER_FRAMES.length),
-      SPINNER_MS,
-    );
+    const timer = setInterval(() => setTick((count) => count + 1), REDRAW_MS);
     onCleanup(() => clearInterval(timer));
   });
-  const line = createMemo((): Line => {
-    frame();
-    const stats = turnStats(props.turn, props.clock());
-    return fitLine(buildLine(stats, props.turn.running, props.keys, props.armed), measured.width());
+  const allStats = createMemo((): Array<Stat> => {
+    tick();
+    return formatStats(turnStats(props.turn, props.clock()));
   });
+  const shownStats = createMemo((): Array<Stat> => fitStats(allStats(), measured.width()));
+  // The outer box has the width of all stats, and it shrinks when the row is narrower. Its width thus does not depend
+  // on the stats that `fitStats` keeps. The left box of the opencode footer row has `flexGrow`. Next to that left box,
+  // a box with the width of its content shrinks to 0.
+  // The left box of the opencode row also has `flexShrink={1}`. Yoga divides the shrink in the ratio of `flexShrink`
+  // times the width. With `SHRINK_FIRST`, the outer box thus takes almost all of the shrink. The outer box gets the
+  // free width after the opencode items and the gaps. The left box shrinks only when the outer box has the width of TG.
   return (
     <box
-      width="100%"
-      flexDirection="row"
-      justifyContent="space-between"
+      width={statsWidth(allStats())}
+      maxWidth="100%"
+      minWidth={minStatsWidth(allStats())}
+      flexShrink={SHRINK_FIRST}
       onSizeChange={measured.onSizeChange}
     >
-      <Segments segments={leftSegments(line())} colors={props.colors} />
-      <Segments
-        segments={rightSegments(line(), SPINNER_FRAMES[frame()] ?? '')}
-        colors={props.colors}
-      />
+      <box flexDirection="row">
+        <For each={toSegments(shownStats())}>
+          {(segment): JSX.Element => (
+            <text wrapMode="none" fg={props.colors[segment.tone]}>
+              {segment.text}
+            </text>
+          )}
+        </For>
+      </box>
     </box>
   );
 }

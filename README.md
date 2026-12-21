@@ -28,7 +28,7 @@ To give options, write the Plugin entry in the object form.
 | ------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidebar`     | `true` (default), `false`         | Draws the Sections of the Plugin and the versions footer in the sidebar. `false` removes the two and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
 | `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar Sections and the opencode directory row. `"append"` keeps them together with the Sections and the versions footer of the Plugin.               |
-| `statusLine`  | `true` (default), `false`         | Draws the Status line below the prompt.                                                                                                                                               |
+| `statusLine`  | `true` (default), `false`         | Adds the speed stats TTFT, PP, and TG at the right end of the Status line below the prompt.                                                                                           |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -40,7 +40,13 @@ This example keeps the opencode sidebar Sections and the opencode directory row:
 }
 ```
 
-This example turns off the Status line:
+opencode draws the other items of the Status line, for example its spinner and its key hints `shift+tab agents` and `ctrl+p commands`. To give the speed stats more space, turn off the opencode key hints with the "Shortcut hints" setting. As an alternative, add this entry to `cli.json`:
+
+```json
+{ "prompt": { "hints": false } }
+```
+
+This example turns off the speed stats of the Plugin:
 
 ```json
 {

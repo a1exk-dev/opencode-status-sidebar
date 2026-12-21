@@ -1,17 +1,15 @@
 import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import { describe, expect, test } from 'vitest';
-import { StatusLine } from '../src/plugins/status-line/status-line.tsx';
+import { createSignal } from 'solid-js';
+import { describe, expect, test, vi } from 'vitest';
+import { SpeedStats } from '../src/plugins/status-line/status-line.tsx';
 import type { Step, Turn } from '../src/plugins/status-line/turn.ts';
 
 const colors = {
   base: RGBA.fromHex('#ffffff'),
   muted: RGBA.fromHex('#808080'),
-  accent: RGBA.fromHex('#ff8000'),
-  warning: RGBA.fromHex('#ffff00'),
 };
-const keys = { interrupt: 'esc', commands: 'ctrl+p' };
 
 // TTFT 800 ms, PP 1.2k t/s, and 52 tokens in 1 s of streaming.
 const done: Step = {
@@ -31,64 +29,215 @@ const running: Turn = {
 
 type Row = { readonly text: string; readonly fg: (column: number) => RGBA | undefined };
 
-async function drawRow(turn: Turn, width: number, armed = false): Promise<Row> {
-  const t = await testRender(
-    (): JSX.Element => (
-      <StatusLine turn={turn} keys={keys} colors={colors} armed={armed} clock={() => 3500} />
-    ),
-    { width, height: 1 },
-  );
-  // The first pass gives the Status line its width. The next pass draws the items for that width.
-  await t.renderOnce();
-  await t.renderOnce();
-  const text = t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '';
-  const spans = t.captureSpans().lines[0]?.spans ?? [];
-  t.renderer.destroy();
-  const fg = (column: number): RGBA | undefined => {
-    let start = 0;
-    for (const span of spans) {
-      if (column < start + span.width) {
-        return span.fg;
-      }
-      start += span.width;
+type Draw = (width?: number) => Promise<Row>;
+
+// Renders `ui` in a row of `width` columns, and gives `steps` a function that draws the row again.
+// When `draw` gets a width, `draw` first changes the row to that width.
+async function withRow<T>(
+  ui: () => JSX.Element,
+  width: number,
+  steps: (draw: Draw) => Promise<T>,
+): Promise<T> {
+  const t = await testRender(ui, { width, height: 1 });
+  const result = await steps(async (newWidth) => {
+    if (newWidth !== undefined) {
+      t.resize(newWidth, 1);
     }
-    return undefined;
+    // The first pass gives the speed stats their width. The next pass draws the stats for that width.
+    await t.renderOnce();
+    await t.renderOnce();
+    const text = t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '';
+    const spans = t.captureSpans().lines[0]?.spans ?? [];
+    const fg = (column: number): RGBA | undefined => {
+      let start = 0;
+      for (const span of spans) {
+        if (column < start + span.width) {
+          return span.fg;
+        }
+        start += span.width;
+      }
+      return undefined;
+    };
+    return { text, fg };
+  });
+  t.renderer.destroy();
+  return result;
+}
+
+function speedStats(turn: Turn, clock: () => number = () => 3500): () => JSX.Element {
+  return function Ui(): JSX.Element {
+    return <SpeedStats turn={turn} colors={colors} clock={clock} />;
   };
-  return { text, fg };
+}
+
+async function drawRow(turn: Turn, width: number): Promise<Row> {
+  return withRow(speedStats(turn), width, (draw) => draw());
 }
 
 async function row(turn: Turn, width: number): Promise<string> {
   return (await drawRow(turn, width)).text;
 }
 
-describe('StatusLine', () => {
-  test('draws the stats, the spinner, and the interrupt hint while a reply runs', async () => {
-    expect(await row(running, 60)).toBe(
-      'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s         ⠋ esc interrupt',
-    );
+// A copy of the opencode 2.5.1 footer row (`packages/tui/src/component/prompt/index.tsx:2098-2108`). The left box
+// holds a 20-column location label. The opencode footer items are 15 columns wide and do not shrink.
+function FooterRow(): JSX.Element {
+  return (
+    <box width="100%" flexDirection="row" justifyContent="space-between" gap={2}>
+      <box flexGrow={1} flexShrink={1} minWidth={0}>
+        <text wrapMode="none" truncate flexGrow={1} flexShrink={1}>
+          {'x'.repeat(20)}
+        </text>
+      </box>
+      <text wrapMode="none" flexShrink={0}>
+        ctrl+p commands
+      </text>
+      <SpeedStats turn={idle} colors={colors} clock={() => 3500} />
+    </box>
+  );
+}
+
+async function footerRows(widths: ReadonlyArray<number>): Promise<Array<string>> {
+  return withRow(FooterRow, widths[0] ?? 0, async (draw) => {
+    const rows: Array<string> = [];
+    for (const width of widths) {
+      rows.push((await draw(width)).text);
+    }
+    return rows;
+  });
+}
+
+const LABEL = 'x'.repeat(20);
+// opencode truncates the label in the middle.
+const SHORT_LABEL = 'xxxx...xxxxx';
+// At 80 columns, the left box grows to 26 columns.
+const WIDE_LABEL = `${LABEL}${' '.repeat(6)}`;
+
+describe('SpeedStats', () => {
+  test('draws only the speed stats of the last reply when the session is idle', async () => {
+    expect(await row(idle, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG 52 t/s');
   });
 
-  test('draws the armed interrupt hint in the warning color while the count is more than 0', async () => {
-    const { text, fg } = await drawRow(running, 70, true);
-    expect(text).toBe('TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s          ⠋ esc again to interrupt');
-    const hint = text.indexOf('esc again');
-    expect([fg(hint), fg(hint + 'esc again to interrupt'.length - 1)]).toEqual([
-      colors.warning,
-      colors.warning,
-    ]);
+  test('draws a dash for each value before the first reply ends', async () => {
+    expect(await row({ steps: [], running: false }, 60)).toBe('TTFT - · PP - · TG -');
   });
 
-  test('draws the stats and the commands hint when the session is idle', async () => {
-    expect(await row(idle, 60)).toBe(
-      'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s          ctrl+p commands',
-    );
+  test('draws ~ before the TG value while the reply runs', async () => {
+    expect(await row(running, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s');
   });
 
-  test('drops the commands hint and PP on a narrow line', async () => {
+  test('draws the labels and the separators in muted and the values in base', async () => {
+    const { text, fg } = await drawRow(idle, 60);
+    const at = (part: string): RGBA | undefined => fg(text.indexOf(part));
+    expect({
+      ttftLabel: at('TTFT'),
+      ttftValue: at('0.8s'),
+      separator: at('·'),
+      ppLabel: at('PP'),
+      ppValue: at('1.2k'),
+      tgLabel: at('TG'),
+      tgValue: at('52'),
+    }).toEqual({
+      ttftLabel: colors.muted,
+      ttftValue: colors.base,
+      separator: colors.muted,
+      ppLabel: colors.muted,
+      ppValue: colors.base,
+      tgLabel: colors.muted,
+      tgValue: colors.base,
+    });
+  });
+
+  test('drops PP on a narrow row', async () => {
     expect(await row(idle, 30)).toBe('TTFT 0.8s · TG 52 t/s');
   });
 
-  test('keeps TG and the spinner on a very narrow line', async () => {
-    expect(await row(running, 26)).toBe('TG ~50 t/s ⠋ esc interrupt');
+  test('also drops TTFT on a narrower row, and keeps TG', async () => {
+    expect(await row(idle, 12)).toBe('TG 52 t/s');
+    expect(await row(running, 12)).toBe('TG ~50 t/s');
+  });
+
+  test('draws PP and TTFT again when the row gets wider after a narrow width', async () => {
+    const rows = await withRow(speedStats(idle), 12, async (draw) => [
+      (await draw()).text,
+      (await draw(60)).text,
+    ]);
+    expect(rows).toEqual(['TG 52 t/s', 'TTFT 0.8s · PP 1.2k t/s · TG 52 t/s']);
+  });
+
+  test('draws the TG estimate again on a timer while the reply runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let now = 3500;
+    const rows = await withRow(
+      speedStats(running, () => now),
+      60,
+      async (draw) => {
+        const before = (await draw()).text;
+        // The first step: 52 tokens in 1 s. The second step: 48 tokens in 2 s. TG is 100 tokens in 3 s.
+        now = 4500;
+        vi.advanceTimersByTime(1000);
+        return [before, (await draw()).text];
+      },
+    );
+    vi.useRealTimers();
+    expect(rows).toEqual([
+      'TTFT 0.8s · PP 1.2k t/s · TG ~50 t/s',
+      'TTFT 0.8s · PP 1.2k t/s · TG ~33 t/s',
+    ]);
+  });
+
+  test('stops the timer when the reply ends', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const [turn, setTurn] = createSignal(running);
+    const counts = await withRow(
+      (): JSX.Element => <SpeedStats turn={turn()} colors={colors} clock={() => 3500} />,
+      60,
+      async (draw) => {
+        await draw();
+        const whileRunning = vi.getTimerCount();
+        setTurn(idle);
+        await draw();
+        return [whileRunning, vi.getTimerCount()];
+      },
+    );
+    vi.useRealTimers();
+    expect(counts).toEqual([1, 0]);
+  });
+
+  test('keeps its width next to a growing box in a row, as in the opencode footer row', async () => {
+    const { text } = await withRow(
+      (): JSX.Element => (
+        <box flexDirection="row" gap={2}>
+          <box flexGrow={1}>
+            <text wrapMode="none">{'x'.repeat(10)}</text>
+          </box>
+          <SpeedStats turn={idle} colors={colors} clock={() => 3500} />
+        </box>
+      ),
+      60,
+      (draw) => draw(),
+    );
+    expect(text).toBe(`${'x'.repeat(10)}${' '.repeat(15)}TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`);
+  });
+
+  test('drops PP in a narrow footer row, and the opencode items keep their width', async () => {
+    // The free width is 60 - 20 - 15 - 2 gaps of 2 = 21 columns.
+    expect(await footerRows([60])).toEqual([`${LABEL}  ctrl+p commands  TTFT 0.8s · TG 52 t/s`]);
+  });
+
+  test('also drops TTFT in a narrower footer row, and keeps TG', async () => {
+    // The free width is 11 columns.
+    expect(await footerRows([50])).toEqual([`${LABEL}  ctrl+p commands  TG 52 t/s`]);
+  });
+
+  test('keeps TG when the free width is less than the width of TG, and the left box shrinks', async () => {
+    expect(await footerRows([40])).toEqual([`${SHORT_LABEL}  ctrl+p commands  TG 52 t/s`]);
+  });
+
+  test('draws PP and TTFT again when the footer row gets wider after a narrow width', async () => {
+    expect(await footerRows([80, 40, 80])).toEqual([
+      `${WIDE_LABEL}  ctrl+p commands  TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`,
+      `${SHORT_LABEL}  ctrl+p commands  TG 52 t/s`,
+      `${WIDE_LABEL}  ctrl+p commands  TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`,
+    ]);
   });
 });
