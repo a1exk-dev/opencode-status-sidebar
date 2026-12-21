@@ -17,8 +17,8 @@ describe('foldState', () => {
     expect(toasts).toEqual([
       {
         variant: 'error',
-        title: 'opencode-tui',
-        message: 'opencode-tui did not save the fold state.',
+        title: 'opencode-status-sidebar',
+        message: 'opencode-status-sidebar did not save the fold state.',
       },
     ]);
   });

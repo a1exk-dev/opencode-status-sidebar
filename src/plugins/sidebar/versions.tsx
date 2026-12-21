@@ -5,7 +5,7 @@ import { createWidth } from '../width.ts';
 
 export type Versions = {
   readonly opencode: string;
-  readonly opencodeTui: string;
+  readonly statusSidebar: string;
 };
 
 // The labels use `muted`, the versions and the Theme name use `base`, and the separator uses `faint`.
@@ -27,18 +27,19 @@ const lineWidth = (line: FooterLine): number =>
   line.reduce((sum, segment) => sum + segment.text.length, 0);
 
 // 1 row when the row fits the width, else 1 row for each version. The Theme name stays with the
-// opencode-tui version.
+// opencode-status-sidebar version. The label is `status-sidebar`, because the full name does not fit the 38 columns
+// of the opencode sidebar footer.
 export function versionLines(versions: Versions, width: number): Array<FooterLine> {
   const opencode: FooterLine = [
     { text: 'opencode: ', tone: 'muted' },
     { text: versions.opencode, tone: 'base' },
   ];
-  const opencodeTui: FooterLine = [
-    { text: 'opencode-tui: ', tone: 'muted' },
-    { text: `${versions.opencodeTui}, ${THEME_NAME}`, tone: 'base' },
+  const statusSidebar: FooterLine = [
+    { text: 'status-sidebar: ', tone: 'muted' },
+    { text: `${versions.statusSidebar}, ${THEME_NAME}`, tone: 'base' },
   ];
-  const row: FooterLine = [...opencode, SEPARATOR, ...opencodeTui];
-  return lineWidth(row) <= width ? [row] : [opencode, opencodeTui];
+  const row: FooterLine = [...opencode, SEPARATOR, ...statusSidebar];
+  return lineWidth(row) <= width ? [row] : [opencode, statusSidebar];
 }
 
 // The footer reads each color from `theme` when it draws, so a change of the opencode theme changes the colors.

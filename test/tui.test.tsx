@@ -104,9 +104,9 @@ function findClaim<Path extends 'sidebar.content' | 'sidebar.footer' | 'prompt.f
 }
 
 describe('the Plugin entry', () => {
-  test('has the id a1exk-dev.opencode-tui', () => {
+  test('has the id a1exk-dev.opencode-status-sidebar', () => {
     const definition: Plugin.Definition = plugin;
-    expect(definition.id).toBe('a1exk-dev.opencode-tui');
+    expect(definition.id).toBe('a1exk-dev.opencode-status-sidebar');
   });
 
   test('has an id that the host accepts in a storage file name', () => {
@@ -140,7 +140,7 @@ describe('the Plugin entry', () => {
     expect(toasts).toEqual([
       {
         variant: 'warning',
-        title: 'opencode-tui',
+        title: 'opencode-status-sidebar',
         message: '"sidebarMode" must be "replace" or "append". The Plugin uses "replace".',
       },
     ]);
@@ -155,7 +155,7 @@ describe('the Plugin entry', () => {
     expect(toasts).toEqual([
       {
         variant: 'warning',
-        title: 'opencode-tui',
+        title: 'opencode-status-sidebar',
         message: '"sidebar" is false, so the Plugin ignores "sidebarMode".',
       },
     ]);
@@ -174,14 +174,14 @@ describe('the Plugin entry', () => {
     expect(toasts).toEqual([
       {
         variant: 'warning',
-        title: 'opencode-tui',
+        title: 'opencode-status-sidebar',
         message: '"sidebar" must be true or false. The Plugin uses true.',
       },
     ]);
     expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
   });
 
-  test('draws the opencode version and the opencode-tui version in the sidebar footer', async () => {
+  test('draws the opencode version and the opencode-status-sidebar version in the sidebar footer', async () => {
     const { host, claims } = fakeHost();
     start(host, Pass);
     const footer = findClaim(claims, 'sidebar.footer');
@@ -190,7 +190,7 @@ describe('the Plugin entry', () => {
       height: 2,
     });
     expect(frame.split('\n')[0]?.trimEnd()).toBe(
-      `opencode: 2.5.1 │ opencode-tui: ${pkg.version}, inherit`,
+      `opencode: 2.5.1 │ status-sidebar: ${pkg.version}, inherit`,
     );
   });
 
@@ -208,15 +208,15 @@ describe('the Plugin entry', () => {
       opencodeLabel: at('opencode:'),
       opencodeVersion: at('2.5.1'),
       separator: at('│'),
-      opencodeTuiLabel: at('opencode-tui:'),
-      opencodeTuiVersion: at(pkg.version),
+      statusSidebarLabel: at('status-sidebar:'),
+      statusSidebarVersion: at(pkg.version),
       themeName: at('inherit'),
     }).toEqual({
       opencodeLabel: theme.text.muted,
       opencodeVersion: theme.text.base,
       separator: theme.text.faint,
-      opencodeTuiLabel: theme.text.muted,
-      opencodeTuiVersion: theme.text.base,
+      statusSidebarLabel: theme.text.muted,
+      statusSidebarVersion: theme.text.base,
       themeName: theme.text.base,
     });
   });

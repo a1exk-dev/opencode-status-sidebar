@@ -1,4 +1,4 @@
-# opencode-tui
+# opencode-status-sidebar
 
 An opencode 2 plugin that adds a sidebar of foldable **Sections** and a **Status line** to the opencode TUI.
 

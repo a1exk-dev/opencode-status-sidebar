@@ -1,10 +1,10 @@
-# OpenCode TUI
+# OpenCode Status Sidebar
 
 A sidebar of foldable Sections and a Status line for the opencode 2 TUI.
 
 ## Status
 
-The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/opencode-tui/milestones) show the planned work.
+The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/opencode-status-sidebar/milestones) show the planned work.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 1. Add the Plugin to `plugins` in `~/.config/opencode/cli.json`:
 
    ```json
-   { "plugins": ["@a1exk-dev/opencode-tui"] }
+   { "plugins": ["@a1exk-dev/opencode-status-sidebar"] }
    ```
 
 2. Start opencode. The Plugin replaces the opencode sidebar Sections and the opencode `<directory>:<branch>` row with its own Sections and its versions footer.
@@ -36,7 +36,9 @@ This example keeps the opencode sidebar Sections and the opencode directory row:
 
 ```json
 {
-  "plugins": [{ "package": "@a1exk-dev/opencode-tui", "options": { "sidebarMode": "append" } }]
+  "plugins": [
+    { "package": "@a1exk-dev/opencode-status-sidebar", "options": { "sidebarMode": "append" } }
+  ]
 }
 ```
 
@@ -50,16 +52,18 @@ This example turns off the speed stats of the Plugin:
 
 ```json
 {
-  "plugins": [{ "package": "@a1exk-dev/opencode-tui", "options": { "statusLine": false } }]
+  "plugins": [
+    { "package": "@a1exk-dev/opencode-status-sidebar", "options": { "statusLine": false } }
+  ]
 }
 ```
 
 ### Turn off the Plugin
 
-The id of the Plugin is `a1exk-dev.opencode-tui`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-tui` entry after the package entry:
+The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-status-sidebar` entry after the package entry:
 
 ```json
-{ "plugins": ["@a1exk-dev/opencode-tui", "-a1exk-dev.opencode-tui"] }
+{ "plugins": ["@a1exk-dev/opencode-status-sidebar", "-a1exk-dev.opencode-status-sidebar"] }
 ```
 
 ## License

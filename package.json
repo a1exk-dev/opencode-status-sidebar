@@ -1,5 +1,5 @@
 {
-  "name": "@a1exk-dev/opencode-tui",
+  "name": "@a1exk-dev/opencode-status-sidebar",
   "version": "0.0.0",
   "description": "A sidebar of foldable Sections and a Status line for the opencode 2 TUI.",
   "keywords": [
@@ -12,7 +12,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a1exk-dev/opencode-tui.git"
+    "url": "git+https://github.com/a1exk-dev/opencode-status-sidebar.git"
   },
   "files": [
     "dist"

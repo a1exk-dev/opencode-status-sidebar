@@ -9,7 +9,7 @@
 
 ### Issue tracker
 
-Issues are GitHub issues in `a1exk-dev/opencode-tui`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are GitHub issues in `a1exk-dev/opencode-status-sidebar`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

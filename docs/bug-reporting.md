@@ -1,17 +1,17 @@
 # Reporting bugs
 
-Bug reports are public GitHub issues on [a1exk-dev/opencode-tui](https://github.com/a1exk-dev/opencode-tui).
+Bug reports are public GitHub issues on [a1exk-dev/opencode-status-sidebar](https://github.com/a1exk-dev/opencode-status-sidebar).
 
 ## Report a bug
 
-Open an issue with the [bug report form](https://github.com/a1exk-dev/opencode-tui/issues/new?template=bug-report.yml). The form asks for these facts:
+Open an issue with the [bug report form](https://github.com/a1exk-dev/opencode-status-sidebar/issues/new?template=bug-report.yml). The form asks for these facts:
 
 - What you expected, and what you got.
 - The steps to reproduce the bug. Include the `plugins` entry from your opencode config.
 - The opencode version, from `opencode --version`. The plugin supports opencode 2.5.1 or newer.
-- The version of `@a1exk-dev/opencode-tui` that you use.
+- The version of `@a1exk-dev/opencode-status-sidebar` that you use.
 
-To propose a feature, use the [feature request form](https://github.com/a1exk-dev/opencode-tui/issues/new?template=feature-request.yml). When no form fits, open a [blank issue](https://github.com/a1exk-dev/opencode-tui/issues/new).
+To propose a feature, use the [feature request form](https://github.com/a1exk-dev/opencode-status-sidebar/issues/new?template=feature-request.yml). When no form fits, open a [blank issue](https://github.com/a1exk-dev/opencode-status-sidebar/issues/new).
 
 ## Triage
 

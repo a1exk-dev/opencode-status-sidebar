@@ -11,8 +11,8 @@ Select one of the 2 setup routes.
 You need Docker with Compose. You do not need Node or bun on your machine.
 
 ```sh
-git clone https://github.com/a1exk-dev/opencode-tui.git
-cd opencode-tui
+git clone https://github.com/a1exk-dev/opencode-status-sidebar.git
+cd opencode-status-sidebar
 docker compose run --rm dev
 ```
 
@@ -23,8 +23,8 @@ The last command builds the image, installs the packages, and runs `bun run chec
 You need bun 1.4.4 and Node 26.4 or newer. `packageManager` in `package.json` gives the bun version. `.node-version` gives the Node version for your version manager.
 
 ```sh
-git clone https://github.com/a1exk-dev/opencode-tui.git
-cd opencode-tui
+git clone https://github.com/a1exk-dev/opencode-status-sidebar.git
+cd opencode-status-sidebar
 bun install
 bun run check
 ```
@@ -132,7 +132,7 @@ The build does these steps:
 
 1. It deletes the old `dist/`.
 2. It runs the Solid transform of `@opentui/solid` on each `.ts` and `.tsx` file in `src/`.
-3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-tui version as text.
+3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-status-sidebar version as text.
 4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
 5. It writes the result to `dist/`, with the `.js` extension.
 
@@ -145,7 +145,7 @@ CI does not build. The release job that the release milestone (M7) adds will bui
 The tests import from `src/`, so they need no build. To see a change in opencode with no build, make the local Plugin file `.opencode/plugins/<name>/tui.tsx` in a test project. Let the file re-export the source:
 
 ```tsx
-export { default } from '/absolute/path/to/opencode-tui/src/tui.tsx';
+export { default } from '/absolute/path/to/opencode-status-sidebar/src/tui.tsx';
 ```
 
 opencode compiles local source and draws it. Do not commit this file.
@@ -157,7 +157,7 @@ Before each release on a new opencode version, install the packed tarball. This 
 ```sh
 bun run build
 npm pack
-OPENCODE_CLI_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-tui-<version>.tgz"]}' opencode
+OPENCODE_CLI_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"]}' opencode
 ```
 
 Open a session. The Plugin must draw in the sidebar and in the Status line.

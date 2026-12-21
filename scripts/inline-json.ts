@@ -3,7 +3,7 @@ const JSON_IMPORT =
   /\bimport\s+([A-Za-z_$][\w$]*)\s+from\s*(["'])([^"'\n]+)\2\s*with\s*\{\s*type\s*:\s*(["'])json\4\s*\}\s*;?/g;
 
 // The build puts the value of each JSON import into the output, so a dist file reads no JSON file at run time.
-// For example, the opencode-tui version from package.json is text in dist/tui.js.
+// For example, the opencode-status-sidebar version from package.json is text in dist/tui.js.
 // `read` gives the text of the file that the import specifier names.
 export function inlineJsonImports(source: string, read: (specifier: string) => string): string {
   return source.replaceAll(

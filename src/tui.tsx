@@ -16,7 +16,7 @@ import type { StreamedText } from './plugins/status-line/turn.ts';
 import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-line/turn.ts';
 import { TOAST_TITLE } from './toast.ts';
 
-const PLUGIN_ID = 'a1exk-dev.opencode-tui';
+const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
 
 type SidebarPath = 'sidebar.content' | 'sidebar.footer';
 type SidebarRender = Extract<SlotClaim, { append: SidebarPath }>['render'];
@@ -93,7 +93,7 @@ export function start(host: Host, provider: SectionProvider): () => void {
         )),
       ),
     );
-    const versions = { opencode: host.app.version, opencodeTui: pkg.version };
+    const versions = { opencode: host.app.version, statusSidebar: pkg.version };
     releases.push(
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.footer', (): JSX.Element => (
