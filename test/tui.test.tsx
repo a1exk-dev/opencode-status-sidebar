@@ -2,7 +2,7 @@ import type { Plugin } from '@opencode/plugin/tui';
 import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import { createSignal } from 'solid-js';
+import { createSignal, getOwner, untrack } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import type { RawOptions } from '../src/options.ts';
@@ -12,6 +12,8 @@ import plugin, { start } from '../src/tui.tsx';
 type Claim = Parameters<Host['ui']['slot']>[0];
 type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
 type Route = ReturnType<Host['ui']['router']['current']>;
+type Layer = ReturnType<Parameters<Host['keymap']['layer']>[0]>;
+type Message = ReturnType<Host['data']['session']['message']['list']>[number];
 
 // The fake storage.store reads and writes this map. Give the same map to 2 fakes to simulate a restart.
 type Stored = Map<string, object>;
@@ -24,14 +26,17 @@ const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 function fakeHost(
   options: RawOptions = {},
   stored: Stored = new Map(),
+  messages: ReadonlyArray<Message> = [],
 ): {
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
   toasts: Array<ToastOptions>;
+  layers: Array<Layer>;
   setRoute: (route: Route) => void;
 } {
   const [route, setRoute] = createSignal<Route>({ type: 'home' });
+  const layers: Array<Layer> = [];
   const claims: Array<Claim> = [];
   const released: Array<Claim> = [];
   const toasts: Array<ToastOptions> = [];
@@ -39,7 +44,11 @@ function fakeHost(
     options,
     app: { version: '2.5.1' },
     theme: {
-      text: { base: RGBA.fromHex('#eeeeee'), muted: RGBA.fromHex('#888888') },
+      text: {
+        base: RGBA.fromHex('#eeeeee'),
+        muted: RGBA.fromHex('#888888'),
+        feedback: { warning: { base: RGBA.fromHex('#ffff00') } },
+      },
       hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
       border: { base: RGBA.fromHex('#444444') },
     },
@@ -57,8 +66,19 @@ function fakeHost(
       },
       router: { current: route },
     },
-    data: { on: () => () => {}, session: { message: { list: () => [] } } },
-    keymap: { shortcuts: (id) => (id === 'session.interrupt' ? ['escape'] : ['ctrl+p']) },
+    data: { on: () => () => {}, session: { message: { list: () => [...messages] } } },
+    keymap: {
+      shortcuts: (id) => (id === 'session.interrupt' ? ['escape'] : ['ctrl+p']),
+      // Like the host, the keymap runs the factory once untracked. The host makes the layer under the owner of the
+      // caller, if there is one, and finds the keymap provider from that owner. An owner that the Plugin made has no
+      // provider, so the host then fails.
+      layer: (factory) => {
+        if (getOwner() !== null) {
+          throw new Error('Keymap.Provider is missing');
+        }
+        layers.push(untrack(factory));
+      },
+    },
     storage: {
       // Like the host, the store reads the saved value at call time and the setter saves the mutated value.
       store: (key, { initial }) => {
@@ -78,7 +98,7 @@ function fakeHost(
       },
     },
   };
-  return { host, claims, released, toasts, setRoute };
+  return { host, claims, released, toasts, layers, setRoute };
 }
 
 const FIRST_RUN_TOAST: ToastOptions = {
@@ -87,6 +107,28 @@ const FIRST_RUN_TOAST: ToastOptions = {
   message:
     'To remove the built-in Sections of the sidebar, add "-opencode.sidebar.*" to "plugins" in cli.json.',
 };
+
+// An assistant message with no completed time: the reply runs.
+const RUNNING_REPLY: Message = {
+  id: 'a1',
+  type: 'assistant',
+  time: { created: 0 },
+  agent: 'build',
+  model: { id: 'model', providerID: 'local' },
+  content: [],
+};
+
+type Command = NonNullable<Layer['commands']>[number];
+
+function interruptCommand(layers: ReadonlyArray<Layer>): Command {
+  const command = layers
+    .flatMap((layer) => layer.commands ?? [])
+    .find((c) => c.id === 'session.interrupt');
+  if (command === undefined) {
+    throw new Error('The Plugin registered no session.interrupt command.');
+  }
+  return command;
+}
 
 const placement = (claim: Claim): string =>
   Object.entries(claim)
@@ -244,5 +286,35 @@ describe('the Plugin entry', () => {
     setRoute({ type: 'session', sessionID: 'ses_1' });
     cleanup();
     expect(released).toEqual(claims);
+  });
+
+  test('registers a shadow command for session.interrupt that binds no key and lets the host run', () => {
+    const { host, layers, setRoute } = fakeHost();
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    const command = interruptCommand(layers);
+    expect(layers).toEqual([
+      { mode: 'global', priority: 1, commands: [expect.objectContaining({ bind: false })] },
+    ]);
+    expect(command.run()).toBe(false);
+  });
+
+  test('draws esc again to interrupt after the first press of the interrupt key', async () => {
+    const { host, claims, layers, setRoute } = fakeHost({}, new Map(), [RUNNING_REPLY]);
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    expect(interruptCommand(layers).run()).toBe(false);
+    const footer = claims.find(
+      (c): c is Extract<Claim, { replace: 'prompt.footer' }> => c.replace === 'prompt.footer',
+    );
+    const t = await testRender(
+      (): JSX.Element => footer?.render({ sessionID: 'ses_1', mode: 'normal', showDetails: true }),
+      { width: 60, height: 1 },
+    );
+    await t.renderOnce();
+    await t.renderOnce();
+    const frame = t.captureCharFrame();
+    t.renderer.destroy();
+    expect(frame.trimEnd()).toMatch(/esc again to interrupt$/);
   });
 });

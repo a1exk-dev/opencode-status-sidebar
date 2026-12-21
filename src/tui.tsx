@@ -1,4 +1,5 @@
 import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
@@ -9,6 +10,7 @@ import type { Folded } from './plugins/sidebar/section.ts';
 import type { SectionProvider, SectionsTheme } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
+import { ARMED_MS, DISARMED, press, settle } from './plugins/status-line/interrupt.ts';
 import { formatKey } from './plugins/status-line/layout.ts';
 import type { StatusColors } from './plugins/status-line/status-line.tsx';
 import { StatusLine } from './plugins/status-line/status-line.tsx';
@@ -30,13 +32,86 @@ export type Host = {
   readonly data: Pick<Context['data'], 'on'> & {
     readonly session: { readonly message: Pick<Context['data']['session']['message'], 'list'> };
   };
-  readonly keymap: Pick<Context['keymap'], 'shortcuts'>;
-  readonly theme: SectionsTheme;
+  readonly keymap: Pick<Context['keymap'], 'shortcuts' | 'layer'>;
+  readonly theme: SectionsTheme & {
+    readonly text: { readonly feedback: { readonly warning: { readonly base: RGBA } } };
+  };
   readonly storage: Pick<Context['storage'], 'store'>;
 };
 
+// The state of the session that the Status line shows. The shadow command reads it at each press.
+type PressSource = { readonly running: () => boolean; readonly mode: () => string };
+
+type InterruptKey = {
+  // True while the count is more than 0.
+  readonly armed: () => boolean;
+  // Sets the session that the count follows, with a count of 0. `undefined` stops the count.
+  readonly follow: (source: PressSource | undefined) => void;
+  // Applies the reset rules at this time. A read of `running` in a computation tracks it.
+  readonly settle: () => void;
+  readonly dispose: () => void;
+};
+
+// Counts the presses of the interrupt key with a shadow command. The command has the host id and binds no key,
+// so it runs on each press of the host key, also a user key from cli.json. Priority 1 puts it before the host
+// command, and `false` lets the host command run next.
+// Call it with no Solid owner: the host then makes the layer under its own owner, which has the keymap provider.
+function watchInterruptKey(host: Host): InterruptKey {
+  const [armed, setArmed] = createSignal(DISARMED);
+  let source: PressSource | undefined;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const settleAt = (now: number): void => {
+    const running = source?.running() ?? false;
+    setArmed((previous) => settle(previous, { running, now }));
+  };
+  const clearTimers = (): void => {
+    for (const timer of timers) {
+      clearTimeout(timer);
+    }
+    timers.clear();
+  };
+  host.keymap.layer(() => ({
+    mode: 'global',
+    priority: 1,
+    commands: [
+      {
+        id: 'session.interrupt',
+        title: 'Interrupt session',
+        group: 'Session',
+        bind: false,
+        run: (): false => {
+          const now = Date.now();
+          const input = {
+            running: source?.running() ?? false,
+            mode: source?.mode() ?? 'normal',
+            now,
+          };
+          setArmed((previous) => press(previous, input));
+          // As the host does, each press starts its own reset. The reset uses at least the deadline of its press.
+          const timer = setTimeout(() => {
+            timers.delete(timer);
+            settleAt(Math.max(Date.now(), now + ARMED_MS));
+          }, ARMED_MS);
+          timers.add(timer);
+          return false;
+        },
+      },
+    ],
+  }));
+  return {
+    armed: () => armed().count > 0,
+    follow: (next) => {
+      source = next;
+      clearTimers();
+      setArmed(DISARMED);
+    },
+    settle: () => settleAt(Date.now()),
+    dispose: clearTimers,
+  };
+}
+
 // Claims the Status line for one session, until the owner of the claim is disposed.
-function claimStatusLine(host: Host, sessionID: string): void {
+function claimStatusLine(host: Host, sessionID: string, interrupt: InterruptKey): void {
   const [turn, setTurn] = createSignal(EMPTY_TURN);
   createEffect(() => {
     const messages = host.data.session.message.list(sessionID);
@@ -47,6 +122,11 @@ function claimStatusLine(host: Host, sessionID: string): void {
   };
   onCleanup(host.data.on('session.text.delta', addText));
   onCleanup(host.data.on('session.reasoning.delta', addText));
+  // The slot input of the claim. The shadow command reads its mode at each press.
+  let footer: { readonly mode: string } | undefined;
+  interrupt.follow({ running: () => turn().running, mode: () => footer?.mode ?? 'normal' });
+  onCleanup(() => interrupt.follow(undefined));
+  createEffect(interrupt.settle);
   const colors: StatusColors = {
     get base() {
       return host.theme.text.base;
@@ -57,34 +137,46 @@ function claimStatusLine(host: Host, sessionID: string): void {
     get accent() {
       return host.theme.hue.accent[500];
     },
+    get warning() {
+      return host.theme.text.feedback.warning.base;
+    },
   };
   const key = (id: string): string => formatKey(host.keymap.shortcuts(id)[0] ?? '');
   onCleanup(
     host.ui.slot({
       replace: 'prompt.footer',
-      render: (): JSX.Element => (
-        <StatusLine
-          turn={turn()}
-          keys={{ interrupt: key('session.interrupt'), commands: key('command.palette.show') }}
-          colors={colors}
-          clock={Date.now}
-        />
-      ),
+      render: (input): JSX.Element => {
+        footer = input;
+        return (
+          <StatusLine
+            turn={turn()}
+            keys={{ interrupt: key('session.interrupt'), commands: key('command.palette.show') }}
+            colors={colors}
+            armed={interrupt.armed()}
+            clock={Date.now}
+          />
+        );
+      },
     }),
   );
 }
 
 // The setup of a Plugin does not run under a Solid owner, so the route watch has its own root.
 function watchStatusLine(host: Host): () => void {
-  return createRoot((dispose) => {
+  const interrupt = watchInterruptKey(host);
+  const dispose = createRoot((disposeRoot) => {
     createEffect(() => {
       const route = host.ui.router.current();
       if (route.type === 'session') {
-        claimStatusLine(host, route.sessionID);
+        claimStatusLine(host, route.sessionID, interrupt);
       }
     });
-    return dispose;
+    return disposeRoot;
   });
+  return () => {
+    dispose();
+    interrupt.dispose();
+  };
 }
 
 function withoutProvider(props: { readonly children: JSX.Element }): JSX.Element {

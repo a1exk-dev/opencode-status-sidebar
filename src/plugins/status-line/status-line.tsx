@@ -10,7 +10,12 @@ import type { Turn } from './turn.ts';
 export const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 export const SPINNER_MS = 80;
 
-export type StatusColors = { readonly base: RGBA; readonly muted: RGBA; readonly accent: RGBA };
+export type StatusColors = {
+  readonly base: RGBA;
+  readonly muted: RGBA;
+  readonly accent: RGBA;
+  readonly warning: RGBA;
+};
 
 type Tone = keyof StatusColors;
 type Segment = { readonly text: string; readonly tone: Tone };
@@ -26,9 +31,10 @@ function leftSegments(line: Line): Array<Segment> {
 function rightSegments(line: Line, spinner: string): Array<Segment> {
   const parts: Array<Array<Segment>> = [
     ...(line.spinner ? [[{ text: spinner, tone: 'accent' as const }]] : []),
+    // As the host footer does, an armed hint draws the key and the action in the warning color.
     ...line.hints.map((hint): Array<Segment> => [
-      { text: hint.key, tone: 'base' },
-      { text: ` ${hint.action}`, tone: 'muted' },
+      { text: hint.key, tone: hint.armed ? 'warning' : 'base' },
+      { text: ` ${hint.action}`, tone: hint.armed ? 'warning' : 'muted' },
     ]),
   ];
   return parts.flatMap((part, index) =>
@@ -54,11 +60,13 @@ function Segments(props: {
 }
 
 // 1 row: the speed stats of the last turn on the left, the spinner and the key hints on the right.
+// `armed` is true while the Plugin copy of the interrupt press count is more than 0.
 // `clock` gives the time in ms for the TG estimate. The Status line reads it again on each spinner frame.
 export function StatusLine(props: {
   readonly turn: Turn;
   readonly keys: Keys;
   readonly colors: StatusColors;
+  readonly armed: boolean;
   readonly clock: () => number;
 }): JSX.Element {
   const [width, setWidth] = createSignal(Number.POSITIVE_INFINITY);
@@ -76,7 +84,7 @@ export function StatusLine(props: {
   const line = createMemo((): Line => {
     frame();
     const stats = turnStats(props.turn, props.clock());
-    return fitLine(buildLine(stats, props.turn.running, props.keys), width());
+    return fitLine(buildLine(stats, props.turn.running, props.keys, props.armed), width());
   });
   return (
     <box
