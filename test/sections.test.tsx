@@ -4,7 +4,7 @@ import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Folded, Section } from '../src/plugins/sidebar/section.ts';
 import { Sections } from '../src/plugins/sidebar/sections.tsx';
-import { drawFrame, theme } from './render.ts';
+import { drawColors, drawFrame, theme } from './render.ts';
 
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
@@ -56,6 +56,24 @@ function body(text: string): () => JSX.Element {
 }
 
 describe('Sections', () => {
+  test('draws the blank rows around the body in the base text color of the opencode theme', async () => {
+    const sections: Array<Section> = [{ id: 'todo', title: 'Todo', render: body('task row') }];
+    const { rows, fg } = await drawColors(
+      (): JSX.Element => (
+        <Sections
+          sections={sections}
+          folded={() => ({})}
+          onToggle={() => undefined}
+          theme={theme}
+          provider={Pass}
+        />
+      ),
+      { width: 30, height: 4 },
+    );
+    expect(rows.slice(0, 4)).toEqual(['▼ Todo:', '', '  task row', '']);
+    expect([fg(1, 0), fg(3, 0)]).toEqual([theme.text.base, theme.text.base]);
+  });
+
   test('draws nothing with no Section', async () => {
     const d = await draw([]);
     expect(await d.frame()).toEqual(['']);

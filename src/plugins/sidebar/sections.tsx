@@ -92,7 +92,7 @@ function SectionBlock(props: {
         onToggle={props.onToggle}
       />
       <Show when={!props.folded}>
-        <text> </text>
+        <text fg={props.theme.text.base}> </text>
         <box paddingLeft={2}>
           {props.failure === undefined ? (
             props.section.render()
@@ -100,7 +100,7 @@ function SectionBlock(props: {
             <SectionError error={props.failure.error} color={props.theme.text.muted} />
           )}
         </box>
-        <text> </text>
+        <text fg={props.theme.text.base}> </text>
       </Show>
     </>
   );
