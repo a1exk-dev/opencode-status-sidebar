@@ -18,7 +18,10 @@ export type Host = {
   };
   readonly keymap: Pick<Context['keymap'], 'shortcuts' | 'layer'>;
   readonly theme: SectionsTheme & {
-    readonly text: { readonly feedback: { readonly warning: { readonly base: RGBA } } };
+    readonly text: {
+      readonly faint: RGBA;
+      readonly feedback: { readonly warning: { readonly base: RGBA } };
+    };
   };
   readonly storage: Pick<Context['storage'], 'store'>;
 };

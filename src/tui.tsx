@@ -9,6 +9,7 @@ import { foldState } from './plugins/sidebar/fold-state.ts';
 import { builtinSections } from './plugins/sidebar/registry.ts';
 import type { SectionProvider } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
+import type { FooterColors } from './plugins/sidebar/versions.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
 import type { InterruptKey } from './plugins/status-line/interrupt-key.ts';
 import { watchInterruptKey } from './plugins/status-line/interrupt-key.ts';
@@ -21,6 +22,9 @@ import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-
 import { TOAST_TITLE } from './toast.ts';
 
 const PLUGIN_ID = 'a1exk-dev.opencode-tui';
+
+// The only Theme. It takes each color from the current opencode theme, so the Plugin has no own colors.
+const THEME_NAME = 'inherit';
 
 // Claims the Status line for one session. The disposal of the owner of the claim releases the claim.
 function claimStatusLine(host: Host, sessionID: string, interrupt: InterruptKey): void {
@@ -116,10 +120,23 @@ export function start(host: Host, provider: SectionProvider): () => void {
       }),
     );
     const versions = { opencode: host.app.version, opencodeTui: pkg.version };
+    const footerColors: FooterColors = {
+      get base() {
+        return host.theme.text.base;
+      },
+      get muted() {
+        return host.theme.text.muted;
+      },
+      get faint() {
+        return host.theme.text.faint;
+      },
+    };
     releases.push(
       host.ui.slot({
         append: 'sidebar.footer',
-        render: (): JSX.Element => <VersionsFooter versions={versions} />,
+        render: (): JSX.Element => (
+          <VersionsFooter versions={versions} themeName={THEME_NAME} colors={footerColors} />
+        ),
       }),
     );
   }

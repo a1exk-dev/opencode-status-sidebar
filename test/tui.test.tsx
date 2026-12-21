@@ -1,4 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createSignal, getOwner, untrack } from 'solid-js';
 import { describe, expect, test } from 'vitest';
@@ -8,7 +9,7 @@ import type { RawOptions } from '../src/options.ts';
 import plugin, { start } from '../src/tui.tsx';
 import type { Stored, ToastOptions, Write } from './fakes.ts';
 import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
-import { drawFrame, theme } from './render.ts';
+import { drawColors, drawFrame, theme } from './render.ts';
 
 type Claim = Parameters<Host['ui']['slot']>[0];
 type Route = ReturnType<Host['ui']['router']['current']>;
@@ -210,7 +211,36 @@ describe('the Plugin entry', () => {
       width: 60,
       height: 2,
     });
-    expect(frame.split('\n')[0]?.trimEnd()).toBe(`opencode: 2.5.1 │ opencode-tui: ${pkg.version}`);
+    expect(frame.split('\n')[0]?.trimEnd()).toBe(
+      `opencode: 2.5.1 │ opencode-tui: ${pkg.version}, inherit`,
+    );
+  });
+
+  test('draws the sidebar footer in the colors of the opencode theme', async () => {
+    const { host, claims } = fakeHost();
+    start(host, Pass);
+    const footer = findClaim(claims, 'sidebar.footer');
+    const { rows, fg } = await drawColors(
+      (): JSX.Element => footer.render({ sessionID: 'ses_1' }),
+      { width: 60, height: 2 },
+    );
+    const row = rows[0] ?? '';
+    const at = (part: string): RGBA | undefined => fg(0, row.indexOf(part));
+    expect({
+      opencodeLabel: at('opencode:'),
+      opencodeVersion: at('2.5.1'),
+      separator: at('│'),
+      opencodeTuiLabel: at('opencode-tui:'),
+      opencodeTuiVersion: at(pkg.version),
+      themeName: at('inherit'),
+    }).toEqual({
+      opencodeLabel: theme.text.muted,
+      opencodeVersion: theme.text.base,
+      separator: theme.text.faint,
+      opencodeTuiLabel: theme.text.muted,
+      opencodeTuiVersion: theme.text.base,
+      themeName: theme.text.base,
+    });
   });
 
   test('claims replace on prompt.footer on the session route', () => {

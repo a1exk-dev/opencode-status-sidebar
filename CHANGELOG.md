@@ -26,3 +26,7 @@
 ### Removed
 
 - Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
+
+### Fixed
+
+- Fix the invisible versions footer in a light opencode theme, so that the footer takes its colors from the opencode theme and shows the Theme `inherit` (Aliaksandr Katkou)
