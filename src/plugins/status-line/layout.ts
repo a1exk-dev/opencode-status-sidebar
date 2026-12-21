@@ -1,0 +1,92 @@
+import type { Stats } from './stats.ts';
+
+export type StatId = 'ttft' | 'pp' | 'tg';
+export type Stat = { readonly id: StatId; readonly label: string; readonly value: string };
+
+export type HintId = 'interrupt' | 'commands';
+export type Hint = { readonly id: HintId; readonly key: string; readonly action: string };
+
+// The stats go on the left. The spinner and the key hints go on the right.
+export type Line = {
+  readonly stats: ReadonlyArray<Stat>;
+  readonly spinner: boolean;
+  readonly hints: ReadonlyArray<Hint>;
+};
+
+// The formatted shortcut of each command. An empty text means that the command has no key.
+export type Keys = { readonly interrupt: string; readonly commands: string };
+
+export const STAT_SEPARATOR = ' · ';
+
+// The items that a narrow line drops, in this sequence. The other items stay.
+export const DROP_ORDER: ReadonlyArray<StatId | HintId> = ['commands', 'pp', 'ttft'];
+
+const NO_VALUE = '-';
+
+// opencode formats the escape key as `escape`, but its own footer shows `esc`.
+export function formatKey(shortcut: string): string {
+  return shortcut.replaceAll(/\bescape\b/g, 'esc');
+}
+
+export function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+export function formatRate(rate: number): string {
+  return Math.round(rate) < 1000 ? String(Math.round(rate)) : `${(rate / 1000).toFixed(1)}k`;
+}
+
+export function buildLine(stats: Stats, running: boolean, keys: Keys): Line {
+  const rate = (value: number | undefined, prefix = ''): string =>
+    value === undefined ? NO_VALUE : `${prefix}${formatRate(value)} t/s`;
+  const hint: Hint = running
+    ? { id: 'interrupt', key: keys.interrupt, action: 'interrupt' }
+    : { id: 'commands', key: keys.commands, action: 'commands' };
+  return {
+    stats: [
+      {
+        id: 'ttft',
+        label: 'TTFT',
+        value: stats.ttft === undefined ? NO_VALUE : formatSeconds(stats.ttft),
+      },
+      { id: 'pp', label: 'PP', value: rate(stats.pp) },
+      { id: 'tg', label: 'TG', value: rate(stats.tg, stats.estimate ? '~' : '') },
+    ],
+    spinner: running,
+    hints: hint.key === '' ? [] : [hint],
+  };
+}
+
+// Each character of the Status line is 1 code unit and 1 column wide: ASCII, `·`, and the spinner frames.
+const textWidth = (text: string): number => text.length;
+
+export function rightWidth(line: Line): number {
+  const parts = [
+    ...(line.spinner ? ['⠋'] : []),
+    ...line.hints.map((hint) => `${hint.key} ${hint.action}`),
+  ];
+  return parts.reduce((sum, part) => sum + textWidth(part), 0) + Math.max(parts.length - 1, 0);
+}
+
+// The left side, at least 1 space, and the right side.
+export function lineWidth(line: Line): number {
+  const left = line.stats.map((stat) => `${stat.label} ${stat.value}`).join(STAT_SEPARATOR);
+  const right = rightWidth(line);
+  return textWidth(left) + (left !== '' && right > 0 ? 1 : 0) + right;
+}
+
+export function fitLine(line: Line, width: number): Line {
+  const dropped = new Set<StatId | HintId>();
+  const fitted = (): Line => ({
+    ...line,
+    stats: line.stats.filter((stat) => !dropped.has(stat.id)),
+    hints: line.hints.filter((hint) => !dropped.has(hint.id)),
+  });
+  for (const id of DROP_ORDER) {
+    if (lineWidth(fitted()) <= width) {
+      break;
+    }
+    dropped.add(id);
+  }
+  return fitted();
+}
