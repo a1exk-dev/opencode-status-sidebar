@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { distPathOf, listSources } from './build-sources.ts';
+import { inlineJsonImports } from './inline-json.ts';
 import { rewriteImports } from './rewrite-imports.ts';
 
 type TransformSolidSource = (code: string, options: { filename: string }) => Promise<string>;
@@ -47,7 +48,10 @@ if (!existsSync(join(srcDir, 'tui.tsx'))) {
     const distPath = distPathOf(file, srcDir);
     const target = join(distDir, distPath);
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, rewriteImports(transformed));
+    const inlined = inlineJsonImports(transformed, (specifier) =>
+      readFileSync(join(dirname(file), specifier), 'utf8'),
+    );
+    await writeFile(target, rewriteImports(inlined));
     process.stdout.write(`Built ${distPath}\n`);
   }
 }
