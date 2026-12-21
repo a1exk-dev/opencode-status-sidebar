@@ -2,8 +2,9 @@ import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
-import type { Folded, Section } from '../src/plugins/sidebar/section.ts';
-import { Sections } from '../src/plugins/sidebar/sections.tsx';
+import type { SidebarPlugin } from '../src/plugins/plugin.ts';
+import type { Folded } from '../src/sidebar/rows.ts';
+import { Sidebar } from '../src/sidebar/sidebar.tsx';
 import { drawColors, drawFrame, theme } from './render.ts';
 
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
@@ -17,14 +18,14 @@ type Draw = {
 };
 
 async function draw(
-  sections: ReadonlyArray<Section>,
+  plugins: ReadonlyArray<SidebarPlugin>,
   folded: () => Folded = () => ({}),
   onToggle: (id: string, next: boolean) => void = () => undefined,
 ): Promise<Draw> {
   const t = await testRender(
     (): JSX.Element => (
-      <Sections
-        sections={sections}
+      <Sidebar
+        plugins={plugins}
         folded={folded}
         onToggle={onToggle}
         theme={theme}
@@ -55,13 +56,13 @@ function body(text: string): () => JSX.Element {
   };
 }
 
-describe('Sections', () => {
+describe('Sidebar', () => {
   test('draws the blank rows around the body in the base text color of the opencode theme', async () => {
-    const sections: Array<Section> = [{ id: 'todo', title: 'Todo', render: body('task row') }];
+    const plugins: Array<SidebarPlugin> = [{ id: 'todo', title: 'Todo', render: body('task row') }];
     const { rows, fg } = await drawColors(
       (): JSX.Element => (
-        <Sections
-          sections={sections}
+        <Sidebar
+          plugins={plugins}
           folded={() => ({})}
           onToggle={() => undefined}
           theme={theme}
@@ -74,14 +75,14 @@ describe('Sections', () => {
     expect([fg(1, 0), fg(3, 0)]).toEqual([theme.text.base, theme.text.base]);
   });
 
-  test('draws nothing with no Section', async () => {
+  test('draws nothing with no Sidebar plugin', async () => {
     const d = await draw([]);
     expect(await d.frame()).toEqual(['']);
     d.destroy();
   });
 
   test('draws the title rows with the fold marks, the count when expanded, and the summary when folded', async () => {
-    const sections: Array<Section> = [
+    const plugins: Array<SidebarPlugin> = [
       {
         id: 'todo',
         title: 'Todo',
@@ -97,7 +98,7 @@ describe('Sections', () => {
         summary: () => '3 active',
       },
     ];
-    const d = await draw(sections, () => ({ mcp: true }));
+    const d = await draw(plugins, () => ({ mcp: true }));
     expect(await d.frame()).toEqual([
       '▼ Todo:                    2/5',
       '',
@@ -109,8 +110,8 @@ describe('Sections', () => {
     d.destroy();
   });
 
-  test('draws the error of a Section that throws, and the next Section still draws', async () => {
-    const sections: Array<Section> = [
+  test('draws the error of a Sidebar plugin that throws, and the next Sidebar plugin still draws', async () => {
+    const plugins: Array<SidebarPlugin> = [
       {
         id: 'broken',
         title: 'Broken',
@@ -120,7 +121,7 @@ describe('Sections', () => {
       },
       { id: 'todo', title: 'Todo', render: body('task row') },
     ];
-    const d = await draw(sections);
+    const d = await draw(plugins);
     expect(await d.frame()).toEqual([
       '▼ Broken:',
       '',
@@ -134,8 +135,8 @@ describe('Sections', () => {
     d.destroy();
   });
 
-  test('draws the error of a Section whose count throws, and the next Section still draws', async () => {
-    const sections: Array<Section> = [
+  test('draws the error of a Sidebar plugin whose count throws, and the next Sidebar plugin still draws', async () => {
+    const plugins: Array<SidebarPlugin> = [
       {
         id: 'broken',
         title: 'Broken',
@@ -146,7 +147,7 @@ describe('Sections', () => {
       },
       { id: 'todo', title: 'Todo', render: body('task row') },
     ];
-    const d = await draw(sections);
+    const d = await draw(plugins);
     expect(await d.frame()).toEqual([
       '▼ Broken:',
       '',
@@ -160,12 +161,12 @@ describe('Sections', () => {
     d.destroy();
   });
 
-  test('draws a blank row after the body of the last expanded Section', async () => {
+  test('draws a blank row after the body of the last expanded Sidebar plugin', async () => {
     const frame = await drawFrame(
       (): JSX.Element => (
         <box>
-          <Sections
-            sections={[{ id: 'todo', title: 'Todo', render: body('task row') }]}
+          <Sidebar
+            plugins={[{ id: 'todo', title: 'Todo', render: body('task row') }]}
             folded={() => ({})}
             onToggle={() => undefined}
             theme={theme}
@@ -186,12 +187,12 @@ describe('Sections', () => {
 
   test('calls onToggle with the new fold state on a left click anywhere on the title row', async () => {
     const calls: Array<[string, boolean]> = [];
-    const sections: Array<Section> = [
+    const plugins: Array<SidebarPlugin> = [
       { id: 'todo', title: 'Todo', render: body('task row') },
       { id: 'mcp', title: 'MCP', render: body('server row'), defaultFolded: true },
     ];
     const d = await draw(
-      sections,
+      plugins,
       () => ({}),
       (id, next) => calls.push([id, next]),
     );
@@ -205,7 +206,7 @@ describe('Sections', () => {
     d.destroy();
   });
 
-  test('folds a Section when the folded signal changes', async () => {
+  test('folds a Sidebar plugin when the folded signal changes', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
     const d = await draw([{ id: 'todo', title: 'Todo', render: body('task row') }], folded);
     expect(await d.frame()).toEqual(['▼ Todo:', '', '  task row']);

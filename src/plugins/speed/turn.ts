@@ -1,4 +1,4 @@
-import type { Host } from '../../host.ts';
+import type { Plugin } from '@opencode/plugin/tui';
 
 export type Tokens = {
   readonly input: number;
@@ -7,9 +7,9 @@ export type Tokens = {
   readonly cache: { readonly read: number; readonly write: number };
 };
 
-type HostMessage = ReturnType<Host['data']['session']['message']['list']>[number];
+type HostMessage = ReturnType<Plugin.Context['data']['session']['message']['list']>[number];
 
-// The members of a session message that the Status line reads.
+// The members of a session message that the speed stats read.
 // Each message type of the host has these members, so the host message list is assignable to Message[].
 export type Message = {
   readonly id: string;

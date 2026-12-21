@@ -1,6 +1,6 @@
 import type { Plugin } from '@opencode/plugin/tui';
 import type { RGBA } from '@opentui/core';
-import type { SectionsTheme } from './plugins/sidebar/sections.tsx';
+import type { SidebarTheme } from './sidebar/sidebar.tsx';
 
 type Context = Plugin.Context;
 
@@ -10,13 +10,8 @@ type Context = Plugin.Context;
 export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
-  readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
-    readonly router: Pick<Context['ui']['router'], 'current'>;
-  };
-  readonly data: Pick<Context['data'], 'on'> & {
-    readonly session: { readonly message: Pick<Context['data']['session']['message'], 'list'> };
-  };
-  readonly theme: SectionsTheme & {
+  readonly ui: Pick<Context['ui'], 'slot' | 'toast'>;
+  readonly theme: SidebarTheme & {
     readonly text: { readonly faint: RGBA };
   };
   readonly storage: Pick<Context['storage'], 'store'>;

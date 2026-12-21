@@ -160,7 +160,7 @@ npm pack
 OPENCODE_CLI_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"]}' opencode
 ```
 
-Open a session. The Plugin must draw in the sidebar and in the Status line.
+Open a session. The Plugin must draw in the sidebar.
 
 ## Render tests
 

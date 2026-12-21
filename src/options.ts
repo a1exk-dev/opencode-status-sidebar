@@ -1,14 +1,11 @@
-// "replace" hides the opencode sidebar Sections and the directory row. "append" keeps them.
+// "replace" hides the opencode sidebar items and the directory row. "append" keeps them.
 export type SidebarMode = 'replace' | 'append';
 
 export type Options = {
   readonly sidebar: boolean;
   readonly sidebarMode: SidebarMode;
-  readonly statusLine: boolean;
   readonly warnings: ReadonlyArray<string>;
 };
-
-type Name = 'sidebar' | 'statusLine';
 
 const isSidebarMode = (value: unknown): value is SidebarMode =>
   value === 'replace' || value === 'append';
@@ -18,26 +15,24 @@ const isSidebarMode = (value: unknown): value is SidebarMode =>
 export type RawOptions = {
   readonly sidebar?: unknown;
   readonly sidebarMode?: unknown;
-  readonly statusLine?: unknown;
 };
 
 export function parseOptions(raw: RawOptions): Options {
   const warnings: Array<string> = [];
-  const read = (name: Name): boolean => {
-    const value = raw[name];
-    if (value === undefined) {
-      return true;
-    }
-    if (typeof value !== 'boolean') {
-      warnings.push(`"${name}" must be true or false. The Plugin uses true.`);
-      return true;
-    }
-    return value;
-  };
-  const sidebar = read('sidebar');
+  const sidebar = readSidebar(raw.sidebar, warnings);
   const sidebarMode = readSidebarMode(raw.sidebarMode, sidebar, warnings);
-  const statusLine = read('statusLine');
-  return { sidebar, sidebarMode, statusLine, warnings };
+  return { sidebar, sidebarMode, warnings };
+}
+
+function readSidebar(value: unknown, warnings: Array<string>): boolean {
+  if (value === undefined) {
+    return true;
+  }
+  if (typeof value !== 'boolean') {
+    warnings.push('"sidebar" must be true or false. The Plugin uses true.');
+    return true;
+  }
+  return value;
 }
 
 const DEFAULT_SIDEBAR_MODE: SidebarMode = 'replace';

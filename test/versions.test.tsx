@@ -2,8 +2,8 @@ import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
-import type { FooterLine } from '../src/plugins/sidebar/versions.tsx';
-import { versionLines, VersionsFooter } from '../src/plugins/sidebar/versions.tsx';
+import type { FooterLine } from '../src/sidebar/versions.tsx';
+import { versionLines, VersionsFooter } from '../src/sidebar/versions.tsx';
 import { drawColors, drawFrame, theme } from './render.ts';
 
 const versions = { opencode: '2.5.1', statusSidebar: '0.1.0' };
