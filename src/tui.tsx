@@ -2,8 +2,8 @@ import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
-import { showFirstRunToast } from './first-run.ts';
 import type { Host } from './host.ts';
+import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { foldState } from './plugins/sidebar/fold-state.ts';
 import { builtinSections } from './plugins/sidebar/registry.ts';
@@ -25,6 +25,16 @@ const PLUGIN_ID = 'a1exk-dev.opencode-tui';
 
 // The only Theme. It takes each color from the current opencode theme, so the Plugin has no own colors.
 const THEME_NAME = 'inherit';
+
+type Claim = Parameters<Host['ui']['slot']>[0];
+type SidebarPath = 'sidebar.content' | 'sidebar.footer';
+type SidebarRender = Extract<Claim, { append: SidebarPath }>['render'];
+
+// A replace claim hides the opencode Sections, the opencode directory row, and the prepend and append claims of
+// other Plugins on the same path. An append claim keeps them.
+function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRender): Claim {
+  return mode === 'replace' ? { replace: path, render } : { append: path, render };
+}
 
 // Claims the Status line for one session. The disposal of the owner of the claim releases the claim.
 function claimStatusLine(host: Host, sessionID: string, interrupt: InterruptKey): void {
@@ -101,14 +111,12 @@ export function start(host: Host, provider: SectionProvider): () => void {
   for (const message of options.warnings) {
     host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });
   }
-  showFirstRunToast(host.storage, host.ui.toast);
   const releases: Array<() => void> = [];
   if (options.sidebar) {
     const fold = foldState(host.storage, host.ui.toast);
     releases.push(
-      host.ui.slot({
-        append: 'sidebar.content',
-        render: (): JSX.Element => (
+      host.ui.slot(
+        sidebarClaim(options.sidebarMode, 'sidebar.content', (): JSX.Element => (
           <Sections
             sections={builtinSections}
             folded={fold.folded}
@@ -116,8 +124,8 @@ export function start(host: Host, provider: SectionProvider): () => void {
             theme={host.theme}
             provider={provider}
           />
-        ),
-      }),
+        )),
+      ),
     );
     const versions = { opencode: host.app.version, opencodeTui: pkg.version };
     const footerColors: FooterColors = {
@@ -132,12 +140,11 @@ export function start(host: Host, provider: SectionProvider): () => void {
       },
     };
     releases.push(
-      host.ui.slot({
-        append: 'sidebar.footer',
-        render: (): JSX.Element => (
+      host.ui.slot(
+        sidebarClaim(options.sidebarMode, 'sidebar.footer', (): JSX.Element => (
           <VersionsFooter versions={versions} themeName={THEME_NAME} colors={footerColors} />
-        ),
-      }),
+        )),
+      ),
     );
   }
   if (options.statusLine) {
