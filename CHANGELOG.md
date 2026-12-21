@@ -19,6 +19,7 @@
 - Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-tui version (Aliaksandr Katkou)
 - Add the Status line on the session screen, with TTFT, PP, and TG of the last turn and the key hints `esc interrupt` and `ctrl+p commands` (Aliaksandr Katkou)
 - Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart (Aliaksandr Katkou)
+- Add a toast on the first run and an install step in the README that give the `-opencode.sidebar.*` entry, so that a user knows how to remove the built-in Sections (Aliaksandr Katkou)
 
 ### Removed
 

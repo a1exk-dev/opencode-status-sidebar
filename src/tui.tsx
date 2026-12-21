@@ -2,6 +2,7 @@ import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
+import { showFirstRunToast } from './first-run.ts';
 import { parseOptions } from './options.ts';
 import { builtinSections } from './plugins/sidebar/registry.ts';
 import type { Folded } from './plugins/sidebar/section.ts';
@@ -96,6 +97,7 @@ export function start(host: Host, provider: SectionProvider = withoutProvider): 
   for (const message of options.warnings) {
     host.ui.toast.show({ variant: 'warning', title: 'opencode-tui', message });
   }
+  showFirstRunToast(host.storage, host.ui.toast);
   const releases: Array<() => void> = [];
   if (options.sidebar) {
     // The fold state of each Section id. The store is Plugin-level, so it stays after a restart and in each project.
