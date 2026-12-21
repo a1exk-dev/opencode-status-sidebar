@@ -15,3 +15,7 @@ _Avoid_: Prompt footer, hint bar
 **Plugin**:
 An opencode plugin, for example this one or a plugin that ships a third-party **Section**. The word never names a **Section**.
 _Avoid_: Mod
+
+**Theme**:
+A named set of colors for the parts that this **Plugin** draws. The `inherit` Theme takes each color from the current opencode theme.
+_Avoid_: Palette, skin

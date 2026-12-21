@@ -1,16 +1,16 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createSignal, getOwner, untrack } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
-import type { Host } from '../src/host.ts';
+import type { Host, SlotClaim as Claim } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin, { start } from '../src/tui.tsx';
-import type { Stored, ToastOptions, Write } from './fakes.ts';
-import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
-import { drawFrame, theme } from './render.ts';
+import type { ToastOptions } from './fakes.ts';
+import { fakeStorage, fakeToast } from './fakes.ts';
+import { drawColors, drawFrame, theme } from './render.ts';
 
-type Claim = Parameters<Host['ui']['slot']>[0];
 type Route = ReturnType<Host['ui']['router']['current']>;
 type Layer = ReturnType<Parameters<Host['keymap']['layer']>[0]>;
 type Message = ReturnType<Host['data']['session']['message']['list']>[number];
@@ -20,13 +20,11 @@ const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
 type FakeHostInput = {
   readonly options?: RawOptions;
-  readonly stored?: Stored;
-  readonly write?: Write;
   readonly messages?: ReadonlyArray<Message>;
 };
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
-function fakeHost({ options = {}, stored = new Map(), write, messages = [] }: FakeHostInput = {}): {
+function fakeHost({ options = {}, messages = [] }: FakeHostInput = {}): {
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
@@ -39,7 +37,7 @@ function fakeHost({ options = {}, stored = new Map(), write, messages = [] }: Fa
   const claims: Array<Claim> = [];
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
-  const storage = fakeStorage(stored, write);
+  const storage = fakeStorage();
   const host: Host = {
     options,
     app: { version: '2.5.1' },
@@ -84,13 +82,6 @@ function fakeHost({ options = {}, stored = new Map(), write, messages = [] }: Fa
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
 }
-
-const FIRST_RUN_TOAST: ToastOptions = {
-  variant: 'info',
-  title: 'opencode-tui',
-  message:
-    'To remove the opencode sidebar Sections, add "-opencode.sidebar.*" to "plugins" in cli.json.',
-};
 
 // An assistant message with no completed time: the reply runs.
 const RUNNING_REPLY: Message = {
@@ -146,40 +137,53 @@ describe('the Plugin entry', () => {
     expect(plugin.id).toMatch(STORAGE_SEGMENT);
   });
 
-  test('claims append on sidebar.content and sidebar.footer with no options', () => {
+  test('claims replace on sidebar.content and sidebar.footer with no options', () => {
     const { host, claims } = fakeHost();
     start(host, Pass);
-    expect(claims.map(placement)).toEqual(['append sidebar.content', 'append sidebar.footer']);
+    expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
   });
 
-  test('shows the first-run toast on the first setup and no toast on the second setup', () => {
-    const stored: Stored = new Map();
-    const first = fakeHost({ stored });
-    start(first.host, Pass);
-    expect(first.toasts).toEqual([FIRST_RUN_TOAST]);
-    const second = fakeHost({ stored });
-    start(second.host, Pass);
-    expect(second.toasts).toEqual([]);
-  });
-
-  test('shows the first-run toast also with sidebar: false', () => {
-    const { host, toasts } = fakeHost({ options: { sidebar: false } });
+  test.each([
+    ['replace', ['replace sidebar.content', 'replace sidebar.footer']],
+    ['append', ['append sidebar.content', 'append sidebar.footer']],
+  ])('claims the sidebar slots for sidebarMode %o', (sidebarMode, expected) => {
+    const { host, claims } = fakeHost({ options: { sidebarMode } });
     start(host, Pass);
-    expect(toasts).toEqual([FIRST_RUN_TOAST]);
+    expect(claims.map(placement)).toEqual(expected);
   });
 
-  test('shows an error toast after the first-run toast when the host cannot save the first-run flag', async () => {
-    const { host, toasts } = fakeHost({ write: 'rejects' });
+  test('shows no toast on the first setup', () => {
+    const { host, toasts } = fakeHost();
     start(host, Pass);
-    await settleWrites();
+    expect(toasts).toEqual([]);
+  });
+
+  test('shows a warning toast for an incorrect sidebarMode and claims replace', () => {
+    const { host, claims, toasts } = fakeHost({ options: { sidebarMode: 'hide' } });
+    start(host, Pass);
     expect(toasts).toEqual([
-      FIRST_RUN_TOAST,
       {
-        variant: 'error',
+        variant: 'warning',
         title: 'opencode-tui',
-        message: 'opencode-tui did not save the first-run flag.',
+        message: '"sidebarMode" must be "replace" or "append". The Plugin uses "replace".',
       },
     ]);
+    expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
+  });
+
+  test('shows a warning toast and claims no sidebar slot with sidebar: false and a sidebarMode', () => {
+    const { host, claims, toasts } = fakeHost({
+      options: { sidebar: false, sidebarMode: 'append' },
+    });
+    start(host, Pass);
+    expect(toasts).toEqual([
+      {
+        variant: 'warning',
+        title: 'opencode-tui',
+        message: '"sidebar" is false, so the Plugin ignores "sidebarMode".',
+      },
+    ]);
+    expect(claims.map(placement).filter((p) => p.includes('sidebar.'))).toEqual([]);
   });
 
   test('claims no sidebar slot with sidebar: false', () => {
@@ -197,9 +201,8 @@ describe('the Plugin entry', () => {
         title: 'opencode-tui',
         message: '"sidebar" must be true or false. The Plugin uses true.',
       },
-      FIRST_RUN_TOAST,
     ]);
-    expect(claims.map(placement)).toEqual(['append sidebar.content', 'append sidebar.footer']);
+    expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
   });
 
   test('draws the opencode version and the opencode-tui version in the sidebar footer', async () => {
@@ -210,7 +213,36 @@ describe('the Plugin entry', () => {
       width: 60,
       height: 2,
     });
-    expect(frame.split('\n')[0]?.trimEnd()).toBe(`opencode: 2.5.1 │ opencode-tui: ${pkg.version}`);
+    expect(frame.split('\n')[0]?.trimEnd()).toBe(
+      `opencode: 2.5.1 │ opencode-tui: ${pkg.version}, inherit`,
+    );
+  });
+
+  test('draws the sidebar footer in the colors of the opencode theme', async () => {
+    const { host, claims } = fakeHost();
+    start(host, Pass);
+    const footer = findClaim(claims, 'sidebar.footer');
+    const { rows, fg } = await drawColors(
+      (): JSX.Element => footer.render({ sessionID: 'ses_1' }),
+      { width: 60, height: 2 },
+    );
+    const row = rows[0] ?? '';
+    const at = (part: string): RGBA | undefined => fg(0, row.indexOf(part));
+    expect({
+      opencodeLabel: at('opencode:'),
+      opencodeVersion: at('2.5.1'),
+      separator: at('│'),
+      opencodeTuiLabel: at('opencode-tui:'),
+      opencodeTuiVersion: at(pkg.version),
+      themeName: at('inherit'),
+    }).toEqual({
+      opencodeLabel: theme.text.muted,
+      opencodeVersion: theme.text.base,
+      separator: theme.text.faint,
+      opencodeTuiLabel: theme.text.muted,
+      opencodeTuiVersion: theme.text.base,
+      themeName: theme.text.base,
+    });
   });
 
   test('claims replace on prompt.footer on the session route', () => {
@@ -233,8 +265,8 @@ describe('the Plugin entry', () => {
     setRoute({ type: 'home' });
     expect(released.map(placement)).toEqual(['replace prompt.footer']);
     expect(claims.map(placement)).toEqual([
-      'append sidebar.content',
-      'append sidebar.footer',
+      'replace sidebar.content',
+      'replace sidebar.footer',
       'replace prompt.footer',
     ]);
   });
