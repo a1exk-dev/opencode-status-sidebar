@@ -84,7 +84,7 @@ const FIRST_RUN_TOAST: ToastOptions = {
   variant: 'info',
   title: 'opencode-tui',
   message:
-    'To remove the built-in Sections of the sidebar, add "-opencode.sidebar.*" to "plugins" in cli.json.',
+    'To remove the opencode sidebar Sections, add "-opencode.sidebar.*" to "plugins" in cli.json.',
 };
 
 // An assistant message with no completed time: the reply runs.

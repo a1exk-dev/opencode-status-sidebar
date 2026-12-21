@@ -2,7 +2,7 @@ import type { Host } from './host.ts';
 import { TOAST_TITLE, toastFailedWrite } from './toast.ts';
 
 const FIRST_RUN_MESSAGE =
-  'To remove the built-in Sections of the sidebar, add "-opencode.sidebar.*" to "plugins" in cli.json.';
+  'To remove the opencode sidebar Sections, add "-opencode.sidebar.*" to "plugins" in cli.json.';
 
 // The Plugin cannot read cli.json, so it shows the entry one time, also to a user who already added it.
 // The flag is in storage.store, so a restart of opencode does not show the toast again.
