@@ -3,7 +3,12 @@ import { parseOptions } from '../src/options.ts';
 
 describe('parseOptions', () => {
   test('gives true for both options and no warning when the config entry has no options', () => {
-    expect(parseOptions({})).toEqual({ sidebar: true, statusLine: true, warnings: [] });
+    expect(parseOptions({})).toEqual({
+      sidebar: true,
+      sidebarMode: 'replace',
+      statusLine: true,
+      warnings: [],
+    });
   });
 
   test.each([
@@ -16,7 +21,7 @@ describe('parseOptions', () => {
       { sidebar: false, statusLine: false },
     ],
   ])('uses the valid values of %o with no warning', (raw, expected) => {
-    expect(parseOptions(raw)).toEqual({ ...expected, warnings: [] });
+    expect(parseOptions(raw)).toEqual({ ...expected, sidebarMode: 'replace', warnings: [] });
   });
 
   test.each([
@@ -28,6 +33,7 @@ describe('parseOptions', () => {
     const result = parseOptions({ [name]: value });
     expect(result).toEqual({
       sidebar: true,
+      sidebarMode: 'replace',
       statusLine: true,
       warnings: [`"${name}" must be true or false. The Plugin uses true.`],
     });
@@ -42,6 +48,44 @@ describe('parseOptions', () => {
 
   test('ignores an option that it does not know', () => {
     const raw = { statusLine: false, theme: 'dark' };
-    expect(parseOptions(raw)).toEqual({ sidebar: true, statusLine: false, warnings: [] });
+    expect(parseOptions(raw)).toEqual({
+      sidebar: true,
+      sidebarMode: 'replace',
+      statusLine: false,
+      warnings: [],
+    });
   });
+
+  test.each(['replace', 'append'])('uses sidebarMode %o with no warning', (mode) => {
+    expect(parseOptions({ sidebarMode: mode })).toEqual({
+      sidebar: true,
+      sidebarMode: mode,
+      statusLine: true,
+      warnings: [],
+    });
+  });
+
+  test.each(['Append', 'hide', true, 1, null])(
+    'gives a warning and the default "replace" when sidebarMode is %o',
+    (value) => {
+      expect(parseOptions({ sidebarMode: value })).toEqual({
+        sidebar: true,
+        sidebarMode: 'replace',
+        statusLine: true,
+        warnings: ['"sidebarMode" must be "replace" or "append". The Plugin uses "replace".'],
+      });
+    },
+  );
+
+  test.each(['append', 'replace', 'hide'])(
+    'gives one warning that sidebar: false wins when sidebarMode is %o',
+    (value) => {
+      expect(parseOptions({ sidebar: false, sidebarMode: value })).toEqual({
+        sidebar: false,
+        sidebarMode: 'replace',
+        statusLine: true,
+        warnings: ['"sidebar" is false, so the Plugin ignores "sidebarMode".'],
+      });
+    },
+  );
 });

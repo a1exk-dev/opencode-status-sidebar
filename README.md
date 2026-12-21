@@ -12,33 +12,39 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 ## Install
 
-1. Add the Plugin and the `-opencode.sidebar.*` entry to `plugins` in `~/.config/opencode/cli.json`:
+1. Add the Plugin to `plugins` in `~/.config/opencode/cli.json`:
 
    ```json
-   { "plugins": ["@a1exk-dev/opencode-tui", "-opencode.sidebar.*"] }
+   { "plugins": ["@a1exk-dev/opencode-tui"] }
    ```
 
-   The `-opencode.sidebar.*` entry removes the opencode sidebar Sections: `opencode.sidebar.context`, `.limit`, `.mcp`, `.todo`, and `.footer`. The entry keeps the Sections of other Plugins.
-
-2. Start opencode. On the first run, the Plugin shows a toast with the `-opencode.sidebar.*` entry. The Plugin cannot read `cli.json`, so the toast also shows when you already added the entry.
+2. Start opencode. The Plugin replaces the opencode sidebar Sections and the opencode `<directory>:<branch>` row with its own Sections and its versions footer.
 
 ### Options
 
-To give options, write the Plugin entry in the object form. Each option is `true` or `false`, and the default is `true`.
+To give options, write the Plugin entry in the object form.
 
-| Option       | What it does                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------- |
-| `sidebar`    | Draws the Sections of the Plugin and the versions footer in the sidebar. `false` removes the two. |
-| `statusLine` | Draws the Status line below the prompt.                                                           |
+| Option        | Values                            | What it does                                                                                                                                                                          |
+| ------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidebar`     | `true` (default), `false`         | Draws the Sections of the Plugin and the versions footer in the sidebar. `false` removes the two and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
+| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar Sections and the opencode directory row. `"append"` keeps them together with the Sections and the versions footer of the Plugin.               |
+| `statusLine`  | `true` (default), `false`         | Draws the Status line below the prompt.                                                                                                                                               |
+
+`"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
+
+This example keeps the opencode sidebar Sections and the opencode directory row:
+
+```json
+{
+  "plugins": [{ "package": "@a1exk-dev/opencode-tui", "options": { "sidebarMode": "append" } }]
+}
+```
 
 This example turns off the Status line:
 
 ```json
 {
-  "plugins": [
-    { "package": "@a1exk-dev/opencode-tui", "options": { "statusLine": false } },
-    "-opencode.sidebar.*"
-  ]
+  "plugins": [{ "package": "@a1exk-dev/opencode-tui", "options": { "statusLine": false } }]
 }
 ```
 
@@ -47,7 +53,7 @@ This example turns off the Status line:
 The id of the Plugin is `a1exk-dev.opencode-tui`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-tui` entry after the package entry:
 
 ```json
-{ "plugins": ["@a1exk-dev/opencode-tui", "-opencode.sidebar.*", "-a1exk-dev.opencode-tui"] }
+{ "plugins": ["@a1exk-dev/opencode-tui", "-a1exk-dev.opencode-tui"] }
 ```
 
 ## License
