@@ -68,22 +68,45 @@ export function buildLine(stats: Stats, running: boolean, keys: Keys, armed: boo
   };
 }
 
-// Each character of the Status line is 1 code unit and 1 column wide: ASCII, `·`, and the spinner frames.
-const textWidth = (text: string): number => text.length;
+// A copy of SPINNER_FRAMES of opencode, because the host does not give it to a Plugin.
+export const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-export function rightWidth(line: Line): number {
-  const parts = [
-    ...(line.spinner ? ['⠋'] : []),
-    ...line.hints.map((hint) => `${hint.key} ${hint.action}`),
-  ];
-  return parts.reduce((sum, part) => sum + textWidth(part), 0) + Math.max(parts.length - 1, 0);
+// The theme color of a text part of the Status line.
+export type Tone = 'base' | 'muted' | 'accent' | 'warning';
+export type Segment = { readonly text: string; readonly tone: Tone };
+
+export function leftSegments(line: Line): Array<Segment> {
+  return line.stats.flatMap((stat, index): Array<Segment> => [
+    ...(index > 0 ? [{ text: STAT_SEPARATOR, tone: 'muted' as const }] : []),
+    { text: `${stat.label} `, tone: 'muted' },
+    { text: stat.value, tone: 'base' },
+  ]);
 }
 
-// The left side, at least 1 space, and the right side.
+// `spinner` is the spinner frame to draw.
+export function rightSegments(line: Line, spinner: string): Array<Segment> {
+  const parts: Array<Array<Segment>> = [
+    ...(line.spinner ? [[{ text: spinner, tone: 'accent' as const }]] : []),
+    // As the host footer does, an armed hint draws the key and the action in the warning color.
+    ...line.hints.map((hint): Array<Segment> => [
+      { text: hint.key, tone: hint.armed ? 'warning' : 'base' },
+      { text: ` ${hint.action}`, tone: hint.armed ? 'warning' : 'muted' },
+    ]),
+  ];
+  return parts.flatMap((part, index) =>
+    index > 0 ? [{ text: ' ', tone: 'muted' as const }, ...part] : part,
+  );
+}
+
+// Each character of the Status line is 1 code unit and 1 column wide: ASCII, `·`, and the spinner frames.
+const segmentsWidth = (segments: ReadonlyArray<Segment>): number =>
+  segments.reduce((sum, segment) => sum + segment.text.length, 0);
+
+// The left side, at least 1 space, and the right side. Each spinner frame has the same width.
 export function lineWidth(line: Line): number {
-  const left = line.stats.map((stat) => `${stat.label} ${stat.value}`).join(STAT_SEPARATOR);
-  const right = rightWidth(line);
-  return textWidth(left) + (left !== '' && right > 0 ? 1 : 0) + right;
+  const left = segmentsWidth(leftSegments(line));
+  const right = segmentsWidth(rightSegments(line, SPINNER_FRAMES[0] ?? ''));
+  return left + (left > 0 && right > 0 ? 1 : 0) + right;
 }
 
 export function fitLine(line: Line, width: number): Line {

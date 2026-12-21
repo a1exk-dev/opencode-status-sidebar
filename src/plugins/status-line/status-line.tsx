@@ -1,46 +1,14 @@
 import type { BoxRenderable, RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js';
-import type { Keys, Line } from './layout.ts';
-import { buildLine, fitLine, STAT_SEPARATOR } from './layout.ts';
+import type { Keys, Line, Segment, Tone } from './layout.ts';
+import { buildLine, fitLine, leftSegments, rightSegments, SPINNER_FRAMES } from './layout.ts';
 import { turnStats } from './stats.ts';
 import type { Turn } from './turn.ts';
 
-// A copy of SPINNER_FRAMES of opencode, because the host does not give it to a Plugin.
-export const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-export const SPINNER_MS = 80;
+const SPINNER_MS = 80;
 
-export type StatusColors = {
-  readonly base: RGBA;
-  readonly muted: RGBA;
-  readonly accent: RGBA;
-  readonly warning: RGBA;
-};
-
-type Tone = keyof StatusColors;
-type Segment = { readonly text: string; readonly tone: Tone };
-
-function leftSegments(line: Line): Array<Segment> {
-  return line.stats.flatMap((stat, index): Array<Segment> => [
-    ...(index > 0 ? [{ text: STAT_SEPARATOR, tone: 'muted' as const }] : []),
-    { text: `${stat.label} `, tone: 'muted' },
-    { text: stat.value, tone: 'base' },
-  ]);
-}
-
-function rightSegments(line: Line, spinner: string): Array<Segment> {
-  const parts: Array<Array<Segment>> = [
-    ...(line.spinner ? [[{ text: spinner, tone: 'accent' as const }]] : []),
-    // As the host footer does, an armed hint draws the key and the action in the warning color.
-    ...line.hints.map((hint): Array<Segment> => [
-      { text: hint.key, tone: hint.armed ? 'warning' : 'base' },
-      { text: ` ${hint.action}`, tone: hint.armed ? 'warning' : 'muted' },
-    ]),
-  ];
-  return parts.flatMap((part, index) =>
-    index > 0 ? [{ text: ' ', tone: 'muted' as const }, ...part] : part,
-  );
-}
+export type StatusColors = Readonly<Record<Tone, RGBA>>;
 
 function Segments(props: {
   readonly segments: Array<Segment>;
