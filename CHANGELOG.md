@@ -17,6 +17,7 @@
 - Add the `build` script that writes `dist/tui.js` from `src/`, with the host imports as `opentui:runtime-module:*` ids ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
 - Add the Plugin `@a1exk-dev/opencode-tui` with the options `sidebar` and `statusLine` and the versions footer at the bottom of the sidebar (Aliaksandr Katkou)
 - Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-tui version (Aliaksandr Katkou)
+- Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart (Aliaksandr Katkou)
 
 ### Removed
 

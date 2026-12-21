@@ -1,4 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { describe, expect, test } from 'vitest';
@@ -24,6 +25,14 @@ function fakeHost(options: RawOptions = {}): {
   const host: Host = {
     options,
     app: { version: '2.5.1' },
+    theme: {
+      text: { base: RGBA.fromHex('#eeeeee'), muted: RGBA.fromHex('#888888') },
+      hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
+      border: { base: RGBA.fromHex('#444444') },
+    },
+    storage: {
+      store: (_key, options) => [options.initial, async () => {}],
+    },
     ui: {
       slot: (claim) => {
         claims.push(claim);
@@ -63,10 +72,10 @@ describe('the Plugin entry', () => {
     expect(definition.id).toBe('@a1exk-dev/opencode-tui');
   });
 
-  test('claims append on sidebar.footer with no options', () => {
+  test('claims append on sidebar.content and sidebar.footer with no options', () => {
     const { host, claims, toasts } = fakeHost();
     start(host);
-    expect(claims.map(placement)).toEqual(['append sidebar.footer']);
+    expect(claims.map(placement)).toEqual(['append sidebar.content', 'append sidebar.footer']);
     expect(toasts).toEqual([]);
   });
 
@@ -86,7 +95,7 @@ describe('the Plugin entry', () => {
         message: '"sidebar" must be true or false. The Plugin uses true.',
       },
     ]);
-    expect(claims.map(placement)).toEqual(['append sidebar.footer']);
+    expect(claims.map(placement)).toEqual(['append sidebar.content', 'append sidebar.footer']);
   });
 
   test('draws the opencode version and the opencode-tui version in the sidebar footer', async () => {
@@ -102,6 +111,22 @@ describe('the Plugin entry', () => {
     const frame = t.captureCharFrame();
     t.renderer.destroy();
     expect(frame.split('\n')[0]?.trimEnd()).toBe(`opencode: 2.5.1 │ opencode-tui: ${pkg.version}`);
+  });
+
+  test('draws no row in sidebar.content with the empty registry of built-in Sections', async () => {
+    const { host, claims } = fakeHost();
+    start(host);
+    const content = claims.find(
+      (c): c is Extract<Claim, { append: 'sidebar.content' }> => c.append === 'sidebar.content',
+    );
+    const t = await testRender((): JSX.Element => content?.render({ sessionID: 'ses_1' }), {
+      width: 42,
+      height: 2,
+    });
+    await t.renderOnce();
+    const frame = t.captureCharFrame();
+    t.renderer.destroy();
+    expect(frame.trim()).toBe('');
   });
 
   test('releases each claim on cleanup', () => {
