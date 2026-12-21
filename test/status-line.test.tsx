@@ -156,4 +156,23 @@ describe('StatusLine', () => {
     vi.useRealTimers();
     expect([whileRunning, afterEnd]).toEqual([1, 0]);
   });
+
+  test('keeps its width next to a growing box in a row, as in the opencode footer row', async () => {
+    const t = await testRender(
+      (): JSX.Element => (
+        <box flexDirection="row" gap={2}>
+          <box flexGrow={1}>
+            <text wrapMode="none">{'x'.repeat(10)}</text>
+          </box>
+          <StatusLine turn={idle} colors={colors} clock={() => 3500} />
+        </box>
+      ),
+      { width: 60, height: 1 },
+    );
+    await t.renderOnce();
+    await t.renderOnce();
+    const text = t.captureCharFrame().split('\n')[0]?.trimEnd();
+    t.renderer.destroy();
+    expect(text).toBe(`${'x'.repeat(10)}${' '.repeat(15)}TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`);
+  });
 });

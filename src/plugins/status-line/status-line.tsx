@@ -3,7 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js';
 import { createWidth } from '../width.ts';
 import type { Line, Tone } from './layout.ts';
-import { buildLine, fitLine, segments } from './layout.ts';
+import { buildLine, fitLine, lineWidth, segments } from './layout.ts';
 import { turnStats } from './stats.ts';
 import type { Turn } from './turn.ts';
 
@@ -28,19 +28,31 @@ export function StatusLine(props: {
     const timer = setInterval(() => setTick((count) => count + 1), REDRAW_MS);
     onCleanup(() => clearInterval(timer));
   });
-  const line = createMemo((): Line => {
+  const full = createMemo((): Line => {
     tick();
-    return fitLine(buildLine(turnStats(props.turn, props.clock())), measured.width());
+    return buildLine(turnStats(props.turn, props.clock()));
   });
+  const line = createMemo((): Line => fitLine(full(), measured.width()));
+  // The outer box has the width of all stats, and it shrinks when the row is narrower. Its width thus does not depend
+  // on the stats that `fitLine` keeps. A box with the width of its content shrinks to 0 next to the left box of the
+  // opencode footer row, because that box has `flexGrow`.
   return (
-    <box flexDirection="row" onSizeChange={measured.onSizeChange}>
-      <For each={segments(line())}>
-        {(segment): JSX.Element => (
-          <text wrapMode="none" fg={props.colors[segment.tone]}>
-            {segment.text}
-          </text>
-        )}
-      </For>
+    <box
+      width={lineWidth(full())}
+      maxWidth="100%"
+      minWidth={0}
+      flexShrink={1}
+      onSizeChange={measured.onSizeChange}
+    >
+      <box flexDirection="row">
+        <For each={segments(line())}>
+          {(segment): JSX.Element => (
+            <text wrapMode="none" fg={props.colors[segment.tone]}>
+              {segment.text}
+            </text>
+          )}
+        </For>
+      </box>
     </box>
   );
 }
