@@ -1,20 +1,28 @@
 # opencode-status-sidebar
 
-An opencode 2 plugin that adds a sidebar of foldable **Sections** and a **Status line** to the opencode TUI.
+An opencode 2 plugin that replaces the opencode sidebar with its own **Sidebar** of foldable **Sidebar plugins**.
 
 ## Language
 
-**Section**:
-One foldable part of the sidebar, for example the todo list or the context window. A built-in Section ships with this plugin, and a third-party Section ships inside a separate opencode plugin.
-_Avoid_: Sidebar plugin, widget, panel
-
-**Status line**:
-The footer row below the prompt. opencode draws the left side, the counts, the goal, the usage, and the cost. This Plugin adds only the speed stats at the right end.
-_Avoid_: Prompt footer, hint bar
-
 **Plugin**:
-An opencode plugin, for example this one or a plugin that ships a third-party **Section**. The word never names a **Section**.
+An npm package that opencode loads, for example this project. The word alone never names a **Sidebar plugin**.
 _Avoid_: Mod
+
+**Sidebar**:
+The area at the side of the opencode session screen that this **Plugin** draws. It holds the **Sidebar plugins** and, below them, the versions footer. The Sidebar is not a **Sidebar plugin**.
+_Avoid_: Panel
+
+**Sidebar plugin**:
+One foldable widget in the **Sidebar**, with a title row and a body, for example the todo list or the context window.
+_Avoid_: Section, widget, panel
+
+**Built-in Sidebar plugin**:
+A **Sidebar plugin** that ships with this **Plugin**.
+_Avoid_: Internal plugin, default plugin
+
+**External Sidebar plugin**:
+A **Sidebar plugin** that a user adds and that does not ship with this **Plugin**. The author can be the user or a different person.
+_Avoid_: Third-party plugin, custom plugin
 
 **Theme**:
 A named set of colors for the parts that this **Plugin** draws. The `inherit` Theme takes each color from the current opencode theme.

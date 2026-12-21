@@ -32,6 +32,7 @@
 
 - Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
 - Remove the spinner, the key hints, and the shadow `session.interrupt` command of the Status line, because opencode draws its own spinner and key hints ([#68](https://github.com/a1exk-dev/opencode-status-sidebar/pull/68)) (Aliaksandr Katkou)
+- Remove the speed stats TTFT, PP, and TG from the opencode footer row, and remove the option `statusLine`, so that the Plugin draws only in the sidebar (Aliaksandr Katkou)
 
 ### Fixed
 

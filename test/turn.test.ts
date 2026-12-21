@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { Message } from '../src/plugins/status-line/turn.ts';
-import { addStreamedText, EMPTY_TURN, turnFromMessages } from '../src/plugins/status-line/turn.ts';
+import type { Message } from '../src/plugins/speed/turn.ts';
+import { addStreamedText, EMPTY_TURN, turnFromMessages } from '../src/plugins/speed/turn.ts';
 
 const tokens = { input: 1000, output: 40, reasoning: 10, cache: { read: 0, write: 200 } };
 

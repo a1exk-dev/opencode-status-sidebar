@@ -1,12 +1,11 @@
 {
   "name": "@a1exk-dev/opencode-status-sidebar",
   "version": "0.0.0",
-  "description": "A sidebar of foldable Sections and a Status line for the opencode 2 TUI.",
+  "description": "A sidebar of foldable Sidebar plugins for the opencode 2 TUI.",
   "keywords": [
     "opencode",
     "opencode-plugin",
     "sidebar",
-    "statusline",
     "tui"
   ],
   "license": "MIT",

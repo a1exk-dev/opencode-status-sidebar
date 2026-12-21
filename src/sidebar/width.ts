@@ -7,7 +7,7 @@ type Width = {
   readonly onSizeChange: (this: BoxRenderable) => void;
 };
 
-// The host gives no width to a sidebar claim or to the prompt footer, so a box measures its own width.
+// The host gives no width to a sidebar claim, so a box measures its own width.
 // `initial` is the width before the first layout.
 export function createWidth(initial: number): Width {
   const [width, setWidth] = createSignal(initial);

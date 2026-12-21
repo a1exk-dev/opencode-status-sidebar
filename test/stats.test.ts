@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { turnStats } from '../src/plugins/status-line/stats.ts';
-import type { Step, Turn } from '../src/plugins/status-line/turn.ts';
-import { EMPTY_TURN } from '../src/plugins/status-line/turn.ts';
+import { turnStats } from '../src/plugins/speed/stats.ts';
+import type { Step, Turn } from '../src/plugins/speed/turn.ts';
+import { EMPTY_TURN } from '../src/plugins/speed/turn.ts';
 
 // TTFT 800 ms. The prompt has 1000 input tokens and 200 cache write tokens. 50 tokens in 1 s of streaming.
 const first: Step = {
