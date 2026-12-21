@@ -52,9 +52,6 @@ export function Sections(props: SectionsProps): JSX.Element {
             );
             return (
               <>
-                <Show when={row().gapAbove}>
-                  <text> </text>
-                </Show>
                 <Show when={row().ruleAbove}>
                   <Rule color={props.theme.border.base} />
                 </Show>
@@ -102,6 +99,7 @@ function SectionBlock(props: {
             <SectionError error={props.failure.error} color={props.theme.text.muted} />
           )}
         </box>
+        <text> </text>
       </Show>
     </>
   );

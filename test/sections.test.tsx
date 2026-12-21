@@ -1,17 +1,10 @@
-import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Folded, Section } from '../src/plugins/sidebar/section.ts';
-import type { SectionsTheme } from '../src/plugins/sidebar/sections.tsx';
 import { Sections } from '../src/plugins/sidebar/sections.tsx';
-
-const theme: SectionsTheme = {
-  text: { base: RGBA.fromHex('#eeeeee'), muted: RGBA.fromHex('#888888') },
-  hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
-  border: { base: RGBA.fromHex('#444444') },
-};
+import { drawFrame, theme } from './render.ts';
 
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
@@ -147,6 +140,30 @@ describe('Sections', () => {
       '  task row',
     ]);
     d.destroy();
+  });
+
+  test('draws a blank row after the body of the last expanded Section', async () => {
+    const frame = await drawFrame(
+      (): JSX.Element => (
+        <box>
+          <Sections
+            sections={[{ id: 'todo', title: 'Todo', render: body('task row') }]}
+            folded={() => ({})}
+            onToggle={() => undefined}
+            theme={theme}
+            provider={Pass}
+          />
+          <text>below</text>
+        </box>
+      ),
+      { width: 30, height: 6 },
+    );
+    expect(
+      frame
+        .trimEnd()
+        .split('\n')
+        .map((row) => row.trimEnd()),
+    ).toEqual(['▼ Todo:', '', '  task row', '', 'below']);
   });
 
   test('calls onToggle with the new fold state on a left click anywhere on the title row', async () => {
