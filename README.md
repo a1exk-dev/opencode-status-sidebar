@@ -44,10 +44,10 @@ This example turns off the Status line:
 
 ### Turn off the Plugin
 
-To turn off the full Plugin, add the `-@a1exk-dev/opencode-tui` entry after the Plugin entry:
+The id of the Plugin is `a1exk-dev.opencode-tui`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-tui` entry after the package entry:
 
 ```json
-{ "plugins": ["@a1exk-dev/opencode-tui", "-opencode.sidebar.*", "-@a1exk-dev/opencode-tui"] }
+{ "plugins": ["@a1exk-dev/opencode-tui", "-opencode.sidebar.*", "-a1exk-dev.opencode-tui"] }
 ```
 
 ## License
