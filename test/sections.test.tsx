@@ -123,6 +123,32 @@ describe('Sections', () => {
     d.destroy();
   });
 
+  test('draws the error of a Section whose count throws, and the next Section still draws', async () => {
+    const sections: Array<Section> = [
+      {
+        id: 'broken',
+        title: 'Broken',
+        render: body('task row'),
+        count: (): string => {
+          throw new Error('no count');
+        },
+      },
+      { id: 'todo', title: 'Todo', render: body('task row') },
+    ];
+    const d = await draw(sections);
+    expect(await d.frame()).toEqual([
+      '▼ Broken:',
+      '',
+      '  Error: no count',
+      '',
+      '──────────────────────────────',
+      '▼ Todo:',
+      '',
+      '  task row',
+    ]);
+    d.destroy();
+  });
+
   test('calls onToggle with the new fold state on a left click anywhere on the title row', async () => {
     const calls: Array<[string, boolean]> = [];
     const sections: Array<Section> = [
