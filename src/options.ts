@@ -40,18 +40,23 @@ export function parseOptions(raw: RawOptions): Options {
   return { sidebar, sidebarMode, statusLine, warnings };
 }
 
-// With sidebar: false, the Plugin claims no sidebar slot, so it does not examine the value of sidebarMode.
+const DEFAULT_SIDEBAR_MODE: SidebarMode = 'replace';
+
+// With sidebar: false, the Plugin claims no sidebar slot. Then any sidebarMode value gives a warning, and the
+// Plugin does not examine the value.
 function readSidebarMode(value: unknown, sidebar: boolean, warnings: Array<string>): SidebarMode {
   if (value === undefined) {
-    return 'replace';
+    return DEFAULT_SIDEBAR_MODE;
   }
   if (!sidebar) {
     warnings.push('"sidebar" is false, so the Plugin ignores "sidebarMode".');
-    return 'replace';
+    return DEFAULT_SIDEBAR_MODE;
   }
   if (!isSidebarMode(value)) {
-    warnings.push('"sidebarMode" must be "replace" or "append". The Plugin uses "replace".');
-    return 'replace';
+    warnings.push(
+      `"sidebarMode" must be "replace" or "append". The Plugin uses "${DEFAULT_SIDEBAR_MODE}".`,
+    );
+    return DEFAULT_SIDEBAR_MODE;
   }
   return value;
 }
