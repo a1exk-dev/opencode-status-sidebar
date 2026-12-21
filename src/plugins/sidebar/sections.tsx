@@ -17,7 +17,7 @@ export type SectionsTheme = {
   readonly border: { readonly base: RGBA };
 };
 
-// Each Section draws inside its own provider. The entry gives the Plugin Context to the Section with it.
+// Each Section draws inside its own provider. The entry gives the Plugin Context to the Section through the provider.
 export type SectionProvider = (props: { readonly children: JSX.Element }) => JSX.Element;
 
 export type SectionsProps = {
