@@ -57,6 +57,43 @@ async function row(turn: Turn, width: number): Promise<string> {
   return (await drawRow(turn, width)).text;
 }
 
+// A copy of the opencode 2.5.1 footer row (`packages/tui/src/component/prompt/index.tsx:2098-2108`). The left box
+// holds a 20-column location label. The opencode footer items are 15 columns wide and do not shrink.
+function FooterRow(): JSX.Element {
+  return (
+    <box width="100%" flexDirection="row" justifyContent="space-between" gap={2}>
+      <box flexGrow={1} flexShrink={1} minWidth={0}>
+        <text wrapMode="none" truncate flexGrow={1} flexShrink={1}>
+          {'x'.repeat(20)}
+        </text>
+      </box>
+      <text wrapMode="none" flexShrink={0}>
+        ctrl+p commands
+      </text>
+      <StatusLine turn={idle} colors={colors} clock={() => 3500} />
+    </box>
+  );
+}
+
+async function footerRows(widths: ReadonlyArray<number>): Promise<Array<string>> {
+  const t = await testRender(FooterRow, { width: widths[0] ?? 0, height: 1 });
+  const rows: Array<string> = [];
+  for (const width of widths) {
+    t.resize(width, 1);
+    await t.renderOnce();
+    await t.renderOnce();
+    rows.push(t.captureCharFrame().split('\n')[0]?.trimEnd() ?? '');
+  }
+  t.renderer.destroy();
+  return rows;
+}
+
+const LABEL = 'x'.repeat(20);
+// opencode truncates the label in the middle.
+const SHORT_LABEL = 'xxxx...xxxxx';
+// At 80 columns, the left box grows to 26 columns.
+const WIDE_LABEL = `${LABEL}${' '.repeat(6)}`;
+
 describe('StatusLine', () => {
   test('draws only the speed stats of the last reply when the session is idle', async () => {
     expect(await row(idle, 60)).toBe('TTFT 0.8s · PP 1.2k t/s · TG 52 t/s');
@@ -174,5 +211,27 @@ describe('StatusLine', () => {
     const text = t.captureCharFrame().split('\n')[0]?.trimEnd();
     t.renderer.destroy();
     expect(text).toBe(`${'x'.repeat(10)}${' '.repeat(15)}TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`);
+  });
+
+  test('drops PP in a narrow footer row, and the opencode items keep their width', async () => {
+    // The free width is 60 - 20 - 15 - 2 gaps of 2 = 21 columns.
+    expect(await footerRows([60])).toEqual([`${LABEL}  ctrl+p commands  TTFT 0.8s · TG 52 t/s`]);
+  });
+
+  test('also drops TTFT in a narrower footer row, and keeps TG', async () => {
+    // The free width is 11 columns.
+    expect(await footerRows([50])).toEqual([`${LABEL}  ctrl+p commands  TG 52 t/s`]);
+  });
+
+  test('keeps TG when the free width is less than the width of TG, and the left box shrinks', async () => {
+    expect(await footerRows([40])).toEqual([`${SHORT_LABEL}  ctrl+p commands  TG 52 t/s`]);
+  });
+
+  test('draws PP and TTFT again when the footer row gets wider after a narrow width', async () => {
+    expect(await footerRows([80, 40, 80])).toEqual([
+      `${WIDE_LABEL}  ctrl+p commands  TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`,
+      `${SHORT_LABEL}  ctrl+p commands  TG 52 t/s`,
+      `${WIDE_LABEL}  ctrl+p commands  TTFT 0.8s · PP 1.2k t/s · TG 52 t/s`,
+    ]);
   });
 });
