@@ -40,7 +40,7 @@ This example keeps the opencode sidebar Sections and the opencode directory row:
 }
 ```
 
-opencode draws the other items of the Status line, for example its spinner and its key hints `shift+tab agents` and `ctrl+p commands`. To give the speed stats more space, turn off the opencode key hints with the "Shortcut hints" setting, or add this entry to `cli.json`:
+opencode draws the other items of the Status line, for example its spinner and its key hints `shift+tab agents` and `ctrl+p commands`. To give the speed stats more space, turn off the opencode key hints with the "Shortcut hints" setting. As an alternative, add this entry to `cli.json`:
 
 ```json
 { "prompt": { "hints": false } }
