@@ -25,11 +25,9 @@ export type SectionRow = {
   readonly folded: boolean;
   // A rule above the title row, between this Section and the Section before it.
   readonly ruleAbove: boolean;
-  // A blank row above the rule, after the body of an expanded Section.
-  readonly gapAbove: boolean;
 };
 
-// The Sections in registry order, each with its fold state and the space above its title row.
+// The Sections in registry order, each with its fold state and the rule above its title row.
 export function sectionRows(sections: ReadonlyArray<Section>, folded: Folded): Array<SectionRow> {
   return sections.map((section, index) => {
     const previous = sections[index - 1];
@@ -37,7 +35,6 @@ export function sectionRows(sections: ReadonlyArray<Section>, folded: Folded): A
       section,
       folded: isFolded(section, folded),
       ruleAbove: previous !== undefined,
-      gapAbove: previous !== undefined && !isFolded(previous, folded),
     };
   });
 }

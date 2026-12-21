@@ -1,6 +1,6 @@
-import type { BoxRenderable } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { createSignal, For } from 'solid-js';
+import { For } from 'solid-js';
+import { createWidth } from '../width.ts';
 
 export type Versions = {
   readonly opencode: string;
@@ -14,17 +14,11 @@ export function versionLines(versions: Versions, width: number): Array<string> {
   return row.length <= width ? [row] : parts;
 }
 
-// The footer measures its own width, because the host gives no width to a sidebar claim.
 export function VersionsFooter(props: { readonly versions: Versions }): JSX.Element {
-  const [width, setWidth] = createSignal(Number.POSITIVE_INFINITY);
+  const measured = createWidth(Number.POSITIVE_INFINITY);
   return (
-    <box
-      width="100%"
-      onSizeChange={function (this: BoxRenderable): void {
-        setWidth(this.width);
-      }}
-    >
-      <For each={versionLines(props.versions, width())}>
+    <box width="100%" onSizeChange={measured.onSizeChange}>
+      <For each={versionLines(props.versions, measured.width())}>
         {(line): JSX.Element => <text>{line}</text>}
       </For>
     </box>

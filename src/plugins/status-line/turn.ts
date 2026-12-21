@@ -1,3 +1,5 @@
+import type { Host } from '../../host.ts';
+
 export type Tokens = {
   readonly input: number;
   readonly output: number;
@@ -5,11 +7,13 @@ export type Tokens = {
   readonly cache: { readonly read: number; readonly write: number };
 };
 
+type HostMessage = ReturnType<Host['data']['session']['message']['list']>[number];
+
 // The members of a session message that the Status line reads.
 // Each message type of the host has these members, so the host message list is assignable to Message[].
 export type Message = {
   readonly id: string;
-  readonly type: string;
+  readonly type: HostMessage['type'];
   readonly time: {
     readonly created: number;
     readonly firstToken?: number;

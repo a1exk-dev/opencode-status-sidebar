@@ -44,13 +44,4 @@ describe('sectionRows', () => {
       ['lsp', true],
     ]);
   });
-
-  test('puts a blank row above the rule only after an expanded Section', () => {
-    const sections = [section('todo'), section('mcp', true), section('lsp')];
-    expect(sectionRows(sections, {}).map((row) => [row.folded, row.gapAbove])).toEqual([
-      [false, false],
-      [true, true],
-      [false, false],
-    ]);
-  });
 });

@@ -15,12 +15,13 @@
 - Add the CI workflow with the required checks `check` and `image`, and the source-branch, auto-merge, and back-merge workflows ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
 - State opencode 2.5.1 as the minimum version in the README, the bug report form, and the bug reporting doc ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
 - Add the `build` script that writes `dist/tui.js` from `src/`, with the host imports as `opentui:runtime-module:*` ids ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Add the Plugin `a1exk-dev.opencode-tui` in the package `@a1exk-dev/opencode-tui`, with the options `sidebar` and `statusLine` and the versions footer at the bottom of the sidebar (Aliaksandr Katkou)
-- Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-tui version (Aliaksandr Katkou)
-- Add the Status line on the session screen, with TTFT, PP, and TG of the last turn and the key hints `esc interrupt` and `ctrl+p commands` (Aliaksandr Katkou)
-- Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart (Aliaksandr Katkou)
-- Add a toast on the first run and an install step in the README that give the `-opencode.sidebar.*` entry, so that a user knows how to remove the built-in Sections (Aliaksandr Katkou)
-- Add the hint `esc again to interrupt` in the warning color to the Status line after the first `esc`, so that a user knows that the next `esc` stops the reply (Aliaksandr Katkou)
+- Add the Plugin `a1exk-dev.opencode-tui` in the package `@a1exk-dev/opencode-tui`, with the options `sidebar` and `statusLine` and the versions footer at the bottom of the sidebar ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-tui version ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add the Status line on the session screen, with TTFT, PP, and TG of the last turn and the key hints `esc interrupt` and `ctrl+p commands` ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add a toast on the first run and an install step in the README that give the `-opencode.sidebar.*` entry, so that a user knows how to remove the opencode sidebar Sections ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add the hint `esc again to interrupt` in the warning color to the Status line after the first `esc`, so that a user knows that the next `esc` stops the reply ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
+- Add an error toast when opencode-tui cannot save the fold state or the first-run flag ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
 
 ### Removed
 

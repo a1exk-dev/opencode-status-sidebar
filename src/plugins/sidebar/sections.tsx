@@ -1,6 +1,7 @@
-import type { BoxRenderable, MouseEvent, RGBA } from '@opentui/core';
+import type { MouseEvent, RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createMemo, createSignal, ErrorBoundary, Index, Show, untrack } from 'solid-js';
+import { createWidth } from '../width.ts';
 import type { Folded, Section } from './section.ts';
 import { sectionRows } from './section.ts';
 
@@ -16,7 +17,7 @@ export type SectionsTheme = {
   readonly border: { readonly base: RGBA };
 };
 
-// Each Section draws inside its own provider. The entry gives the Plugin Context to the Section with it.
+// Each Section draws inside its own provider. The entry gives the Plugin Context to the Section through the provider.
 export type SectionProvider = (props: { readonly children: JSX.Element }) => JSX.Element;
 
 export type SectionsProps = {
@@ -29,47 +30,79 @@ export type SectionsProps = {
 
 export function Sections(props: SectionsProps): JSX.Element {
   const rows = createMemo(() => sectionRows(props.sections, props.folded()));
-  const fallback = (error: unknown): JSX.Element => (
-    <SectionError error={error} color={props.theme.text.muted} />
-  );
   return (
     <Show when={rows().length > 0}>
       <box width="100%">
         <Index each={rows()}>
           {(row): JSX.Element => {
             // A fold change gives new rows with the same Sections. Each body draws one time, and a fold
-            // change does not draw it again.
+            // change does not draw the body again.
             const section = untrack(row).section;
+            const block = {
+              section,
+              theme: props.theme,
+              get folded(): boolean {
+                return row().folded;
+              },
+              onToggle: (): void => {
+                props.onToggle(section.id, !row().folded);
+              },
+            };
+            const fallback = (error: unknown): JSX.Element => (
+              <SectionBlock {...block} failure={{ error }} />
+            );
             return (
               <>
-                <Show when={row().gapAbove}>
-                  <text> </text>
-                </Show>
                 <Show when={row().ruleAbove}>
                   <Rule color={props.theme.border.base} />
                 </Show>
-                <TitleRow
-                  section={section}
-                  folded={row().folded}
-                  theme={props.theme}
-                  onToggle={() => {
-                    props.onToggle(section.id, !row().folded);
-                  }}
-                />
-                <Show when={!row().folded}>
-                  <text> </text>
-                  <box paddingLeft={2}>
-                    <ErrorBoundary fallback={fallback}>
-                      <props.provider>{section.render()}</props.provider>
-                    </ErrorBoundary>
-                  </box>
-                </Show>
+                {/* The boundary holds the title row too, because the title row calls count and summary. */}
+                <ErrorBoundary fallback={fallback}>
+                  <props.provider>
+                    <SectionBlock {...block} />
+                  </props.provider>
+                </ErrorBoundary>
               </>
             );
           }}
         </Index>
       </box>
     </Show>
+  );
+}
+
+// The error of a Section after the Section throws.
+type Failure = { readonly error: unknown };
+
+// The title row and the body of one Section. After a failure, the block calls no function of the Section.
+function SectionBlock(props: {
+  readonly section: Section;
+  readonly folded: boolean;
+  readonly theme: SectionsTheme;
+  readonly failure?: Failure;
+  readonly onToggle: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <TitleRow
+        section={props.section}
+        folded={props.folded}
+        theme={props.theme}
+        showRight={props.failure === undefined}
+        onToggle={props.onToggle}
+      />
+      <Show when={!props.folded}>
+        <text> </text>
+        <box paddingLeft={2}>
+          {props.failure === undefined ? (
+            props.section.render()
+          ) : (
+            <SectionError error={props.failure.error} color={props.theme.text.muted} />
+          )}
+        </box>
+        <text> </text>
+      </Show>
+    </>
   );
 }
 
@@ -80,17 +113,12 @@ function SectionError(props: { readonly error: unknown; readonly color: RGBA }):
   return <text fg={props.color}>Error: {message()}</text>;
 }
 
-// A rule across the full width. It measures its width, because the host gives no width to a sidebar claim.
+// A rule across the full width.
 function Rule(props: { readonly color: RGBA }): JSX.Element {
-  const [width, setWidth] = createSignal(0);
+  const measured = createWidth(0);
   return (
-    <box
-      width="100%"
-      onSizeChange={function (this: BoxRenderable): void {
-        setWidth(this.width);
-      }}
-    >
-      <text fg={props.color}>{'─'.repeat(width())}</text>
+    <box width="100%" onSizeChange={measured.onSizeChange}>
+      <text fg={props.color}>{'─'.repeat(measured.width())}</text>
     </box>
   );
 }
@@ -99,11 +127,13 @@ function TitleRow(props: {
   readonly section: Section;
   readonly folded: boolean;
   readonly theme: SectionsTheme;
+  // False after a failure of the Section. The row then calls no function of the Section.
+  readonly showRight: boolean;
   readonly onToggle: () => void;
 }): JSX.Element {
   const [hover, setHover] = createSignal(false);
   const right = (): string =>
-    (props.folded ? props.section.summary : props.section.count)?.() ?? '';
+    props.showRight ? ((props.folded ? props.section.summary : props.section.count)?.() ?? '') : '';
   return (
     <box
       flexDirection="row"
