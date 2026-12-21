@@ -1,33 +1,32 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { testRender } from '@opentui/solid';
 import { createSignal, getOwner, untrack } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
+import type { Host } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
-import type { Host } from '../src/tui.tsx';
 import plugin, { start } from '../src/tui.tsx';
+import type { Stored, ToastOptions, Write } from './fakes.ts';
+import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
+import { drawFrame, theme } from './render.ts';
 
 type Claim = Parameters<Host['ui']['slot']>[0];
-type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
 type Route = ReturnType<Host['ui']['router']['current']>;
 type Layer = ReturnType<Parameters<Host['keymap']['layer']>[0]>;
 type Message = ReturnType<Host['data']['session']['message']['list']>[number];
 
-// The fake storage.store reads and writes this map. Give the same map to 2 fakes to simulate a restart.
-type Stored = Map<string, object>;
-
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
 const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
+type FakeHostInput = {
+  readonly options?: RawOptions;
+  readonly stored?: Stored;
+  readonly write?: Write;
+  readonly messages?: ReadonlyArray<Message>;
+};
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
-// Later tickets add the members that they use.
-function fakeHost(
-  options: RawOptions = {},
-  stored: Stored = new Map(),
-  messages: ReadonlyArray<Message> = [],
-): {
+function fakeHost({ options = {}, stored = new Map(), write, messages = [] }: FakeHostInput = {}): {
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
@@ -39,19 +38,12 @@ function fakeHost(
   const layers: Array<Layer> = [];
   const claims: Array<Claim> = [];
   const released: Array<Claim> = [];
-  const toasts: Array<ToastOptions> = [];
+  const { toast, toasts } = fakeToast();
+  const storage = fakeStorage(stored, write);
   const host: Host = {
     options,
     app: { version: '2.5.1' },
-    theme: {
-      text: {
-        base: RGBA.fromHex('#eeeeee'),
-        muted: RGBA.fromHex('#888888'),
-        feedback: { warning: { base: RGBA.fromHex('#ffff00') } },
-      },
-      hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
-      border: { base: RGBA.fromHex('#444444') },
-    },
+    theme,
     ui: {
       slot: (claim) => {
         claims.push(claim);
@@ -59,11 +51,7 @@ function fakeHost(
           released.push(claim);
         };
       },
-      toast: {
-        show: (toast) => {
-          toasts.push(toast);
-        },
-      },
+      toast,
       router: { current: route },
     },
     data: { on: () => () => {}, session: { message: { list: () => [...messages] } } },
@@ -80,21 +68,12 @@ function fakeHost(
       },
     },
     storage: {
-      // Like the host, the store reads the saved value at call time and the setter saves the mutated value.
-      store: (key, { initial }) => {
+      store: (key, input) => {
         const segment = `plugin.${plugin.id}.${key}`;
         if (!STORAGE_SEGMENT.test(segment)) {
           throw new TypeError(`Invalid storage segment: ${segment}`);
         }
-        const value = Object.assign(structuredClone(initial), stored.get(key));
-        return [
-          value,
-          (mutation) => {
-            mutation(value);
-            stored.set(key, structuredClone(value));
-            return Promise.resolve();
-          },
-        ];
+        return storage.store(key, input);
       },
     },
   };
@@ -136,12 +115,18 @@ const placement = (claim: Claim): string =>
     .map(([key, path]) => `${key} ${String(path)}`)
     .join();
 
-function sidebarFooter(claims: ReadonlyArray<Claim>): Extract<Claim, { append: 'sidebar.footer' }> {
+type ClaimOf<Path> = Extract<Claim, { append: Path } | { replace: Path }>;
+
+function findClaim<Path extends 'sidebar.content' | 'sidebar.footer' | 'prompt.footer'>(
+  claims: ReadonlyArray<Claim>,
+  path: Path,
+): ClaimOf<Path> {
   const claim = claims.find(
-    (c): c is Extract<Claim, { append: 'sidebar.footer' }> => c.append === 'sidebar.footer',
+    (c): c is ClaimOf<Path> =>
+      ('append' in c && c.append === path) || ('replace' in c && c.replace === path),
   );
   if (claim === undefined) {
-    throw new Error('The Plugin did not claim sidebar.footer.');
+    throw new Error(`The Plugin did not claim ${path}.`);
   }
   return claim;
 }
@@ -164,28 +149,42 @@ describe('the Plugin entry', () => {
 
   test('shows the first-run toast on the first setup and no toast on the second setup', () => {
     const stored: Stored = new Map();
-    const first = fakeHost({}, stored);
+    const first = fakeHost({ stored });
     start(first.host);
     expect(first.toasts).toEqual([FIRST_RUN_TOAST]);
-    const second = fakeHost({}, stored);
+    const second = fakeHost({ stored });
     start(second.host);
     expect(second.toasts).toEqual([]);
   });
 
   test('shows the first-run toast also with sidebar: false', () => {
-    const { host, toasts } = fakeHost({ sidebar: false });
+    const { host, toasts } = fakeHost({ options: { sidebar: false } });
     start(host);
     expect(toasts).toEqual([FIRST_RUN_TOAST]);
   });
 
+  test('shows an error toast after the first-run toast when the host cannot save the first-run flag', async () => {
+    const { host, toasts } = fakeHost({ write: 'rejects' });
+    start(host);
+    await settleWrites();
+    expect(toasts).toEqual([
+      FIRST_RUN_TOAST,
+      {
+        variant: 'error',
+        title: 'opencode-tui',
+        message: 'opencode-tui did not save the first-run flag.',
+      },
+    ]);
+  });
+
   test('claims no sidebar slot with sidebar: false', () => {
-    const { host, claims } = fakeHost({ sidebar: false });
+    const { host, claims } = fakeHost({ options: { sidebar: false } });
     start(host);
     expect(claims.map(placement).filter((p) => p.includes('sidebar.'))).toEqual([]);
   });
 
   test('shows a warning toast for an incorrect value and claims the sidebar footer', () => {
-    const { host, claims, toasts } = fakeHost({ sidebar: 'no' });
+    const { host, claims, toasts } = fakeHost({ options: { sidebar: 'no' } });
     start(host);
     expect(toasts).toEqual([
       {
@@ -201,15 +200,11 @@ describe('the Plugin entry', () => {
   test('draws the opencode version and the opencode-tui version in the sidebar footer', async () => {
     const { host, claims } = fakeHost();
     start(host);
-    const footer = sidebarFooter(claims);
-    const t = await testRender((): JSX.Element => footer.render({ sessionID: 'ses_1' }), {
+    const footer = findClaim(claims, 'sidebar.footer');
+    const frame = await drawFrame((): JSX.Element => footer.render({ sessionID: 'ses_1' }), {
       width: 60,
       height: 2,
     });
-    await t.renderOnce();
-    await t.renderOnce();
-    const frame = t.captureCharFrame();
-    t.renderer.destroy();
     expect(frame.split('\n')[0]?.trimEnd()).toBe(`opencode: 2.5.1 │ opencode-tui: ${pkg.version}`);
   });
 
@@ -240,7 +235,7 @@ describe('the Plugin entry', () => {
   });
 
   test('claims no prompt.footer with statusLine: false', () => {
-    const { host, claims, setRoute } = fakeHost({ statusLine: false });
+    const { host, claims, setRoute } = fakeHost({ options: { statusLine: false } });
     start(host);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(claims.map(placement)).not.toContain('replace prompt.footer');
@@ -250,33 +245,22 @@ describe('the Plugin entry', () => {
     const { host, claims, setRoute } = fakeHost();
     start(host);
     setRoute({ type: 'session', sessionID: 'ses_1' });
-    const footer = claims.find(
-      (c): c is Extract<Claim, { replace: 'prompt.footer' }> => c.replace === 'prompt.footer',
-    );
-    const t = await testRender(
-      (): JSX.Element => footer?.render({ sessionID: 'ses_1', mode: 'normal', showDetails: false }),
+    const footer = findClaim(claims, 'prompt.footer');
+    const frame = await drawFrame(
+      (): JSX.Element => footer.render({ sessionID: 'ses_1', mode: 'normal', showDetails: false }),
       { width: 40, height: 1 },
     );
-    await t.renderOnce();
-    await t.renderOnce();
-    const frame = t.captureCharFrame();
-    t.renderer.destroy();
     expect(frame.trimEnd()).toBe('TTFT - · PP - · TG -     ctrl+p commands');
   });
 
   test('draws no row in sidebar.content with the empty registry of built-in Sections', async () => {
     const { host, claims } = fakeHost();
     start(host);
-    const content = claims.find(
-      (c): c is Extract<Claim, { append: 'sidebar.content' }> => c.append === 'sidebar.content',
-    );
-    const t = await testRender((): JSX.Element => content?.render({ sessionID: 'ses_1' }), {
+    const content = findClaim(claims, 'sidebar.content');
+    const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
       height: 2,
     });
-    await t.renderOnce();
-    const frame = t.captureCharFrame();
-    t.renderer.destroy();
     expect(frame.trim()).toBe('');
   });
 
@@ -288,33 +272,36 @@ describe('the Plugin entry', () => {
     expect(released).toEqual(claims);
   });
 
-  test('registers a shadow command for session.interrupt that binds no key and lets the host run', () => {
+  test('registers a shadow command for session.interrupt that binds no key', () => {
     const { host, layers, setRoute } = fakeHost();
     start(host);
     setRoute({ type: 'session', sessionID: 'ses_1' });
-    const command = interruptCommand(layers);
     expect(layers).toEqual([
-      { mode: 'global', priority: 1, commands: [expect.objectContaining({ bind: false })] },
+      {
+        mode: 'global',
+        priority: 1,
+        commands: [expect.objectContaining({ id: 'session.interrupt', bind: false })],
+      },
     ]);
-    expect(command.run()).toBe(false);
   });
 
-  test('draws esc again to interrupt after the first press of the interrupt key', async () => {
-    const { host, claims, layers, setRoute } = fakeHost({}, new Map(), [RUNNING_REPLY]);
+  test('lets the host command run after the shadow command', () => {
+    const { host, layers, setRoute } = fakeHost();
     start(host);
     setRoute({ type: 'session', sessionID: 'ses_1' });
     expect(interruptCommand(layers).run()).toBe(false);
-    const footer = claims.find(
-      (c): c is Extract<Claim, { replace: 'prompt.footer' }> => c.replace === 'prompt.footer',
-    );
-    const t = await testRender(
-      (): JSX.Element => footer?.render({ sessionID: 'ses_1', mode: 'normal', showDetails: true }),
+  });
+
+  test('draws esc again to interrupt after the first press of the interrupt key', async () => {
+    const { host, claims, layers, setRoute } = fakeHost({ messages: [RUNNING_REPLY] });
+    start(host);
+    setRoute({ type: 'session', sessionID: 'ses_1' });
+    expect(interruptCommand(layers).run()).toBe(false);
+    const footer = findClaim(claims, 'prompt.footer');
+    const frame = await drawFrame(
+      (): JSX.Element => footer.render({ sessionID: 'ses_1', mode: 'normal', showDetails: true }),
       { width: 60, height: 1 },
     );
-    await t.renderOnce();
-    await t.renderOnce();
-    const frame = t.captureCharFrame();
-    t.renderer.destroy();
     expect(frame.trimEnd()).toMatch(/esc again to interrupt$/);
   });
 });

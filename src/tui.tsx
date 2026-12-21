@@ -1,13 +1,13 @@
 import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
-import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
 import { showFirstRunToast } from './first-run.ts';
+import type { Host } from './host.ts';
 import { parseOptions } from './options.ts';
+import { foldState } from './plugins/sidebar/fold-state.ts';
 import { builtinSections } from './plugins/sidebar/registry.ts';
-import type { Folded } from './plugins/sidebar/section.ts';
-import type { SectionProvider, SectionsTheme } from './plugins/sidebar/sections.tsx';
+import type { SectionProvider } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
 import { ARMED_MS, DISARMED, press, settle } from './plugins/status-line/interrupt.ts';
@@ -16,28 +16,9 @@ import type { StatusColors } from './plugins/status-line/status-line.tsx';
 import { StatusLine } from './plugins/status-line/status-line.tsx';
 import type { StreamedText } from './plugins/status-line/turn.ts';
 import { addStreamedText, EMPTY_TURN, turnFromMessages } from './plugins/status-line/turn.ts';
+import { TOAST_TITLE } from './toast.ts';
 
 export const PLUGIN_ID = 'a1exk-dev.opencode-tui';
-
-type Context = Plugin.Context;
-
-// The members of the Plugin Context that the Plugin uses. Only this module reads the Context.
-// Plugin.Context is assignable to Host, so a test can give a small fake with no type assertion.
-export type Host = {
-  readonly options: Context['options'];
-  readonly app: Pick<Context['app'], 'version'>;
-  readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
-    readonly router: Pick<Context['ui']['router'], 'current'>;
-  };
-  readonly data: Pick<Context['data'], 'on'> & {
-    readonly session: { readonly message: Pick<Context['data']['session']['message'], 'list'> };
-  };
-  readonly keymap: Pick<Context['keymap'], 'shortcuts' | 'layer'>;
-  readonly theme: SectionsTheme & {
-    readonly text: { readonly feedback: { readonly warning: { readonly base: RGBA } } };
-  };
-  readonly storage: Pick<Context['storage'], 'store'>;
-};
 
 // The state of the session that the Status line shows. The shadow command reads it at each press.
 type PressSource = { readonly running: () => boolean; readonly mode: () => string };
@@ -187,34 +168,20 @@ function withoutProvider(props: { readonly children: JSX.Element }): JSX.Element
 export function start(host: Host, provider: SectionProvider = withoutProvider): () => void {
   const options = parseOptions(host.options);
   for (const message of options.warnings) {
-    host.ui.toast.show({ variant: 'warning', title: 'opencode-tui', message });
+    host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });
   }
   showFirstRunToast(host.storage, host.ui.toast);
   const releases: Array<() => void> = [];
   if (options.sidebar) {
-    // The fold state of each Section id. The store is Plugin-level, so it stays after a restart and in each project.
-    const [folded, setFolded] = host.storage.store<Record<string, boolean>>('folded', {
-      initial: {},
-    });
-    const onToggle = (id: string, next: boolean): void => {
-      setFolded((draft) => {
-        draft[id] = next;
-      }).catch(() => {
-        host.ui.toast.show({
-          variant: 'error',
-          title: 'opencode-tui',
-          message: 'The fold state was not saved.',
-        });
-      });
-    };
+    const fold = foldState(host.storage, host.ui.toast);
     releases.push(
       host.ui.slot({
         append: 'sidebar.content',
         render: (): JSX.Element => (
           <Sections
             sections={builtinSections}
-            folded={(): Folded => folded}
-            onToggle={onToggle}
+            folded={fold.folded}
+            onToggle={fold.toggle}
             theme={host.theme}
             provider={provider}
           />
