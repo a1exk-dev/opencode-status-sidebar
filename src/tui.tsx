@@ -2,14 +2,13 @@ import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createRoot, createSignal, onCleanup } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
-import type { Host } from './host.ts';
+import type { Host, SlotClaim } from './host.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { foldState } from './plugins/sidebar/fold-state.ts';
 import { builtinSections } from './plugins/sidebar/registry.ts';
 import type { SectionProvider } from './plugins/sidebar/sections.tsx';
 import { Sections } from './plugins/sidebar/sections.tsx';
-import type { FooterColors } from './plugins/sidebar/versions.tsx';
 import { VersionsFooter } from './plugins/sidebar/versions.tsx';
 import type { InterruptKey } from './plugins/status-line/interrupt-key.ts';
 import { watchInterruptKey } from './plugins/status-line/interrupt-key.ts';
@@ -23,16 +22,12 @@ import { TOAST_TITLE } from './toast.ts';
 
 const PLUGIN_ID = 'a1exk-dev.opencode-tui';
 
-// The only Theme. It takes each color from the current opencode theme, so the Plugin has no own colors.
-const THEME_NAME = 'inherit';
-
-type Claim = Parameters<Host['ui']['slot']>[0];
 type SidebarPath = 'sidebar.content' | 'sidebar.footer';
-type SidebarRender = Extract<Claim, { append: SidebarPath }>['render'];
+type SidebarRender = Extract<SlotClaim, { append: SidebarPath }>['render'];
 
 // A replace claim hides the opencode Sections, the opencode directory row, and the prepend and append claims of
 // other Plugins on the same path. An append claim keeps them.
-function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRender): Claim {
+function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRender): SlotClaim {
   return mode === 'replace' ? { replace: path, render } : { append: path, render };
 }
 
@@ -128,21 +123,10 @@ export function start(host: Host, provider: SectionProvider): () => void {
       ),
     );
     const versions = { opencode: host.app.version, opencodeTui: pkg.version };
-    const footerColors: FooterColors = {
-      get base() {
-        return host.theme.text.base;
-      },
-      get muted() {
-        return host.theme.text.muted;
-      },
-      get faint() {
-        return host.theme.text.faint;
-      },
-    };
     releases.push(
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.footer', (): JSX.Element => (
-          <VersionsFooter versions={versions} themeName={THEME_NAME} colors={footerColors} />
+          <VersionsFooter versions={versions} theme={host.theme} />
         )),
       ),
     );

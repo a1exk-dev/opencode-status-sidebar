@@ -4,14 +4,13 @@ import type { JSX } from '@opentui/solid';
 import { createSignal, getOwner, untrack } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
-import type { Host } from '../src/host.ts';
+import type { Host, SlotClaim as Claim } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin, { start } from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
-type Claim = Parameters<Host['ui']['slot']>[0];
 type Route = ReturnType<Host['ui']['router']['current']>;
 type Layer = ReturnType<Parameters<Host['keymap']['layer']>[0]>;
 type Message = ReturnType<Host['data']['session']['message']['list']>[number];

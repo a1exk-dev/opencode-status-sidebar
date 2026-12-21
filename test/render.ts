@@ -1,3 +1,4 @@
+import type { CapturedFrame } from '@opentui/core';
 import { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
@@ -14,18 +15,32 @@ export const theme = {
   border: { base: RGBA.fromHex('#444444') },
 };
 
-// Draws the view and gives the text of the frame. The first pass lays out the view and gives each box its
-// width. The second pass draws the rows for that width.
-export async function drawFrame(
+type Size = { readonly width: number; readonly height: number };
+
+// Draws the view and gives the text and the spans of the frame. The first pass lays out the view and gives each
+// box its width. The second pass draws the rows for that width. When `change` is given, the helper calls it and then
+// draws a third pass, so that a test can see the frame after a change.
+async function draw(
   view: () => JSX.Element,
-  size: { readonly width: number; readonly height: number },
-): Promise<string> {
+  size: Size,
+  change?: () => void,
+): Promise<{ readonly frame: string; readonly spans: CapturedFrame['lines'] }> {
   const t = await testRender(view, size);
   await t.renderOnce();
   await t.renderOnce();
+  if (change !== undefined) {
+    change();
+    await t.renderOnce();
+  }
   const frame = t.captureCharFrame();
+  const spans = t.captureSpans().lines;
   t.renderer.destroy();
-  return frame;
+  return { frame, spans };
+}
+
+// Draws the view and gives the text of the frame.
+export async function drawFrame(view: () => JSX.Element, size: Size): Promise<string> {
+  return (await draw(view, size)).frame;
 }
 
 export type Frame = {
@@ -34,23 +49,17 @@ export type Frame = {
   readonly fg: (row: number, column: number) => RGBA | undefined;
 };
 
-// Draws the view like `drawFrame`, and also gives the fg of each cell.
+// Draws the view like `drawFrame`, and also gives the fg of each cell. `change` runs before the last pass.
 export async function drawColors(
   view: () => JSX.Element,
-  size: { readonly width: number; readonly height: number },
+  size: Size,
+  change?: () => void,
 ): Promise<Frame> {
-  const t = await testRender(view, size);
-  await t.renderOnce();
-  await t.renderOnce();
-  const rows = t
-    .captureCharFrame()
-    .split('\n')
-    .map((row) => row.trimEnd());
-  const lines = t.captureSpans().lines;
-  t.renderer.destroy();
+  const { frame, spans } = await draw(view, size, change);
+  const rows = frame.split('\n').map((row) => row.trimEnd());
   const fg = (row: number, column: number): RGBA | undefined => {
     let start = 0;
-    for (const span of lines[row]?.spans ?? []) {
+    for (const span of spans[row]?.spans ?? []) {
       if (column < start + span.width) {
         return span.fg;
       }

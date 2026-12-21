@@ -25,3 +25,6 @@ export type Host = {
   };
   readonly storage: Pick<Context['storage'], 'store'>;
 };
+
+// One claim of a host slot, for example `{ replace: 'sidebar.footer', render }`.
+export type SlotClaim = Parameters<Host['ui']['slot']>[0];
