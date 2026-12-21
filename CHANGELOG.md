@@ -4,35 +4,36 @@
 
 ### Changed
 
-- Change the package to export `./dist/tui.js` and ship only `dist`, so that opencode draws the Plugin after an npm install ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Change the peers `@opentui/core`, `@opentui/solid`, and `solid-js` to optional ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Replace the opencode sidebar Sections and the opencode `<directory>:<branch>` row by default, so that a user needs no `-opencode.sidebar.*` entry in `cli.json` ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
-- Change the Status line to add only TTFT, PP, and TG at the right end of the opencode footer row. opencode now draws its spinner, its key hints, the counts, the goal, the usage, and the cost again ([#68](https://github.com/a1exk-dev/opencode-tui/pull/68)) (Aliaksandr Katkou)
+- Change the package to export `./dist/tui.js` and ship only `dist`, so that opencode draws the Plugin after an npm install ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
+- Change the peers `@opentui/core`, `@opentui/solid`, and `solid-js` to optional ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
+- Replace the opencode sidebar Sections and the opencode `<directory>:<branch>` row by default, so that a user needs no `-opencode.sidebar.*` entry in `cli.json` ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Change the Status line to add only TTFT, PP, and TG at the right end of the opencode footer row. opencode now draws its spinner, its key hints, the counts, the goal, the usage, and the cost again ([#68](https://github.com/a1exk-dev/opencode-status-sidebar/pull/68)) (Aliaksandr Katkou)
+- Rename the project from opencode-tui to opencode-status-sidebar, with the package `@a1exk-dev/opencode-status-sidebar`, the Plugin id `a1exk-dev.opencode-status-sidebar`, and the label `status-sidebar` in the versions footer ([#69](https://github.com/a1exk-dev/opencode-status-sidebar/pull/69)) (Aliaksandr Katkou)
 
 ### Added
 
-- Add the package identity `@a1exk-dev/opencode-tui`, the bun and Node toolchain, and the `check` and `fix` scripts ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
-- Add the `dev` Compose service that runs all checks with only Docker ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
-- Add the README, the contributor docs, the pull request template, and the bug report and feature request forms ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
-- Add the CI workflow with the required checks `check` and `image`, and the source-branch, auto-merge, and back-merge workflows ([#15](https://github.com/a1exk-dev/opencode-tui/pull/15)) (Aliaksandr Katkou)
-- State opencode 2.5.1 as the minimum version in the README, the bug report form, and the bug reporting doc ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Add the `build` script that writes `dist/tui.js` from `src/`, with the host imports as `opentui:runtime-module:*` ids ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Add the Plugin `a1exk-dev.opencode-tui` in the package `@a1exk-dev/opencode-tui`, with the options `sidebar` and `statusLine` and the versions footer at the bottom of the sidebar ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-tui version ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add the Status line on the session screen, with TTFT, PP, and TG of the last turn and the key hints `esc interrupt` and `ctrl+p commands` ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add the hint `esc again to interrupt` in the warning color to the Status line after the first `esc`, so that a user knows that the next `esc` stops the reply ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add an error toast when opencode-tui cannot save the fold state ([#56](https://github.com/a1exk-dev/opencode-tui/pull/56)) (Aliaksandr Katkou)
-- Add the option `sidebarMode` with the values `"replace"` and `"append"`, so that a user can keep the opencode sidebar Sections and the opencode directory row with `"append"` ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
-- Add a warning toast for an incorrect `sidebarMode` value, and a warning toast when `sidebar: false` and `sidebarMode` occur together ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
-- Add the Theme name `inherit` after the opencode-tui version in the versions footer ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
+- Add the package identity `@a1exk-dev/opencode-status-sidebar`, the bun and Node toolchain, and the `check` and `fix` scripts ([#15](https://github.com/a1exk-dev/opencode-status-sidebar/pull/15)) (Aliaksandr Katkou)
+- Add the `dev` Compose service that runs all checks with only Docker ([#15](https://github.com/a1exk-dev/opencode-status-sidebar/pull/15)) (Aliaksandr Katkou)
+- Add the README, the contributor docs, the pull request template, and the bug report and feature request forms ([#15](https://github.com/a1exk-dev/opencode-status-sidebar/pull/15)) (Aliaksandr Katkou)
+- Add the CI workflow with the required checks `check` and `image`, and the source-branch, auto-merge, and back-merge workflows ([#15](https://github.com/a1exk-dev/opencode-status-sidebar/pull/15)) (Aliaksandr Katkou)
+- State opencode 2.5.1 as the minimum version in the README, the bug report form, and the bug reporting doc ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
+- Add the `build` script that writes `dist/tui.js` from `src/`, with the host imports as `opentui:runtime-module:*` ids ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
+- Add the Plugin `a1exk-dev.opencode-status-sidebar` in the package `@a1exk-dev/opencode-status-sidebar`, with the options `sidebar` and `statusLine` and the versions footer at the bottom of the sidebar ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add a build step that puts the value of each JSON import into `dist/`, so that `dist/tui.js` holds the opencode-status-sidebar version ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add the Status line on the session screen, with TTFT, PP, and TG of the last turn and the key hints `esc interrupt` and `ctrl+p commands` ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add the Section container in the sidebar, so that a left click on a title row folds or expands a Section and the fold state stays after a restart ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add the hint `esc again to interrupt` in the warning color to the Status line after the first `esc`, so that a user knows that the next `esc` stops the reply ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add an error toast when opencode-status-sidebar cannot save the fold state ([#56](https://github.com/a1exk-dev/opencode-status-sidebar/pull/56)) (Aliaksandr Katkou)
+- Add the option `sidebarMode` with the values `"replace"` and `"append"`, so that a user can keep the opencode sidebar Sections and the opencode directory row with `"append"` ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Add a warning toast for an incorrect `sidebarMode` value, and a warning toast when `sidebar: false` and `sidebarMode` occur together ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Add the Theme name `inherit` after the opencode-status-sidebar version in the versions footer ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 
 ### Removed
 
-- Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-tui/pull/38)) (Aliaksandr Katkou)
-- Remove the spinner, the key hints, and the shadow `session.interrupt` command of the Status line, because opencode draws its own spinner and key hints ([#68](https://github.com/a1exk-dev/opencode-tui/pull/68)) (Aliaksandr Katkou)
+- Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
+- Remove the spinner, the key hints, and the shadow `session.interrupt` command of the Status line, because opencode draws its own spinner and key hints ([#68](https://github.com/a1exk-dev/opencode-status-sidebar/pull/68)) (Aliaksandr Katkou)
 
 ### Fixed
 
-- Fix the invisible versions footer in a light opencode theme, so that the footer takes its colors from the opencode theme ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
-- Fix the blank rows of a Section in the terminal default color, so that these rows use the base text color of the opencode theme ([#60](https://github.com/a1exk-dev/opencode-tui/pull/60)) (Aliaksandr Katkou)
+- Fix the invisible versions footer in a light opencode theme, so that the footer takes its colors from the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Fix the blank rows of a Section in the terminal default color, so that these rows use the base text color of the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)

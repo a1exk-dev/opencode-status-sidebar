@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@a1exk-dev/opencode-tui",
+      "name": "@a1exk-dev/opencode-status-sidebar",
       "devDependencies": {
         "@cloudflare/oxlint-config": "0.3.0",
         "@opencode/plugin": "^2.6.4",

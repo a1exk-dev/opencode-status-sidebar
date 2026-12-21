@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { findSourceBranchError } from '../scripts/source-branch.ts';
 
-const repo = 'a1exk-dev/opencode-tui';
+const repo = 'a1exk-dev/opencode-status-sidebar';
 
 describe('findSourceBranchError', () => {
   test.each(['release/1.2.3', 'release/0.1.0', 'release/10.20.30', 'hotfix/crash-on-start'])(
@@ -25,7 +25,11 @@ describe('findSourceBranchError', () => {
 
   test('fails release/1.2.3 from a fork and names the fork', () => {
     expect(
-      findSourceBranchError({ headRef: 'release/1.2.3', headRepo: 'someone/opencode-tui', repo }),
-    ).toContain('someone/opencode-tui');
+      findSourceBranchError({
+        headRef: 'release/1.2.3',
+        headRepo: 'someone/opencode-status-sidebar',
+        repo,
+      }),
+    ).toContain('someone/opencode-status-sidebar');
   });
 });

@@ -28,6 +28,6 @@ body:
     id: plugin-version
     attributes:
       label: Plugin version
-      description: The version of `@a1exk-dev/opencode-tui` in use.
+      description: The version of `@a1exk-dev/opencode-status-sidebar` in use.
     validations:
       required: true

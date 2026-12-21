@@ -1,7 +1,7 @@
 import type { Host } from './host.ts';
 
 // The title of each toast of the Plugin.
-export const TOAST_TITLE = 'opencode-tui';
+export const TOAST_TITLE = 'opencode-status-sidebar';
 
 // The host writes each store to disk, and a disk write can fail. The error toast names the value that the write lost.
 export function toastFailedWrite(
@@ -13,7 +13,7 @@ export function toastFailedWrite(
     toast.show({
       variant: 'error',
       title: TOAST_TITLE,
-      message: `opencode-tui did not save ${value}.`,
+      message: `opencode-status-sidebar did not save ${value}.`,
     });
   });
 }
