@@ -10,9 +10,15 @@ import plugin, { start } from '../src/tui.tsx';
 type Claim = Parameters<Host['ui']['slot']>[0];
 type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
 
+// The fake storage.store reads and writes this map. Give the same map to 2 fakes to simulate a restart.
+type Stored = Map<string, object>;
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
-// Later tickets add the members that they use, for example the router and storage.store.
-function fakeHost(options: RawOptions = {}): {
+// Later tickets add the members that they use, for example the router.
+function fakeHost(
+  options: RawOptions = {},
+  stored: Stored = new Map(),
+): {
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
@@ -37,9 +43,30 @@ function fakeHost(options: RawOptions = {}): {
         },
       },
     },
+    storage: {
+      // Like the host, the store reads the saved value at call time and the setter saves the mutated value.
+      store: (key, { initial }) => {
+        const value = Object.assign(structuredClone(initial), stored.get(key));
+        return [
+          value,
+          (mutation) => {
+            mutation(value);
+            stored.set(key, structuredClone(value));
+            return Promise.resolve();
+          },
+        ];
+      },
+    },
   };
   return { host, claims, released, toasts };
 }
+
+const FIRST_RUN_TOAST: ToastOptions = {
+  variant: 'info',
+  title: 'opencode-tui',
+  message:
+    'To remove the built-in Sections of the sidebar, add "-opencode.sidebar.*" to "plugins" in cli.json.',
+};
 
 const placement = (claim: Claim): string =>
   Object.entries(claim)
@@ -64,10 +91,25 @@ describe('the Plugin entry', () => {
   });
 
   test('claims append on sidebar.footer with no options', () => {
-    const { host, claims, toasts } = fakeHost();
+    const { host, claims } = fakeHost();
     start(host);
     expect(claims.map(placement)).toEqual(['append sidebar.footer']);
-    expect(toasts).toEqual([]);
+  });
+
+  test('shows the first-run toast on the first setup and no toast on the second setup', () => {
+    const stored: Stored = new Map();
+    const first = fakeHost({}, stored);
+    start(first.host);
+    expect(first.toasts).toEqual([FIRST_RUN_TOAST]);
+    const second = fakeHost({}, stored);
+    start(second.host);
+    expect(second.toasts).toEqual([]);
+  });
+
+  test('shows the first-run toast also with sidebar: false', () => {
+    const { host, toasts } = fakeHost({ sidebar: false });
+    start(host);
+    expect(toasts).toEqual([FIRST_RUN_TOAST]);
   });
 
   test('claims no sidebar slot with sidebar: false', () => {
@@ -85,6 +127,7 @@ describe('the Plugin entry', () => {
         title: 'opencode-tui',
         message: '"sidebar" must be true or false. The Plugin uses true.',
       },
+      FIRST_RUN_TOAST,
     ]);
     expect(claims.map(placement)).toEqual(['append sidebar.footer']);
   });
