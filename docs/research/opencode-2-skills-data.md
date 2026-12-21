@@ -16,7 +16,7 @@ This document answers the ticket [Which skills data can a Plugin read, and for w
 - **Runs:** the npm package `@opencode/cli` at `2.5.1` and `2.6.6` on Linux. A throwaway Plugin sent prompts through `context.client` and wrote each result to a log. A local fake model made the tool calls. The runs used scratch XDG folders. "Run" below means that the two versions gave the same result.
 - **Newest version:** npm had no `2.6.7`, so I did not run that version.
 - **Files that are identical at the 2 tags:** `schema/src/skill.ts`, `schema/src/prompt.ts`, `core/src/skill.ts`, `core/src/tool/plugin/skill.ts`, `core/src/plugin/skill.ts`, `core/src/plugin/mcp-skill.ts`, `core/src/config/plugin/skill-file.ts`, `core/src/config/plugin/command.ts`, `server/src/handlers/message.ts`, `plugin/src/tui/context.ts`, and `tui/src/plugin/api.tsx`.
-- **Files that differ:** I compared the code of each claim at the 2 tags. The behavior in this document is the same.
+- **Files that differ:** I compared the code of each claim at the 2 tags. The behavior in this document is the same, with one exception: the default subagent depth.
 - **Installed types:** `@opencode/client` 2.6.4 in `node_modules` has the same `SkillInfo` type (`dist/promise/generated/types.d.ts:900`).
 
 ## Where a used skill is in the message list
@@ -111,7 +111,7 @@ Limits of the path method:
 - **List of sessions:** `data.session.family(sessionID)` gives the IDs of the family, with the parent. `data.session.get(id).agent` gives the agent name (run).
 - **Live:** the child messages arrive in `data.session.message.list(childID)` from the events, with no `sync` call. In the run, the child list had the `skill` call.
 - **After a resume:** the child ID is in the family, but the child message list is empty. After `data.session.message.sync(childID)`, the list had the `skill` call (run).
-- **Deeper levels:** by default, a subagent cannot start a subagent. The setting `experimental.subagent_depth` has the default value 1 (`core/src/session/subagent-depth.ts:14`). When a user increases the value, one more limit applies. The session screen loads only the direct children of the open session (`tui/src/routes/session/index.tsx:385`, `client/src/solid/data.ts:2112-2132`). A child of a child is possibly absent from the family after a resume. I did not run this case.
+- **Deeper levels:** the setting `experimental.subagent_depth` limits the levels. Its default value is 1 at `v2.5.1` and 2 at `v2.6.7` (`core/src/session/subagent-depth.ts:14` and `:13`). Thus, at `v2.6.7` a subagent can start a subagent by default. The session screen loads only the direct children of the open session (`tui/src/routes/session/index.tsx:385`, `client/src/solid/data.ts:2112-2132`). A child of a child is possibly absent from the family after a resume. I did not run this case.
 - **Cost:** each child needs at least one request.
 
 ## After a resume
