@@ -51,6 +51,8 @@ type Setup = Pick<FakeHostInput, 'commands' | 'statuses' | 'syncMcpServers'> & {
   readonly list?: () => ReadonlyArray<McpServer> | undefined;
   // The first reverted message of the session.
   readonly revert?: () => string | undefined;
+  // The columns of the Sidebar.
+  readonly width?: number;
 };
 
 // Draws the Sidebar for the session `ses_1` and gives the rows of `MCP`.
@@ -58,6 +60,7 @@ export async function openMcp({
   messages = () => [],
   list = () => undefined,
   revert = () => undefined,
+  width = WIDTH,
   ...rest
 }: Setup = {}): Promise<Screen & Pick<ReturnType<typeof fakeHost>, 'toasts'>> {
   const fake = fakeHost({
@@ -67,6 +70,6 @@ export async function openMcp({
     mcpServers: () => ({ [APP]: list() }),
     reverts: () => ({ ses_1: revert() }),
   });
-  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: WIDTH }), 'MCP');
+  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width }), 'MCP');
   return { ...screen, toasts: fake.toasts };
 }
