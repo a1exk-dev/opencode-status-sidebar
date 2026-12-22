@@ -47,10 +47,10 @@ Keep the entry in `opencode.json` of the server, because it loads the server par
 
 To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the TUI part. With the same package name in the 2 files, opencode loads the TUI part one time, with the options in `cli.json`.
 
-| Option        | Values                            | What it does                                                                                                                                                                                                                                                     |
-| ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
-| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                           |
+| Option        | Values                            | What it does                                                                                                                                                                                                                                                                                                                              |
+| ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. It also turns off [the toasts](#the-toasts-of-the-subagents-and-shells). With `false`, the Plugin ignores `sidebarMode`. |
+| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                                    |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -303,6 +303,23 @@ The oldest shell is first. The row shows the command and the elapsed time. `@` a
 | A foreground shell. The agent waits for its end  | No  |
 | A `!command` that you run in the prompt          | No  |
 | A shell that ended                               | No  |
+
+#### The toasts of the subagents and shells
+
+The Plugin shows a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails:
+
+| Title             | Message                  | When                                                                                              |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `General started` | `Review the API`         | A subagent starts, or runs again. The title has the name of its agent.                            |
+| `General done`    | `Review the API · 42s`   | A subagent finishes. The time is that of its last run.                                            |
+| `Shell started`   | `npm test`               | A background shell starts, or a foreground shell moves to the background.                         |
+| `Shell done`      | `npm test · 12s`         | A background shell ends with the exit code 0, or with no exit code.                               |
+| `Shell failed`    | `npm test · exit code 3` | A background shell ends with a different exit code. After a timeout, the message has `· timeout`. |
+
+- opencode shows the failure of a subagent with its own toast `Session failed`, so the Plugin shows no toast for it.
+- A subagent or a shell that you or the agent stops gives no toast.
+- The toasts are only for the session on the screen, its subagents, and their shells. They also show in the session of a subagent and while opencode hides the sidebar.
+- `sidebar: false` turns off these toasts. The two values of `sidebarMode` keep them.
 
 ### Turn off the Plugin
 

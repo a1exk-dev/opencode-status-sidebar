@@ -2,15 +2,13 @@ import { TextAttributes } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { createMemo, Show } from 'solid-js';
+import { oneLine } from '../one-line.ts';
 import { createWidth } from '../width.ts';
 import { cutEnd } from './cut.ts';
 import type { Label } from './label.ts';
 import { Labels } from './labels.tsx';
 import type { ItemMark } from './mark.tsx';
 import { GAP, Mark } from './mark.tsx';
-
-// A name can hold line breaks, for example a shell command. The row has only 1 line.
-const oneLine = (text: string): string => text.replaceAll(/\s*[\n\r\t]\s*/g, ' ');
 
 const isList = (detail: Label | ReadonlyArray<Label>): detail is ReadonlyArray<Label> =>
   Array.isArray(detail);

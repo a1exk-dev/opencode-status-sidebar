@@ -73,13 +73,17 @@ type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome'> & {
 
 type HostJob = ReturnType<Context['data']['job']['list']>[number];
 type HostShellJob = Extract<HostJob, { kind: 'shell' }>;
+type HostSubagentJob = Extract<HostJob, { kind: 'subagent' }>;
 
-// A background job of a session. The Plugin reads only the jobs of the kind `shell`.
+// A background job. `sessionID` is the session that started it. The Plugin reads only the jobs of the kinds `shell` and
+// `subagent`.
 export type Job =
   | (Pick<HostShellJob, 'kind' | 'sessionID' | 'shellID' | 'command'> & {
       readonly time: Pick<HostShellJob['time'], 'started'>;
     })
-  | Pick<Exclude<HostJob, HostShellJob>, 'kind'>;
+  // `agent` is the display name of the agent, not its ID.
+  | Pick<HostSubagentJob, 'kind' | 'sessionID' | 'childSessionID' | 'agent' | 'description'>
+  | Pick<Exclude<HostJob, HostShellJob | HostSubagentJob>, 'kind' | 'sessionID'>;
 
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
@@ -137,6 +141,71 @@ export type StagedRevertEvent = {
   readonly data: { readonly sessionID: string; readonly revert: { readonly messageID: string } };
 };
 
+type ExecutionType =
+  | 'session.execution.started'
+  | 'session.execution.succeeded'
+  | 'session.execution.failed'
+  | 'session.execution.interrupted';
+
+// A session starts or ends a run. `created` is the time of the event in milliseconds.
+export type ExecutionEvent<Type extends ExecutionType = ExecutionType> = {
+  readonly type: Type;
+  readonly created: number;
+  readonly data: { readonly sessionID: string };
+};
+
+// A new session. opencode can load the session some time after this event.
+export type SessionCreatedEvent = {
+  readonly type: 'session.created';
+  readonly data: Pick<Session, 'parentID' | 'title' | 'agent'> & { readonly sessionID: string };
+};
+
+// A session continues with a different agent. `agent` is the ID of the new agent.
+export type AgentSelectedEvent = {
+  readonly type: 'session.agent.selected';
+  readonly data: { readonly sessionID: string; readonly agent: string };
+};
+
+// A background job starts, continues, or ends. A foreground shell gives this event only at its end.
+export type JobEvent = {
+  readonly type: 'experimental.job.updated';
+  readonly data: { readonly info: Job & Pick<HostJob, 'status'> };
+};
+
+// A new shell of any kind.
+export type ShellCreatedEvent = {
+  readonly type: 'shell.created';
+  readonly data: {
+    readonly info: {
+      readonly id: string;
+      readonly command: string;
+      // A shell of a tool call has the `sessionID` of the call, and `background` when the agent started it in the background.
+      readonly metadata: { readonly sessionID?: unknown; readonly background?: unknown };
+      readonly time: { readonly started: number };
+    };
+  };
+};
+
+// The end of a shell of any kind. A signal from outside opencode gives the status `exited` with no exit code.
+export type ShellExitedEvent = {
+  readonly type: 'shell.exited';
+  readonly created: number;
+  readonly data: {
+    readonly id: string;
+    readonly status: 'running' | 'exited' | 'timeout' | 'killed';
+    readonly exit?: number;
+  };
+};
+
+// An event of a subagent or a shell.
+export type WorkHostEvent =
+  | ExecutionEvent
+  | SessionCreatedEvent
+  | AgentSelectedEvent
+  | JobEvent
+  | ShellCreatedEvent
+  | ShellExitedEvent;
+
 // The data that the Plugin reads, by event type.
 type EventData = {
   readonly [Type in StreamEvent['type']]: StreamEvent['data'];
@@ -148,9 +217,13 @@ type EventData = {
 
 // The event of each type. An event has `data` here only when the Plugin reads it.
 export type HostEvents = {
-  readonly [Type in EventType]: Type extends keyof EventData
-    ? { readonly type: Type; readonly data: EventData[Type] }
-    : { readonly type: Type };
+  readonly [Type in EventType]: Type extends ExecutionType
+    ? ExecutionEvent<Type>
+    : Type extends WorkHostEvent['type']
+      ? Extract<WorkHostEvent, { readonly type: Type }>
+      : Type extends keyof EventData
+        ? { readonly type: Type; readonly data: EventData[Type] }
+        : { readonly type: Type };
 };
 
 // The server rejects a request that has `order` and `cursor` together.
@@ -166,7 +239,7 @@ export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
-    readonly router: Pick<Context['ui']['router'], 'navigate'>;
+    readonly router: Pick<Context['ui']['router'], 'navigate' | 'current'>;
     readonly model: Pick<Context['ui']['model'], 'current'>;
   };
   readonly theme: SidebarTheme;

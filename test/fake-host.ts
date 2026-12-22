@@ -3,6 +3,7 @@ import type {
   SlotClaim as Claim,
   ConfigEntry,
   EventType,
+  ExecutionEvent,
   Host,
   HostEvents,
   Job,
@@ -13,6 +14,7 @@ import type {
   Skill,
   StagedRevertEvent,
   StreamEvent,
+  WorkHostEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
@@ -30,8 +32,7 @@ export type SessionFields = Omit<
   'location' | 'revert'
 >;
 
-// A job of each kind has the session that owns it.
-export type FakeJob = Job & { readonly sessionID: string };
+export type FakeJob = Job;
 
 type FakeHostInput = {
   readonly options?: RawOptions;
@@ -70,6 +71,8 @@ type FakeHostInput = {
   readonly syncMcpServers?: Host['data']['location']['mcp']['server']['sync'];
   // Answers a request for the config of a folder. The default is an empty config.
   readonly readConfig?: (directory: string) => Promise<ReadonlyArray<ConfigEntry>>;
+  // The page on the screen. The default is the session `ses_1`.
+  readonly route?: Host['ui']['router']['current'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
@@ -91,7 +94,12 @@ type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
 export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
   workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
-type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent;
+type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent | WorkHostEvent;
+// The events that `emit` sends.
+type EmitType = Exclude<EventType, DataEvent['type']> | ExecutionEvent['type'];
+
+const isExecution = (type: EmitType): type is ExecutionEvent['type'] =>
+  type.startsWith('session.execution.');
 type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
 
 const hasType = <Type extends EventType>(
@@ -140,6 +148,7 @@ export function fakeHost({
   mcpServers = () => ({}),
   syncMcpServers = () => Promise.resolve(),
   readConfig = () => Promise.resolve([]),
+  route = () => ({ type: 'session', sessionID: 'ses_1' }),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
@@ -156,8 +165,10 @@ export function fakeHost({
   opened: Array<Parameters<Host['ui']['router']['navigate']>[0]>;
   // The number of event handlers that the Plugin did not release.
   handlerCount: () => number;
-  // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: Exclude<EventType, DataEvent['type']>, directory: string) => void;
+  // Sends an event of opencode from a folder to each handler of the Plugin. An event of a run is from the session `ses_1`.
+  emit: (type: EmitType, directory: string) => void;
+  // Sends an event of a subagent or a shell.
+  work: (event: WorkHostEvent) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
   // Tells that a user started a revert.
@@ -270,6 +281,7 @@ export function fakeHost({
         navigate: (destination) => {
           opened.push(destination);
         },
+        current: route,
       },
       model: { current: selectedModel },
     },
@@ -298,9 +310,13 @@ export function fakeHost({
     handlerCount: () => listeners.size,
     emit: (type, directory) => {
       // The host also gives the folder of the event.
-      const event = { type, location: { directory } };
+      const location = { directory };
+      const event = isExecution(type)
+        ? { type, created: Date.now(), data: { sessionID: 'ses_1' }, location }
+        : { type, location };
       send(event);
     },
+    work: send,
     stream: (type, data) => {
       send({ type, data });
     },

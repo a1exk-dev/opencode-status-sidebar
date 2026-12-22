@@ -111,11 +111,16 @@ describe('the background shells', () => {
 
   test('shows no row for a job of a different kind', async () => {
     const screen = await openAgents({
-      jobs: () =>
-        (['subagent', 'codemode', 'image', 'video'] as const).map((kind) => ({
-          kind,
+      jobs: () => [
+        {
+          kind: 'subagent',
           sessionID: 'ses_1',
-        })),
+          childSessionID: 'ses_a',
+          agent: 'General',
+          description: 'Review the API',
+        },
+        ...(['codemode', 'image', 'video'] as const).map((kind) => ({ kind, sessionID: 'ses_1' })),
+      ],
     });
     expect(await screen.frame()).toEqual(NOTHING);
     screen.destroy();
