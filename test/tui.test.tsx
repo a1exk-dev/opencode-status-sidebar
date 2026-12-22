@@ -3,60 +3,13 @@ import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
-import type { Host, SlotClaim as Claim } from '../src/host.ts';
-import type { RawOptions } from '../src/options.ts';
+import type { SlotClaim as Claim } from '../src/host.ts';
 import plugin, { start } from '../src/tui.tsx';
-import type { ToastOptions } from './fakes.ts';
-import { fakeStorage, fakeToast } from './fakes.ts';
+import { fakeHost, findClaim, STORAGE_SEGMENT } from './fake-host.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
 // A layer of the keymap of the Plugin Context. `Host` has no `layer`, so the fake host has no `layer`.
 type KeymapLayer = ReturnType<Parameters<Plugin.Context['keymap']['layer']>[0]>;
-
-// The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
-const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
-
-type FakeHostInput = {
-  readonly options?: RawOptions;
-};
-
-// A small fake of the Plugin Context. It records what the Plugin gives to the host.
-function fakeHost({ options = {} }: FakeHostInput = {}): {
-  host: Host;
-  claims: Array<Claim>;
-  released: Array<Claim>;
-  toasts: Array<ToastOptions>;
-} {
-  const claims: Array<Claim> = [];
-  const released: Array<Claim> = [];
-  const { toast, toasts } = fakeToast();
-  const storage = fakeStorage();
-  const host: Host = {
-    options,
-    app: { version: '2.5.1' },
-    theme,
-    keymap: { commands: () => [] },
-    ui: {
-      slot: (claim) => {
-        claims.push(claim);
-        return () => {
-          released.push(claim);
-        };
-      },
-      toast,
-    },
-    storage: {
-      store: (key, input) => {
-        const segment = `plugin.${plugin.id}.${key}`;
-        if (!STORAGE_SEGMENT.test(segment)) {
-          throw new TypeError(`Invalid storage segment: ${segment}`);
-        }
-        return storage.store(key, input);
-      },
-    },
-  };
-  return { host, claims, released, toasts };
-}
 
 // The entry test has no Plugin Context, so each Sidebar plugin draws with no provider.
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
@@ -68,22 +21,6 @@ const placement = (claim: Claim): string =>
     .filter(([key]) => key !== 'render')
     .map(([key, path]) => `${key} ${String(path)}`)
     .join();
-
-type ClaimOf<Path> = Extract<Claim, { append: Path } | { replace: Path }>;
-
-function findClaim<Path extends 'sidebar.content' | 'sidebar.footer'>(
-  claims: ReadonlyArray<Claim>,
-  path: Path,
-): ClaimOf<Path> {
-  const claim = claims.find(
-    (c): c is ClaimOf<Path> =>
-      ('append' in c && c.append === path) || ('replace' in c && c.replace === path),
-  );
-  if (claim === undefined) {
-    throw new Error(`The Plugin did not claim ${path}.`);
-  }
-  return claim;
-}
 
 describe('the Plugin entry', () => {
   test('has the id a1exk-dev.opencode-status-sidebar', () => {
