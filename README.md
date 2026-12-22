@@ -112,7 +112,15 @@ While a skill loads, the row shows the mark of the work in progress. This mark m
 
 The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Skills`, and after you change the session tab.
 
-The title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
+When folded, the title row shows the icon and the number of the used skills for each source:
+
+```text
+▶ Skills:      󰀓  2  󰉖  4  󰆧  1  󱐥  1
+```
+
+The loads in progress and the failed loads are first, each with its mark. Such a skill does not count in its source. All MCP servers have 1 count. In a narrow sidebar, the gaps get shorter. When the counts still do not fit, `󱨧` and the total replace the counts of the sources.
+
+The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
 
 After a resume, `Skills` shows only the skills in the messages that opencode holds and in the older messages that the Plugin loaded.
 
