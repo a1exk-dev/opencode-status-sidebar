@@ -1,5 +1,7 @@
 import type { MouseEvent, RGBA } from '@opentui/core';
+import { measureEditText } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
+import { useRenderer } from '@opentui/solid';
 import {
   children,
   createMemo,
@@ -13,6 +15,7 @@ import {
 import { createMovingClock } from '../parts/clock.ts';
 import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
+import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
 import type { Folded } from './rows.ts';
 import { pluginRows } from './rows.ts';
@@ -23,6 +26,8 @@ const EXPANDED = '▼';
 // U+FE0E asks for the text form, so no font draws the mark as an emoji.
 const FOLDED = '▶\uFE0E';
 const LEFT_BUTTON = 0;
+// The columns between the title and the right side of a title row.
+const TITLE_GAP = 1;
 
 // Each Sidebar plugin draws inside its own provider. The entry gives the Plugin Context to the Sidebar plugin through
 // the provider.
@@ -150,18 +155,32 @@ function TitleRow(props: {
   readonly onToggle: () => void;
 }): JSX.Element {
   const [hover, setHover] = createSignal(false);
+  const renderer = useRenderer();
+  // Before the first layout, the right side has no limit.
+  const measured = createWidth(Number.POSITIVE_INFINITY);
+  const marker = (): string => (props.folded ? FOLDED : EXPANDED);
+  const title = (): string => ` ${props.plugin.title}:`;
+  const room = createMemo(() => {
+    const used = measureEditText(marker() + title(), { widthMethod: renderer.widthMethod });
+    return measured.width() - used - TITLE_GAP;
+  });
   // `children` calls the function one time for each change, and also resolves a component that returns a string.
   const right = children((): JSX.Element => {
     if (props.failed) {
       // A folded row hides the body with the error, so the row itself tells that there is an error.
       return props.folded ? 'Error' : '';
     }
-    return (props.folded ? props.plugin.summary : props.plugin.count)?.();
+    return (
+      <TitleRoomProvider value={room}>
+        {(props.folded ? props.plugin.summary : props.plugin.count)?.()}
+      </TitleRoomProvider>
+    );
   });
   return (
     <box
       flexDirection="row"
       width="100%"
+      onSizeChange={measured.onSizeChange}
       onMouseDown={(event: MouseEvent): void => {
         if (event.button === LEFT_BUTTON) {
           props.onToggle();
@@ -174,23 +193,21 @@ function TitleRow(props: {
         setHover(false);
       }}
     >
-      <text fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}>
-        {props.folded ? FOLDED : EXPANDED}
-      </text>
+      <text fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}>{marker()}</text>
       <text
         flexShrink={1}
         wrapMode="none"
         truncate
         fg={hover() ? props.theme.hue.accent[500] : props.theme.text.base}
       >
-        <b>{` ${props.plugin.title}:`}</b>
+        <b>{title()}</b>
       </text>
       <box
         flexGrow={1}
         flexShrink={0}
         flexDirection="row"
         justifyContent="flex-end"
-        paddingLeft={1}
+        paddingLeft={TITLE_GAP}
       >
         <For each={right.toArray()}>
           {(part): JSX.Element =>
