@@ -11,6 +11,7 @@ import type {
   StreamEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
+import type { TodowriteAnswer } from '../src/rpc.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
@@ -43,6 +44,8 @@ type FakeHostInput = {
   readonly syncModels?: Host['data']['location']['model']['sync'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
+  // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
+  readonly askTodoTool?: (directory: string) => Promise<TodowriteAnswer>;
   // Gives the project of a folder. The default is a main checkout.
   readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
@@ -99,6 +102,7 @@ export function fakeHost({
   models = () => ({}),
   syncModels = () => Promise.resolve(),
   selectedModel = () => undefined,
+  askTodoTool = () => Promise.resolve({ on: true }),
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
 }: FakeHostInput = {}): {
   host: Host;
@@ -173,6 +177,7 @@ export function fakeHost({
         },
       },
       message: { list: loadMessages },
+      rpc: () => ({ todowrite: (_input, { location }) => askTodoTool(location.directory) }),
     },
     ui: {
       slot: (claim) => {

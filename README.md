@@ -13,7 +13,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 ## Install
 
-1. Add the Plugin to `plugins` in `~/.config/opencode/cli.json`:
+1. Add the Plugin to `plugins` in `~/.config/opencode/opencode.json`:
 
    ```json
    { "plugins": ["@a1exk-dev/opencode-status-sidebar"] }
@@ -21,9 +21,11 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
+This entry loads the 2 parts of the Plugin: the sidebar, and a small server part that tells the sidebar if the `todowrite` tool is on. opencode loads a server part only from `opencode.json`. With the Plugin only in `cli.json`, the full sidebar works, but `Todo` cannot tell you that the tool is off.
+
 ### Options
 
-To give options, write the Plugin entry in the object form.
+To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the sidebar. With the same package name in the 2 files, opencode loads the sidebar one time, with the options in `cli.json`.
 
 | Option        | Values                            | What it does                                                                                                                                                                                                                                                     |
 | ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +34,7 @@ To give options, write the Plugin entry in the object form.
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
-This example keeps the opencode sidebar items and the opencode directory row:
+This example for `cli.json` keeps the opencode sidebar items and the opencode directory row:
 
 ```json
 {
@@ -81,15 +83,17 @@ While a revert is active, `Context` and `Speed` show the values from before the 
 { "experimental": { "todo": true } }
 ```
 
+While the tool is off and the session has no list, `Todo` shows `todowrite is off`. The text changes when you change `experimental.todo`, with no restart of opencode. A list from before you turned off the tool stays on the screen.
+
 `Todo` shows `no tasks yet` until the agent writes a list, and after the agent clears the list. The total does not count cancelled items. When no item is in progress, `Todo` shows the first pending item. The mark of the item in progress moves only while opencode works in the session.
 
 `↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart and after you fold `Todo`.
 
-After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message.
+After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message, and `Todo` continues to show `no tasks yet`.
 
 ### Turn off the Plugin
 
-The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-status-sidebar` entry after the package entry:
+The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-status-sidebar` entry after the package entry in `opencode.json`. When `cli.json` also has the package, add the entry there too:
 
 ```json
 { "plugins": ["@a1exk-dev/opencode-status-sidebar", "-a1exk-dev.opencode-status-sidebar"] }

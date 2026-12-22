@@ -1,4 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import type { StatusRpc, TodowriteAnswer } from './rpc.ts';
 import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
@@ -138,6 +139,14 @@ export type Host = {
         // `next` gives the page after this one. The last page also has it.
         readonly cursor: { readonly next?: string | null | undefined };
       }>;
+    };
+    // Gives the methods of the RPC that the server part registers. A call fails when the location has no server part, for
+    // example when only `cli.json` has the Plugin. opencode finds a location by its folder.
+    readonly rpc: (definition: typeof StatusRpc) => {
+      readonly todowrite: (
+        input: Readonly<Record<string, never>>,
+        options: { readonly location: { readonly directory: string } },
+      ) => Promise<TodowriteAnswer>;
     };
   };
 };
