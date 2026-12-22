@@ -46,6 +46,7 @@
 - Add the text `todowrite is off` to `Todo` for a session with no list while the `todowrite` tool of opencode is off. The package gets the export `./server` for this text ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the Built-in Sidebar plugin `Skills` below `Todo`, with 1 row for each skill that the session used, the newest first. An icon and a text show the source of the skill, and the title row shows the used skills and all skills (Aliaksandr Katkou)
 - Add the available skills to `Skills`. A click on `16 more available` opens the list of the skills that the session did not use, and a click on a skill shows its description (Aliaksandr Katkou)
+- Add a count for each source to the folded title row of `Skills`, after the loads in progress and the failed loads. In a narrow sidebar, the total replaces the counts of the sources (Aliaksandr Katkou)
 
 ### Removed
 
