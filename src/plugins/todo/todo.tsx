@@ -1,13 +1,18 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { MouseEvent } from '@opentui/core';
+import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { createEffect, createMemo, Show } from 'solid-js';
+import { useRenderer } from '@opentui/solid';
+import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
+import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import { beforeRevert } from '../before-revert.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
+import { OpenList } from './open-list.tsx';
 import { Strip } from './strip.tsx';
 import type { Status, TodoItem } from './todo-list.ts';
 import { newestTodoList } from './todo-list.ts';
@@ -90,15 +95,32 @@ function Body(props: {
   readonly markOf: (status: Status) => ItemMark;
 }): JSX.Element {
   const parts = useParts();
+  const renderer = useRenderer();
+  // The list starts closed. The Plugin does not store this state, and a new list from the agent does not change it.
+  const [open, setOpen] = createSignal(false);
   return (
     <>
       {props.items.length > 0 ? (
-        <>
+        <box
+          width="100%"
+          onMouseDown={(event: MouseEvent): void => {
+            if (event.button === MouseButton.LEFT) {
+              setOpen(!open());
+              // A second fast click at the same position selects a word of the body.
+              renderer.clearSelection();
+            }
+          }}
+        >
           <Strip statuses={props.items.map(({ status }) => status)} />
           <box width="100%" marginTop={1}>
-            <CurrentItems items={props.items} markOf={props.markOf} />
+            {open() ? (
+              <OpenList items={props.items} markOf={props.markOf} />
+            ) : (
+              <CurrentItems items={props.items} markOf={props.markOf} />
+            )}
           </box>
-        </>
+          <MoreRow open={open()} />
+        </box>
       ) : (
         <text fg={parts.theme.text.muted}>no tasks yet</text>
       )}

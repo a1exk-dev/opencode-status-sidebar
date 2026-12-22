@@ -1,5 +1,6 @@
 import type { BoxRenderable, RGBA } from '@opentui/core';
 import { TextAttributes } from '@opentui/core';
+import type { MouseButton } from '@opentui/core/testing';
 import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
@@ -20,7 +21,12 @@ export type Screen = {
   readonly bold: (row: number, column: number) => boolean;
   // The number of rows of the full Sidebar in the last frame, with the blank rows at its end.
   readonly height: () => number;
-  readonly click: (x: number, y: number) => Promise<void>;
+  // Tells if the cell is struck through in the last frame.
+  readonly struck: (row: number, column: number) => boolean;
+  // The text that the user selected with the mouse.
+  readonly selected: () => string;
+  // Clicks with the left button when the test gives no button.
+  readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
   // The number of redraws that the Plugin asked for.
   readonly redraws: () => number;
   // Moves the time of the moving marks and gives the number of frames that the renderer draws in that time.
@@ -67,6 +73,10 @@ export async function openSidebar(
     // The full Sidebar has fewer rows.
     { width, height: 80, clock },
   );
+  const hasAttribute = (row: number, column: number, attribute: number): boolean => {
+    const span = cellSpan(t.captureSpans().lines, row, column);
+    return span !== undefined && (span.attributes & attribute) !== 0;
+  };
   const redraw = vi.spyOn(t.renderer, 'requestRender');
   return {
     frame: async () => {
@@ -80,13 +90,12 @@ export async function openSidebar(
       return rows.map((row) => row.trimEnd());
     },
     fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
-    bold: (row, column) => {
-      const span = cellSpan(t.captureSpans().lines, row, column);
-      return span !== undefined && (span.attributes & TextAttributes.BOLD) !== 0;
-    },
+    bold: (row, column) => hasAttribute(row, column, TextAttributes.BOLD),
+    struck: (row, column) => hasAttribute(row, column, TextAttributes.STRIKETHROUGH),
+    selected: () => t.renderer.getSelection()?.getSelectedText() ?? '',
     height: () => area?.height ?? 0,
-    click: async (x, y) => {
-      await t.mockMouse.click(x, y);
+    click: async (x, y, button) => {
+      await t.mockMouse.click(x, y, button);
     },
     redraws: () => redraw.mock.calls.length,
     advance: createAdvance(t.renderer, clock),
@@ -105,7 +114,7 @@ const RULE = /^─+$/;
 // The Built-in Sidebar plugins in the sequence of the Sidebar.
 const SEQUENCE = ['Context', 'Speed', 'Todo'] as const;
 
-// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, and `click` is its title row. `height`
+// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, `struck`, and `click` is its title row. `height`
 // counts the rows from the title row to the next rule or to the end of the Sidebar. The position comes from the last frame, so call `frame`
 // before the other functions.
 export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Screen {
@@ -134,9 +143,10 @@ export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Sc
     },
     fg: (row, column) => screen.fg(row + top, column),
     bold: (row, column) => screen.bold(row + top, column),
+    struck: (row, column) => screen.struck(row + top, column),
     height: () => (end ?? screen.height()) - top,
-    click: async (x, y) => {
-      await screen.click(x, y + top);
+    click: async (x, y, button) => {
+      await screen.click(x, y + top, button);
     },
   };
 }
