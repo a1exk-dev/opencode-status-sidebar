@@ -1,5 +1,7 @@
-import type { IdleMessage, Run } from './failure-reasons.ts';
+import type { Run } from './failure-reasons.ts';
+import { newestIdle, reasonOf } from './failure-reasons.ts';
 import type { Host, SessionMessage } from './host.ts';
+import { runDuration, runStart, subagentName } from './subagent-facts.ts';
 
 type Sessions = Pick<Host['data']['session'], 'family' | 'get' | 'status'>;
 type Session = NonNullable<ReturnType<Sessions['get']>>;
@@ -22,12 +24,13 @@ export type SubagentEnd = {
   readonly reason: string | undefined;
 };
 
-// A session that a different session of the tree started.
+// A session that a different session of the family started.
 export type Subagent = {
   readonly sessionID: string;
   // The session that started the subagent.
   readonly parentID: string | undefined;
-  readonly name: string | undefined;
+  // `untitled` when opencode gives no name.
+  readonly name: string;
   // The agent type, for example `explore`.
   readonly agent: string | undefined;
   // True for a subagent that a Code Mode script started, with no `subagent` call.
@@ -51,18 +54,19 @@ function readEnd(
     result: SubagentEnd['outcome'],
     start: number | undefined,
     at: number | undefined,
+    reason: () => string | undefined = () => failureReason({ start, end: at }),
   ): SubagentEnd => ({
     outcome: result,
     at,
-    duration: start === undefined || at === undefined ? undefined : at - start,
-    reason: result === 'failed' ? failureReason({ start, end: at }) : undefined,
+    duration: runDuration(start, at),
+    reason: result === 'failed' ? reason() : undefined,
   });
   if (idle !== undefined && (busy === undefined || idle >= busy)) {
     return outcome && endOf(outcome, busy, idle);
   }
-  const message = messages().findLast((one): one is IdleMessage => one.type === 'idle');
+  const message = newestIdle(messages());
   if (message !== undefined && (busy === undefined || message.time.created >= busy)) {
-    return endOf(message.outcome, busy, message.time.created);
+    return endOf(message.outcome, busy, message.time.created, () => reasonOf(message));
   }
   // The last run has no result, so the outcome is that of the run before it.
   return outcome && endOf(outcome, undefined, idle);
@@ -79,7 +83,7 @@ function isFromScript({ metadata }: Session, sessionID: string): boolean {
   );
 }
 
-// All other sessions in the tree of the session on the screen.
+// All other sessions in the family of the current session.
 export const readSubagents = (
   sessions: Sessions,
   runs: KnownRuns,
@@ -96,11 +100,11 @@ export const readSubagents = (
       {
         sessionID,
         parentID: session.parentID,
-        name: session.title,
+        name: subagentName(session.title),
         agent: session.agent,
         fromScript: isFromScript(session, sessionID),
         running,
-        started: session.time.busy ?? session.time.created,
+        started: runStart(session.time),
         end: running
           ? undefined
           : readEnd(

@@ -13,7 +13,6 @@ import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import type { SubagentEnd } from '../../subagents.ts';
 import { agentTypeText } from './agent-type.ts';
 import { keyedRows } from './keyed-rows.tsx';
-import { nameOf } from './subagent-text.ts';
 import type { EndedSubagent } from './work-list.ts';
 import { failedCount } from './work-list.ts';
 
@@ -80,7 +79,7 @@ function EndedRow(props: {
           <ListRow
             mark={MARKS[props.subagent.end.outcome]}
             name={{
-              text: nameOf(props.subagent),
+              text: props.subagent.name,
               color: hover() ? parts.theme.hue.accent[500] : parts.theme.text.muted,
             }}
             detail={{ text: detail(), color: parts.theme.text.muted }}

@@ -22,6 +22,8 @@ export type BackgroundData = {
   readonly streamed: Pick<StreamedText, 'length'>;
   readonly loaded: Omit<LoadedMessages, 'stop'>;
   readonly failureReasons: FailureReasons;
+  // The IDs of the subagents that a revert hid in `Agents & shells`.
+  readonly revertedSubagents: Set<string>;
   readonly subagentSessions: Omit<SubagentSessions, 'stop'>;
   readonly todoTool: Omit<FolderAnswers<TodoToolState>, 'stop'>;
   readonly serverFolders: Omit<FolderAnswers<OpencodeFolders>, 'stop'>;
@@ -46,6 +48,7 @@ export function collectBackgroundData(
     streamed,
     loaded,
     failureReasons: createFailureReasons(),
+    revertedSubagents: new Set(),
     subagentSessions,
     todoTool,
     serverFolders,

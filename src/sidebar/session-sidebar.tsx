@@ -14,6 +14,7 @@ import type { Host, Location } from '../host.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
+import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -66,13 +67,17 @@ export function SessionSidebar(props: {
   });
   const plugins = builtinPlugins(
     createSessionData(
+      { data: props.host.data, ui: props.host.ui, background: props.background },
+      { sessionID: () => props.sessionID, location },
+    ),
+    createWorkControls(
       {
         data: props.host.data,
         ui: props.host.ui,
         background: props.background,
         dialogs: props.dialogs,
       },
-      { sessionID: () => props.sessionID, location },
+      location,
     ),
   );
   return (

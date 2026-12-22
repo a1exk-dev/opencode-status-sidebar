@@ -524,6 +524,33 @@ describe('a revert', () => {
     screen.destroy();
   });
 
+  test.each(['before the history loads again', 'after the request for the history fails'])(
+    'hides the subagents after a fold, %s',
+    async (when) => {
+      const both = { ses_a: endedSubagent('Old', 30), ses_b: failed() };
+      const call = starts('ses_a', 'ses_b');
+      const screen = await openHeld(both, { ses_1: [call] });
+      screen.requests.answer(0, [call]);
+      await screen.frame();
+      screen.setRevert(call.id);
+      await screen.frame();
+      screen.complete(call.id, [user('msg_new')]);
+      await screen.frame();
+      const { inputs, fail } = screen.requests;
+      const again = inputs.findLastIndex(({ sessionID }) => sessionID === 'ses_1');
+      expect(again).toBeGreaterThan(0);
+      if (when.startsWith('after')) {
+        fail(again);
+      }
+      expect(await screen.frame()).toEqual(NOTHING);
+      await screen.click(3, 0);
+      expect((await screen.frame()).join('')).not.toContain(FAILED);
+      await screen.click(3, 0);
+      expect(await screen.frame()).toEqual(NOTHING);
+      screen.destroy();
+    },
+  );
+
   test('that completed before a resume hides the subagents after the history is complete', async () => {
     const screen = await openHeld(tree, { ses_1: [first] });
     // While the history is not complete, a subagent with no known call shows.

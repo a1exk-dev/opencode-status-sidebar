@@ -16,7 +16,6 @@ import type {
 import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
-import type { OutputDialogs } from './shell-output/output-dialogs.tsx';
 import type { BackgroundShell } from './shells.ts';
 import { readShells } from './shells.ts';
 import type { Subagent } from './subagents.ts';
@@ -54,21 +53,15 @@ export type SubagentWork = SessionWork & {
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
-// `subagent`, `loadSubagent`, `openSession`, `openOutput`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// `subagent`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
-  // The subagents that opencode has in the session tree, of each level and in no sequence.
+  // The subagents that opencode has in the session family, of each level and in no sequence.
   readonly subagents: () => ReadonlyArray<Subagent>;
-  // Asks opencode one time for the session of a subagent that is not in `subagents`. It does nothing when opencode has it.
-  readonly loadSubagent: (sessionID: string) => void;
   // The background shells of the session and of its subagents, in no sequence.
   readonly shells: () => ReadonlyArray<BackgroundShell>;
-  // Shows a different session on the screen.
-  readonly openSession: (sessionID: string) => void;
-  // Shows the live output of a background shell in a dialog.
-  readonly openOutput: (shell: BackgroundShell) => void;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -100,9 +93,8 @@ export type SessionData = SessionWork & {
 
 type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'job' | 'location'>;
-  readonly ui: Pick<Host['ui'], 'model' | 'router'>;
+  readonly ui: Pick<Host['ui'], 'model'>;
   readonly background: BackgroundData;
-  readonly dialogs: Pick<OutputDialogs, 'open'>;
 };
 
 type CurrentSession = {
@@ -152,7 +144,7 @@ function createLocationAnswer<Value>(
 }
 
 export function createSessionData(
-  { data, ui, background, dialogs }: SessionSource,
+  { data, ui, background }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const { streamed, loaded } = background;
@@ -195,18 +187,7 @@ export function createSessionData(
         },
         sessionID(),
       ),
-    loadSubagent: background.subagentSessions.load,
     shells: () => readShells(data, sessionID()),
-    openSession: (id) => {
-      ui.router.navigate({ type: 'session', sessionID: id });
-    },
-    openOutput: (shell) => {
-      // The shell runs in the folder of its owner. opencode can be without the session of a subagent for a short time.
-      const folder = data.session.get(shell.ownerID)?.location ?? location();
-      if (folder !== undefined) {
-        dialogs.open(shell, folder.directory);
-      }
-    },
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
     selectedModel: () => {
