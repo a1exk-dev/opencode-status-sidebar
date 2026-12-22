@@ -1,5 +1,5 @@
 import { createEffect, createMemo, on } from 'solid-js';
-import type { Host, Model, SessionMessage } from './host.ts';
+import type { Host, Location, Model, SessionMessage } from './host.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -10,35 +10,38 @@ export type SessionData = {
   readonly messages: () => ReadonlyArray<SessionMessage>;
   // The id of the first reverted message. It is undefined when no revert is active.
   readonly revertedFrom: () => string | undefined;
-  // The models that opencode offers in the session folder. It is empty until opencode has the list.
+  // The models that opencode offers in the session location. The list is empty until opencode loads it.
   readonly models: () => ReadonlyArray<Model>;
   // The model that the prompt has selected.
   readonly selectedModel: () => ModelRef | undefined;
 };
 
+type SessionSource = {
+  readonly data: Pick<Host['data'], 'session' | 'location'>;
+  readonly ui: Pick<Host['ui'], 'model'>;
+};
+
 type CurrentSession = {
   readonly sessionID: () => string;
-  // The session folder. It is undefined when opencode does not have the session.
-  readonly directory: () => string | undefined;
+  // It is undefined when opencode does not have the session.
+  readonly location: () => Location | undefined;
 };
 
 export function createSessionData(
-  { data, ui }: Pick<Host, 'data' | 'ui'>,
-  { sessionID, directory }: CurrentSession,
+  { data, ui }: SessionSource,
+  { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
-  // opencode loads the list only for the folders that it uses. This is the session folder while it has no list.
-  const folderWithNoList = createMemo(() => {
-    const folder = directory();
-    return folder !== undefined && modelList.list({ directory: folder }) === undefined
-      ? folder
-      : undefined;
+  // opencode loads the list only for the locations that it uses. This is the session location while it has no list.
+  const locationWithNoList = createMemo(() => {
+    const current = location();
+    return current !== undefined && modelList.list(current) === undefined ? current : undefined;
   });
   createEffect(
-    on(folderWithNoList, (folder) => {
-      if (folder !== undefined) {
+    on(locationWithNoList, (missing) => {
+      if (missing !== undefined) {
         // After a failed request, the list stays empty.
-        modelList.sync({ directory: folder }).catch(() => undefined);
+        modelList.sync(missing).catch(() => undefined);
       }
     }),
   );
@@ -46,8 +49,8 @@ export function createSessionData(
     messages: () => data.session.message.list(sessionID()),
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     models: () => {
-      const folder = directory();
-      return (folder === undefined ? undefined : modelList.list({ directory: folder })) ?? [];
+      const current = location();
+      return (current === undefined ? undefined : modelList.list(current)) ?? [];
     },
     selectedModel: () => {
       const selected = ui.model.current();

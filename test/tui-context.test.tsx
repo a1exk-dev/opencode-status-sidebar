@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Model, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
-import { fakeHost } from './fake-host.ts';
+import { fakeHost, locationKey } from './fake-host.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
@@ -320,7 +320,7 @@ describe('the Sidebar plugin Context', () => {
     const asked: Array<string> = [];
     const screen = await open({
       models,
-      syncModels: async (directory) => {
+      syncModels: async ({ directory }) => {
         asked.push(directory);
         await arrives.promise;
         setModels([model(200_000)]);
@@ -333,10 +333,30 @@ describe('the Sidebar plugin Context', () => {
     screen.destroy();
   });
 
+  test('uses the model list of the workspace of the session', async () => {
+    const location = { directory: APP, workspaceID: 'wrk_1' };
+    const [models, setModels] = createSignal<ReadonlyArray<Model>>();
+    const asked: Array<unknown> = [];
+    const fake = fakeHost({
+      workspaces: () => ({ ses_1: 'wrk_1' }),
+      messages: () => ({ ses_1: [reply(EXAMPLE)] }),
+      models: () => ({ [APP]: [model(1_000_000)], [locationKey(location)]: models() }),
+      syncModels: (asks) => {
+        asked.push(asks);
+        setModels([model(200_000)]);
+        return Promise.resolve();
+      },
+    });
+    const screen = belowHeader(await openSidebar(fake, fakeGit().git, { width: 37 }));
+    expect((await screen.frame())[0]).toBe('▼ Context:           124k / 200k  62%');
+    expect(asked).toEqual([location]);
+    screen.destroy();
+  });
+
   test('does not ask for a model list that is there', async () => {
     const asked: Array<string> = [];
     const screen = await open({
-      syncModels: (directory) => {
+      syncModels: ({ directory }) => {
         asked.push(directory);
         return Promise.resolve();
       },
@@ -350,7 +370,7 @@ describe('the Sidebar plugin Context', () => {
     const asked: Array<string> = [];
     const screen = await open({
       models: () => undefined,
-      syncModels: (directory) => {
+      syncModels: ({ directory }) => {
         asked.push(directory);
         return Promise.reject(new Error('503'));
       },

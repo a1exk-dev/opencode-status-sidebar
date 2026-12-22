@@ -17,8 +17,13 @@ export type SessionMessage =
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
   | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
 
+// A folder, and its workspace when it has one. Each location has its own list of models. The host type of a session does not
+// name `workspaceID`, but the events `session.created` and `session.moved` give it.
+export type Location = { readonly directory: string; readonly workspaceID?: string | undefined };
+
 // A session. While a revert is active, `revert.messageID` is its first reverted message.
-type SessionInfo = Pick<Session, 'location'> & {
+type SessionInfo = {
+  readonly location: Location;
   readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
 };
 
@@ -26,9 +31,6 @@ type SessionInfo = Pick<Session, 'location'> & {
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
   readonly limit: Pick<HostModel['limit'], 'context'>;
 };
-
-// A folder that has its own list of models.
-type Location = { readonly directory: string };
 
 type EventType = Parameters<Context['data']['on']>[0];
 
