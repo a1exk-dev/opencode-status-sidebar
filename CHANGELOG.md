@@ -34,7 +34,7 @@
 - Add the Header at the top of the sidebar, with the path of the session folder and the branch. The Header also shows the counts of commits, files, and stashes, and the changed lines ([#106](https://github.com/a1exk-dev/opencode-status-sidebar/pull/106)) (Aliaksandr Katkou)
 - Add a refresh of the Header every 5 seconds, after the work of the agent, and after a checkout in a different terminal ([#106](https://github.com/a1exk-dev/opencode-status-sidebar/pull/106)) (Aliaksandr Katkou)
 - Add the Built-in Sidebar plugin `Context` below the Header, with the tokens of the last reply, the limit of the model, and a colored percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
-- Add 3 states to `Context`: `compacted` after a compaction, `~` before the values after an interrupted or failed reply, and the values from before a revert ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
+- Add `compacted` to `Context` after a compaction, and `~` before the values after an interrupted or failed reply. During a revert, `Context` shows the values from before the reverted messages ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
 
 ### Removed
 
