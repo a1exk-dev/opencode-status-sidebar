@@ -5,7 +5,7 @@ import { fakeGit } from './fake-git.ts';
 import { fakeHost, revertWith } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
 import type { Tokens } from './messages.ts';
-import { assistant, idle, tokens, user } from './messages.ts';
+import { assistant, ended, idle, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
@@ -400,7 +400,7 @@ const turn = (speed: number, index: number): ReadonlyArray<SessionMessage> => {
       { created, firstToken: created + 1000, streamed: created + 2000, completed: created + 2000 },
       tokens(500, speed),
     ),
-    { id: `msg_idle_${index}`, type: 'idle' },
+    { ...ended(created + 2000, 'succeeded'), id: `msg_idle_${index}` },
   ];
 };
 

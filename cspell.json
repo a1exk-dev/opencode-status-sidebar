@@ -10,10 +10,11 @@
     "bun.lock",
     "skills-lock.json"
   ],
-  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g"],
+  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g", "/\\w+…/g"],
   "words": [
     "actioned",
     "Aliaksandr",
+    "codemode",
     "Katkou",
     "keymap",
     "mattpocock",
@@ -21,9 +22,11 @@
     "opencode",
     "opentui",
     "Renderable",
+    "scrollbox",
     "todowrite",
     "TTFT",
     "wayfinder",
-    "wayfinding"
+    "wayfinding",
+    "xlarge"
   ]
 }

@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The icons of the subagents and of the shells also look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
 
 ## Install
 
@@ -47,10 +47,10 @@ Keep the entry in `opencode.json` of the server, because it loads the server par
 
 To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the TUI part. With the same package name in the 2 files, opencode loads the TUI part one time, with the options in `cli.json`.
 
-| Option        | Values                            | What it does                                                                                                                                                                                                                                                     |
-| ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
-| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                           |
+| Option        | Values                            | What it does                                                                                                                                                                                                                                                                                                                              |
+| ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. It also turns off [the toasts](#the-toasts-of-the-subagents-and-shells). With `false`, the Plugin ignores `sidebarMode`. |
+| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                                    |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -68,13 +68,14 @@ This example for `cli.json` keeps the opencode sidebar items and the opencode di
 
 A left click on the title row of a Sidebar plugin folds or expands it.
 
-| Sidebar plugin | What it shows                                                                                                                                                                                                                                                                             |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                                    |
-| `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                              |
-| `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.         |
-| `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                            |
-| `MCP`          | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`. |
+| Sidebar plugin    | What it shows                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Context`         | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                                                                                           |
+| `Speed`           | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                                                                                     |
+| `Todo`            | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.                                                                |
+| `Skills`          | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                                                                                   |
+| `MCP`             | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`.                                                        |
+| `Agents & shells` | The subagents that run now, with the name, the agent name, and the elapsed time of each one. A click opens the session of a subagent. The background shells are in a group below the subagents. The last row opens the list of the ended subagents. The title row shows the number of the running subagents and shells, for example `6 running`. |
 
 The title row of `Context` can also show these states:
 
@@ -93,13 +94,13 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It does not load the history of a subagent that a Code Mode script started. A Code Mode script is a script that the agent runs with the `execute` tool of opencode. The Plugin loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. `Agents & shells` finds the subagents that a different subagent started. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
 When a request fails, the Plugin loads no older page of that session and shows no toast. The Sidebar plugins then show the data that the Plugin knows.
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, skills, and MCP calls stay on the screen. A skill whose load was in progress shows again only after a good request. An MCP call that was in progress also counts again only after a good request.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them. `Agents & shells` shows only the ended subagents from before them. It shows each running subagent, also when the revert hides the message that started it. It also shows each background shell that runs.
 
 #### Turn on the todo list
 
@@ -194,7 +195,7 @@ This table shows the states of a server:
 | `󰅙`  | `failed`                             | The connection failed or dropped                                                                          |
 | `󰍷`  | `off`                                | The server is disabled. With no call in the session and its subagents, it is in the list below `not used` |
 
-The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. The calls of the subagents of each level are also in the count.
+The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a Code Mode script makes. The calls of the subagents of each level are also in the count.
 
 After a resume, `MCP` first counts the calls in the messages that opencode holds. It adds the calls of the older messages and of the subagents when their pages arrive, also while you fold `MCP`. A compaction removes no call from the count. While a revert hides the message that started a subagent, the calls of that subagent do not count.
 
@@ -258,6 +259,157 @@ The second text is the tool count: how many tools a connected server gives the a
 The Plugin reads the opencode config only for the server names and the file paths. It keeps no other value of the config, for example no secret in `environment` or `headers`.
 
 When 2 server names differ only in special characters, for example `my docs` and `my.docs`, opencode gives their tools the same names. The calls then count for the first server.
+
+#### The running subagents
+
+`Agents & shells` shows 1 row for each subagent that runs. Below the subagents, it shows [the background shells](#the-background-shells). The number at the right of `subagents` also counts the rows that the closed list hides:
+
+```text
+▼ Agents & shells:          4 running
+
+  󰚩  subagents                      4
+  󰪟  Map the auth fl… explore  1m 24s
+  └ 󰪟  Read the token c… explore  30s
+    └ 󰪟  Find the tests  general  15s
+  󰪟  Review the API of…  general  50s
+```
+
+The oldest subagent is first. `└` shows a subagent that the subagent above it started. When the subagent that started it does not run, the row has no `└`.
+
+The time is the elapsed time of the current run. When a subagent runs again, the time starts again. The mark of a subagent also moves while your session is idle, because the subagent works. A long name and an agent name with more than 10 columns end with `…`.
+
+The first 4 subagents show. With more subagents, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+
+A left click on a subagent opens its session. While the pointer is on the row, the name has the accent color. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc`. The key `up` also goes back, but only when the first row of the opencode picker is selected. Else, `up` selects the row above.
+
+`Agents & shells` shows `nothing running` when no subagent and no background shell runs.
+
+#### The background shells
+
+`Agents & shells` shows 1 row for each background shell of your session and of its subagents. The group is below the subagents, and it does not show when no background shell runs:
+
+```text
+  󰆍  shells                         2
+  󰪟  bun test --watch          5m 12s
+  󰪟  bun run typecheck  @explore  18s
+```
+
+The oldest shell is first. The row shows the command and the elapsed time. `@` and the agent name show that a subagent started the shell. A line break in a command shows as a space. The group has its own limit of 4 rows, with `↓ more` and `↑ less`.
+
+| Shell                                            | Row |
+| ------------------------------------------------ | --- |
+| A shell that the agent started in the background | Yes |
+| A foreground shell that moved to the background  | Yes |
+| A foreground shell. The agent waits for its end  | No  |
+| A `!command` that you run in the prompt          | No  |
+| A shell that ended                               | No  |
+
+A left click on a shell opens a dialog with its command, its state, and its live output. While the pointer is on the row, the command has the accent color:
+
+```text
+Shell output                                  Running  esc
+
+bun test --watch
+
+PASS test/rows.test.ts
+PASS test/options.test.ts
+```
+
+The dialog reads the output each second. It stays open after the shell ends, so you can read the last lines and the state:
+
+| State             | What it means                                                  |
+| ----------------- | -------------------------------------------------------------- |
+| `Running`         | The shell runs                                                 |
+| `Exited · code 3` | The shell ended, with its exit code                            |
+| `Exited`          | The shell ended with no exit code, for example after a signal  |
+| `Timed out`       | opencode stopped the shell, because the shell ran for too long |
+| `Killed`          | A user or an agent stopped the shell                           |
+
+The dialog shows the last 64 KiB of the output. When the shell wrote more, the dialog shows `Earlier output omitted · showing recent output`. The output follows the newest line until you scroll up:
+
+| Key                  | What it does                                 |
+| -------------------- | -------------------------------------------- |
+| `up`, `down`         | Scrolls 1 row. The mouse wheel also scrolls  |
+| `pageup`, `pagedown` | Scrolls 1 page                               |
+| `home`               | Goes to the oldest row                       |
+| `end`                | Goes to the newest row, and follows it again |
+| `esc`                | Closes the dialog                            |
+
+The dialog only reads. It cannot stop the shell.
+
+#### The ended subagents
+
+When a subagent ends, it moves to the list of the ended subagents. The last row of `Agents & shells` gives the number of the ended subagents and the number of the failed ones. A left click on this row opens the list, and the next left click closes it:
+
+```text
+  5 ended · 1 failed                −
+  󰄳  Compare the tw… general · 3m 11s
+  󰅙  Check the Windows… explore · 34s
+     Rate limit exceeded: retry afte…
+  󰄳  Find the config l… explore · 48s
+  󰍷  Rewrite the README general · 12s
+                               ↓ more
+```
+
+This table shows the marks:
+
+| Icon | How the last run of the subagent ended |
+| ---- | -------------------------------------- |
+| `󰄳`  | The subagent completed its work        |
+| `󰅙`  | The subagent failed                    |
+| `󰍷`  | You or opencode stopped the subagent   |
+
+The newest end is first. The time is the length of the last run. When a subagent runs again, it goes back to the running subagents. The row does not show until a subagent ends, and the number of the failed subagents does not show when no subagent failed.
+
+The reason of a failure shows below the name, in the error color. It has 1 row, and `…` shows that the text is longer. After a resume, the reason shows when the Plugin has loaded the messages of the subagent. The Plugin does not load the messages of a subagent that a Code Mode script started. The reason of such a subagent shows only while opencode holds its messages, or after the Plugin saw the reason.
+
+The first 4 subagents show. A reason does not count as a subagent. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent or on its reason opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+
+While a revert hides the message that started a subagent, the ended subagent does not show and does not count. When you cancel the revert, it shows again. After a new prompt completes the revert, it stays hidden. A subagent that a Code Mode script started always shows, because no message of the session starts it.
+
+After a resume, the list first shows each ended subagent that opencode has. When the full history of the session is there, the subagents of removed messages go away. A subagent that a different subagent started can show later, because the Plugin first finds it in the messages.
+
+#### The folded title row of `Agents & shells`
+
+When you fold `Agents & shells`, the title row still shows the work and the failures:
+
+```text
+▶ Agents & shells:      󰪟 󰚩 4 󰆍 2 󰅙 1
+```
+
+This table shows the items in their sequence:
+
+| Icon | What it means                                                                     |
+| ---- | --------------------------------------------------------------------------------- |
+| `󰪟`  | A subagent or a background shell runs. This mark moves and has no number          |
+| `󰚩`  | The number of the running subagents, with those that a different subagent started |
+| `󰆍`  | The number of the background shells, with the shells of the subagents             |
+| `󰅙`  | The number of the failed subagents, as in the row of the ended subagents          |
+
+An item with the number 0 does not show. When no work runs and no subagent failed, the right side is empty.
+
+#### The toasts of the subagents and shells
+
+The Plugin shows a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails:
+
+| Title             | Message                  | When                                                                                              |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `General started` | `Review the API`         | A subagent starts, or runs again. The title has the display name of its agent.                    |
+| `General done`    | `Review the API · 42s`   | A subagent finishes. The time is that of its last run.                                            |
+| `Shell started`   | `npm test`               | A background shell starts, or a foreground shell moves to the background.                         |
+| `Shell done`      | `npm test · 12s`         | A background shell ends with the exit code 0, or with no exit code.                               |
+| `Shell failed`    | `npm test · exit code 3` | A background shell ends with a different exit code. After a timeout, the message has `· timeout`. |
+
+- The Plugin shows a maximum of 1 toast in 2 seconds, so that you can read each toast. It also waits 2 seconds after the opencode toast `Session failed`.
+- The toasts that wait merge when they have the same event. For example, `4 subagents started` has the message `Review the tests, Find the callers, …`. Subagents and shells do not merge with each other.
+- For a shell that moved to the background, the time in the toast is the time since the move. The row in the Sidebar shows the time since the start of the command.
+- The failures show first, then the finishes, then the starts. When a subagent or a shell ends before its start toast shows, that start toast does not show.
+- A name or a command in a toast has a maximum of 60 columns. A longer one ends with `…`.
+- When you open a different session or a page with no session, the toasts that wait go away.
+- opencode shows the failure of a subagent with its own toast `Session failed`, so the Plugin shows no toast for it.
+- A subagent or a shell that you or the agent stops gives no toast.
+- The toasts are only for the session on the screen, its subagents, and their shells. They also show in the session of a subagent and while opencode hides the sidebar.
+- `sidebar: false` turns off these toasts. The two values of `sidebarMode` keep them.
 
 ### Turn off the Plugin
 

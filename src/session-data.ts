@@ -16,6 +16,10 @@ import type {
 import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
+import type { BackgroundShell } from './shells.ts';
+import { readShells } from './shells.ts';
+import type { Subagent } from './subagents.ts';
+import { readSubagents } from './subagents.ts';
 import type { TodoToolState } from './todo-tool.ts';
 import type { ToolCounts } from './tool-counts.ts';
 
@@ -54,6 +58,10 @@ export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
+  // The subagents that opencode has in the session family, of each level and in no sequence.
+  readonly subagents: () => ReadonlyArray<Subagent>;
+  // The background shells of the session and of its subagents, in no sequence.
+  readonly shells: () => ReadonlyArray<BackgroundShell>;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -84,7 +92,7 @@ export type SessionData = SessionWork & {
 };
 
 type SessionSource = {
-  readonly data: Pick<Host['data'], 'session' | 'location'>;
+  readonly data: Pick<Host['data'], 'session' | 'job' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model'>;
   readonly background: BackgroundData;
 };
@@ -157,6 +165,10 @@ export function createSessionData(
     revertedFrom: () => data.session.get(id())?.revert?.messageID,
     running: () => data.session.status(id()) === 'running',
   });
+  const messagesOf = (id: string): ReadonlyArray<SessionMessage> => {
+    const work = workOf(() => id);
+    return [...work.olderMessages(), ...work.messages()];
+  };
   const current = workOf(sessionID);
   return {
     ...current,
@@ -166,6 +178,16 @@ export function createSessionData(
       ...workOf(() => id),
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
+    subagents: () =>
+      readSubagents(
+        data.session,
+        {
+          messages: messagesOf,
+          failureReason: (id, run) => background.failureReasons.find(id, run, messagesOf(id)),
+        },
+        sessionID(),
+      ),
+    shells: () => readShells(data, sessionID()),
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
     selectedModel: () => {

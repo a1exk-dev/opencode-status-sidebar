@@ -381,7 +381,7 @@ describe('the open list of Todo', () => {
     `  ${DONE}  completed 1`,
     `  ${DONE}  completed 2`,
     `  ${DONE}  completed 3`,
-    `  ${STILL}  Write the test for the dry run …`,
+    `  ${STILL}  Write the test for the dry run…`,
     ...Array.from({ length: 7 }, (_, index) => `  ${WAITING}  pending ${index + 1}`),
     `  ${OFF}  cancelled 1`,
     LESS,

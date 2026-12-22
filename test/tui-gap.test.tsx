@@ -4,7 +4,7 @@ import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost, revertWith } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
-import { assistant, callReply, pendingCall, tokens, user } from './messages.ts';
+import { assistant, callReply, ended, pendingCall, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { NO_LIST } from './todo-rows.ts';
@@ -38,7 +38,7 @@ const turn = (speed: number, index: number): Messages => {
       { created, firstToken: created + 1000, streamed: created + 2000, completed: created + 2000 },
       tokens(500, speed),
     ),
-    { id: `msg_idle_${index}`, type: 'idle' },
+    { ...ended(created + 2000, 'succeeded'), id: `msg_idle_${index}` },
   ];
 };
 

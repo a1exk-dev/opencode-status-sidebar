@@ -1,5 +1,7 @@
 import type { Host } from './host.ts';
 
+export type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
+
 // The title of each toast of the Plugin.
 export const TOAST_TITLE = 'opencode-status-sidebar';
 

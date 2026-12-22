@@ -13,6 +13,8 @@ import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
+import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
+import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -20,10 +22,11 @@ import { Sidebar } from './sidebar.tsx';
 // The Sidebar for the current session tab.
 export function SessionSidebar(props: {
   readonly host: Pick<Host, 'client' | 'data' | 'keymap' | 'theme'> & {
-    readonly ui: Pick<Host['ui'], 'model'>;
+    readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   };
   readonly sessionID: string;
   readonly background: BackgroundData;
+  readonly dialogs: Pick<OutputDialogs, 'open'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -64,12 +67,17 @@ export function SessionSidebar(props: {
   });
   const plugins = builtinPlugins(
     createSessionData(
+      { data: props.host.data, ui: props.host.ui, background: props.background },
+      { sessionID: () => props.sessionID, location },
+    ),
+    createWorkControls(
       {
         data: props.host.data,
         ui: props.host.ui,
         background: props.background,
+        dialogs: props.dialogs,
       },
-      { sessionID: () => props.sessionID, location },
+      location,
     ),
   );
   return (

@@ -13,6 +13,7 @@ type HostUserMessage = Extract<HostMessage, { type: 'user' }>;
 type HostSkillMessage = Extract<HostMessage, { type: 'skill' }>;
 type HostPromptSkill = NonNullable<HostUserMessage['skills']>[number];
 type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
+type HostIdle = Extract<HostMessage, { type: 'idle' }>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 type HostSkill = NonNullable<ReturnType<Context['data']['location']['skill']['list']>>[number];
@@ -51,8 +52,17 @@ export type SessionMessage =
   | (Pick<HostSkillMessage, 'id' | 'type' | 'skill' | 'name' | 'text'> & {
       readonly time: Pick<HostSkillMessage['time'], 'created'>;
     })
+  // opencode adds it when a run ends, except when the server stops.
+  | (Pick<HostIdle, 'id' | 'type' | 'outcome'> & {
+      readonly time: Pick<HostIdle['time'], 'created'>;
+      // Only a failed run has it.
+      readonly error?: Pick<NonNullable<HostIdle['error']>, 'message'> | undefined;
+    })
   | Pick<
-      Exclude<HostMessage, HostReply | HostCompaction | HostUserMessage | HostSkillMessage>,
+      Exclude<
+        HostMessage,
+        HostReply | HostCompaction | HostUserMessage | HostSkillMessage | HostIdle
+      >,
       'id' | 'type'
     >;
 
@@ -63,10 +73,42 @@ export type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 export type Location = { readonly directory: string; readonly workspaceID?: string | undefined };
 
 // A session. While a revert is active, `revert.messageID` is its first reverted message.
-type SessionInfo = {
+type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome' | 'metadata'> & {
+  // `busy` is the start of the last run, and `idle` is the end of a run. During a run, `outcome` and `idle` are from the run
+  // before it. After the end of a run, opencode gives the new values a short time later than the status `idle`.
+  readonly time: Partial<Pick<Session['time'], 'created' | 'busy' | 'idle'>>;
   readonly location: Location;
   readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
 };
+
+type HostJob = ReturnType<Context['data']['job']['list']>[number];
+type HostShellJob = Extract<HostJob, { kind: 'shell' }>;
+type HostSubagentJob = Extract<HostJob, { kind: 'subagent' }>;
+
+// A background job. `sessionID` is the session that started it. The Plugin reads only the jobs of the kinds `shell` and
+// `subagent`.
+export type Job =
+  | (Pick<HostShellJob, 'kind' | 'sessionID' | 'shellID' | 'command'> & {
+      readonly time: Pick<HostShellJob['time'], 'started'>;
+    })
+  // `agent` is the display name of the agent, not its ID.
+  | Pick<HostSubagentJob, 'kind' | 'sessionID' | 'childSessionID' | 'agent' | 'description'>
+  | Pick<Exclude<HostJob, HostShellJob | HostSubagentJob>, 'kind' | 'sessionID'>;
+
+type HostShell = Awaited<ReturnType<Context['client']['shell']['get']>>['data'];
+type HostShellPage = Awaited<ReturnType<Context['client']['shell']['output']>>['data'];
+
+// Names a shell of a folder.
+export type ShellInput = {
+  readonly id: string;
+  readonly location: { readonly directory: string };
+};
+
+// The state of a shell. `exit` is the exit code, and it is absent while the shell runs.
+export type ShellState = Pick<HostShell, 'status' | 'exit'>;
+
+// A piece of the output of a shell. `cursor` is the start of the next piece, and `size` is the size of the full output.
+export type ShellPage = Readonly<Pick<HostShellPage, 'output' | 'cursor' | 'size'>>;
 
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
@@ -124,6 +166,73 @@ export type StagedRevertEvent = {
   readonly data: { readonly sessionID: string; readonly revert: { readonly messageID: string } };
 };
 
+type ExecutionType =
+  | 'session.execution.started'
+  | 'session.execution.succeeded'
+  | 'session.execution.failed'
+  | 'session.execution.interrupted';
+
+// A session starts or ends a run. `created` is the time of the event in milliseconds.
+export type ExecutionEvent<Type extends ExecutionType = ExecutionType> = {
+  readonly type: Type;
+  readonly created: number;
+  // Only a failed run has an error.
+  readonly data: { readonly sessionID: string; readonly error?: { readonly type: string } };
+};
+
+// A new session. opencode can load the session some time after this event.
+export type SessionCreatedEvent = {
+  readonly type: 'session.created';
+  readonly data: Pick<Session, 'parentID' | 'title' | 'agent'> & { readonly sessionID: string };
+};
+
+// A session continues with a different agent. `agent` is the ID of the new agent.
+export type AgentSelectedEvent = {
+  readonly type: 'session.agent.selected';
+  readonly data: { readonly sessionID: string; readonly agent: string };
+};
+
+// A background job starts, continues, or ends. A foreground shell gives this event only at its end.
+export type JobEvent = {
+  readonly type: 'experimental.job.updated';
+  readonly created: number;
+  readonly data: { readonly info: Job & Pick<HostJob, 'status'> };
+};
+
+// A new shell of any kind.
+export type ShellCreatedEvent = {
+  readonly type: 'shell.created';
+  readonly created: number;
+  readonly data: {
+    readonly info: {
+      readonly id: string;
+      readonly command: string;
+      // A shell of a tool call has the `sessionID` of the call, and `background` when the agent started it in the background.
+      readonly metadata: { readonly sessionID?: unknown; readonly background?: unknown };
+    };
+  };
+};
+
+// The end of a shell of any kind. A signal from outside opencode gives the status `exited` with no exit code.
+export type ShellExitedEvent = {
+  readonly type: 'shell.exited';
+  readonly created: number;
+  readonly data: {
+    readonly id: string;
+    readonly status: 'running' | 'exited' | 'timeout' | 'killed';
+    readonly exit?: number;
+  };
+};
+
+// An event of a subagent or a shell.
+export type WorkHostEvent =
+  | ExecutionEvent
+  | SessionCreatedEvent
+  | AgentSelectedEvent
+  | JobEvent
+  | ShellCreatedEvent
+  | ShellExitedEvent;
+
 // The data that the Plugin reads, by event type.
 type EventData = {
   readonly [Type in StreamEvent['type']]: StreamEvent['data'];
@@ -135,9 +244,13 @@ type EventData = {
 
 // The event of each type. An event has `data` here only when the Plugin reads it.
 export type HostEvents = {
-  readonly [Type in EventType]: Type extends keyof EventData
-    ? { readonly type: Type; readonly data: EventData[Type] }
-    : { readonly type: Type };
+  readonly [Type in EventType]: Type extends ExecutionType
+    ? ExecutionEvent<Type>
+    : Type extends WorkHostEvent['type']
+      ? Extract<WorkHostEvent, { readonly type: Type }>
+      : Type extends keyof EventData
+        ? { readonly type: Type; readonly data: EventData[Type] }
+        : { readonly type: Type };
 };
 
 // The server rejects a request that has `order` and `cursor` together.
@@ -153,10 +266,18 @@ export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
+    // `show` replaces an open dialog of any owner and resets the options, so call `set` after it. `clear` also closes the dialog
+    // of any owner.
+    readonly dialog: Pick<Context['ui']['dialog'], 'show' | 'set' | 'clear'>;
+    readonly router: Pick<Context['ui']['router'], 'navigate' | 'current'>;
     readonly model: Pick<Context['ui']['model'], 'current'>;
   };
-  readonly theme: SidebarTheme;
-  readonly keymap: Pick<Context['keymap'], 'commands'>;
+  readonly renderer: Pick<Context['renderer'], 'widthMethod'>;
+  readonly theme: SidebarTheme & {
+    // The colors on the background of a dialog.
+    readonly surface: (name: 'dialog') => SidebarTheme;
+  };
+  readonly keymap: Pick<Context['keymap'], 'commands' | 'layer'>;
   readonly storage: Pick<Context['storage'], 'store'>;
   readonly data: {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
@@ -166,6 +287,10 @@ export type Host = {
     ) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
+      // The IDs of all sessions in the family of the session, also the session itself.
+      readonly family: (sessionID: string) => ReadonlyArray<string>;
+      // Loads a session that opencode does not have.
+      readonly sync: Context['data']['session']['sync'];
       // Tells if opencode works in the session. It is `idle` while opencode does not know the status yet.
       readonly status: Context['data']['session']['status'];
       // `list` also gives the prompts that wait, each at the position where the user sent it.
@@ -173,6 +298,9 @@ export type Host = {
       // The inputs that wait for their delivery. A prompt has the id of its user message.
       readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
+    // The running background jobs of the session and of each session below it, in no sequence of time. opencode marks this
+    // member as experimental, so a version of opencode can be without it. Only `runningJobs` reads it.
+    readonly job?: { readonly list: (sessionID: string) => ReadonlyArray<Job> } | undefined;
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;
@@ -194,6 +322,15 @@ export type Host = {
         // `next` gives the page after this one. The last page also has it.
         readonly cursor: { readonly next?: string | null | undefined };
       }>;
+    };
+    // opencode finds a shell only in its own folder. A request for a shell that the server does not have fails with a
+    // `ShellNotFoundError`.
+    readonly shell: {
+      readonly get: (input: ShellInput) => Promise<{ readonly data: ShellState }>;
+      // `cursor` and `limit` are numbers of bytes. A cursor after the end gives no text and the `size` of the output.
+      readonly output: (
+        input: ShellInput & { readonly cursor: number; readonly limit?: number },
+      ) => Promise<{ readonly data: ShellPage }>;
     };
     // Gives the methods of the RPC that the server part registers. A call fails when the location has no server part, for
     // example when only `cli.json` has the Plugin. opencode finds a location by its folder.

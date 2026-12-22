@@ -40,8 +40,24 @@ _Avoid_: Third-party plugin, custom plugin
 A named set of colors for the parts that this **Plugin** draws. The `inherit` Theme takes each color from the current opencode theme.
 _Avoid_: Palette, skin
 
+**Current session**:
+The session on the screen. It can also be the session of a subagent.
+_Avoid_: Active session, open session
+
+**Session family**:
+A main session and its subagents of each level. All sessions of one Session family have the same main session.
+_Avoid_: Session tree
+
+**Ended subagent**:
+A subagent that does not run and whose last known run has a result: done, failed, or stopped. When it runs again, it is not an Ended subagent anymore.
+_Avoid_: Finished subagent, completed subagent, inactive subagent
+
+**Background shell**:
+A command that runs while the agent that started it continues its work. A foreground shell becomes a Background shell when it moves to the background, and a `!command` of the user is never one.
+_Avoid_: Background job, background command, background task
+
 **Used skill**:
-A skill that the session on the screen or one of its subagents loaded or tried to load. A skill with only failed loads is also a Used skill.
+A skill that the **Current session** or one of its subagents loaded or tried to load. A skill with only failed loads is also a Used skill.
 _Avoid_: Loaded skill, active skill
 
 **Available skill**:

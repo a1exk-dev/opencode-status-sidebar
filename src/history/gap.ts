@@ -3,7 +3,7 @@ import type { History, Messages } from './history.ts';
 
 // What the Plugin does while opencode holds no message of a session, but the session has messages that are not in the loaded
 // ones:
-// - `wait`: opencode loads the newest messages again, as for the session on the screen.
+// - `wait`: opencode loads the newest messages again, as for the current session.
 // - `load`: opencode does not load them again, as for a subagent, so the Plugin loads them. `newestCall` gives the time of the
 //   newest call that started or continued the subagent. A new call tells that the subagent has new messages.
 export type Following =

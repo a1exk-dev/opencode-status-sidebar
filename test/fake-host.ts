@@ -3,8 +3,10 @@ import type {
   SlotClaim as Claim,
   ConfigEntry,
   EventType,
+  ExecutionEvent,
   Host,
   HostEvents,
+  Job,
   McpServer,
   Model,
   RevertEvent,
@@ -12,16 +14,27 @@ import type {
   Skill,
   StagedRevertEvent,
   StreamEvent,
+  WorkHostEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
 import plugin from '../src/tui.tsx';
+import type { FakeDialogs } from './fake-dialog.tsx';
+import { fakeDialogs } from './fake-dialog.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
-import { theme } from './render.ts';
+import { dialogTheme, theme } from './render.ts';
 
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
 export const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+// The fields of a session that the Sidebar shows for a subagent.
+export type SessionFields = Omit<
+  NonNullable<ReturnType<Host['data']['session']['get']>>,
+  'location' | 'revert'
+>;
+
+export type FakeJob = Job;
 
 type FakeHostInput = {
   readonly options?: RawOptions;
@@ -29,6 +42,11 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The sessions of the session family that have more fields than a folder, for example the subagents. A session with no
+  // folder in `sessions` gets the folder `/srv/app`.
+  readonly tree?: () => Readonly<Record<string, SessionFields>>;
+  // Loads a session that opencode does not have.
+  readonly syncSession?: Host['data']['session']['sync'];
   // The workspace of each session that has one.
   readonly workspaces?: () => Readonly<Record<string, string>>;
   // The first reverted message of each session with an active revert.
@@ -37,6 +55,10 @@ type FakeHostInput = {
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
   // The status of each session. Like the host, a session with no known status is idle.
   readonly statuses?: () => Readonly<Record<string, 'idle' | 'running'>>;
+  // The running background jobs of all sessions. `absent` is a version of opencode with no `data.job`.
+  readonly jobs?: (() => ReadonlyArray<FakeJob>) | 'absent';
+  // Answers the requests for the shells. The default is a server that has no shell.
+  readonly shells?: Host['client']['shell'];
   // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
   readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
@@ -55,6 +77,8 @@ type FakeHostInput = {
   readonly syncMcpServers?: Host['data']['location']['mcp']['server']['sync'];
   // Answers a request for the config of a folder. The default is an empty config.
   readonly readConfig?: (directory: string) => Promise<ReadonlyArray<ConfigEntry>>;
+  // The page on the screen. The default is the session `ses_1`.
+  readonly route?: Host['ui']['router']['current'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
@@ -76,7 +100,12 @@ type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
 export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
   workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
-type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent;
+type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent | WorkHostEvent;
+// The events that `emit` sends.
+type EmitType = Exclude<EventType, DataEvent['type']> | ExecutionEvent['type'];
+
+const isExecution = (type: EmitType): type is ExecutionEvent['type'] =>
+  type.startsWith('session.execution.');
 type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
 
 const hasType = <Type extends EventType>(
@@ -104,15 +133,28 @@ export function readPage(
   return { data, cursor: last === undefined ? {} : { next: `next:${last.id}` } };
 }
 
+// The error of the server for a shell that it does not have. Like the client, it is not an `Error`.
+export const shellNotFound = ({ id }: { readonly id: string }): Promise<never> =>
+  // oxlint-disable-next-line typescript/prefer-promise-reject-errors
+  Promise.reject({
+    _tag: 'ShellNotFoundError',
+    id,
+    message: `Shell command not found: ${id}`,
+  });
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  tree = () => ({}),
+  syncSession = () => Promise.resolve(),
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
   statuses = () => ({}),
+  jobs = () => [],
+  shells = { get: shellNotFound, output: shellNotFound },
   pending = () => ({}),
   loadMessages = (input) =>
     Promise.resolve(readPage(untrack(messages)[input.sessionID] ?? [], input)),
@@ -123,6 +165,7 @@ export function fakeHost({
   mcpServers = () => ({}),
   syncMcpServers = () => Promise.resolve(),
   readConfig = () => Promise.resolve([]),
+  route = () => ({ type: 'session', sessionID: 'ses_1' }),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
@@ -135,10 +178,15 @@ export function fakeHost({
   // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  dialogs: FakeDialogs;
+  // Each page that the Plugin opened.
+  opened: Array<Parameters<Host['ui']['router']['navigate']>[0]>;
   // The number of event handlers that the Plugin did not release.
   handlerCount: () => number;
-  // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: Exclude<EventType, DataEvent['type']>, directory: string) => void;
+  // Sends an event of opencode from a folder to each handler of the Plugin. An event of a run is from the session `ses_1`.
+  emit: (type: EmitType, directory: string) => void;
+  // Sends an event of a subagent or a shell.
+  work: (event: WorkHostEvent) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
   // Tells that a user started a revert.
@@ -152,11 +200,26 @@ export function fakeHost({
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
   const storage = fakeStorage();
+  const dialogs = fakeDialogs();
+  const opened: ReturnType<typeof fakeHost>['opened'] = [];
+  const rootOf = (sessionID: string): string => {
+    const parentID = tree()[sessionID]?.parentID;
+    return parentID === undefined ? sessionID : rootOf(parentID);
+  };
+  const isBelow = (sessionID: string, topID: string): boolean => {
+    const parentID = tree()[sessionID]?.parentID;
+    return sessionID === topID || (parentID !== undefined && isBelow(parentID, topID));
+  };
+  // The server gives the jobs of the full tree of a main session, also when the host does not have their session. All such jobs
+  // are in the tree of `ses_1`.
+  const isUnknown = (sessionID: string): boolean =>
+    tree()[sessionID] === undefined && sessions()[sessionID] === undefined;
   const host: Host = {
     options,
     app: { version: '2.5.1' },
-    theme,
-    keymap: { commands },
+    renderer: { widthMethod: 'unicode' },
+    theme: { ...theme, surface: () => dialogTheme },
+    keymap: { commands, layer: dialogs.layer },
     data: {
       on: (type, handler) => {
         const listener = (event: HostEvent): void => {
@@ -171,21 +234,42 @@ export function fakeHost({
       },
       session: {
         get: (sessionID) => {
-          const directory = sessions()[sessionID];
+          const fields = tree()[sessionID];
+          const directory = sessions()[sessionID] ?? (fields && '/srv/app');
           const messageID = reverts()[sessionID];
           return directory === undefined
             ? undefined
             : {
+                time: {},
+                ...fields,
                 location: { directory, workspaceID: workspaces()[sessionID] },
                 revert: messageID === undefined ? undefined : { messageID },
               };
         },
+        // Like the host, it gives the full tree, with the session itself and in no sequence of time.
+        family: (sessionID) =>
+          [...new Set([...Object.keys(sessions()), ...Object.keys(tree())])].filter(
+            (id) => rootOf(id) === rootOf(sessionID),
+          ),
+        sync: syncSession,
         status: (sessionID) => statuses()[sessionID] ?? 'idle',
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
         pending: {
           list: (sessionID) => (pending()[sessionID] ?? []).map((id) => ({ id })),
         },
       },
+      // Like the host, it gives no job of a session above the session or in a different tree.
+      job:
+        jobs === 'absent'
+          ? undefined
+          : {
+              list: (sessionID) =>
+                jobs().filter(
+                  (job) =>
+                    isBelow(job.sessionID, sessionID) ||
+                    (sessionID === 'ses_1' && isUnknown(job.sessionID)),
+                ),
+            },
       location: {
         model: {
           list: (location) => models()[locationKey(location)],
@@ -212,6 +296,7 @@ export function fakeHost({
       },
       config: { get: ({ location }) => readConfig(location.directory) },
       message: { list: loadMessages },
+      shell: shells,
       rpc: () => ({
         todowrite: (_input, { location }) => askTodoTool(location.directory),
         folders: (_input, { location }) => askFolders(location.directory),
@@ -228,6 +313,13 @@ export function fakeHost({
         };
       },
       toast,
+      dialog: dialogs.dialog,
+      router: {
+        navigate: (destination) => {
+          opened.push(destination);
+        },
+        current: route,
+      },
       model: { current: selectedModel },
     },
     storage: {
@@ -251,12 +343,18 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
+    dialogs,
+    opened,
     handlerCount: () => listeners.size,
     emit: (type, directory) => {
       // The host also gives the folder of the event.
-      const event = { type, location: { directory } };
+      const location = { directory };
+      const event = isExecution(type)
+        ? { type, created: Date.now(), data: { sessionID: 'ses_1' }, location }
+        : { type, location };
       send(event);
     },
+    work: send,
     stream: (type, data) => {
       send({ type, data });
     },

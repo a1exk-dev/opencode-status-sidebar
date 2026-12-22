@@ -111,8 +111,23 @@ export const user = (id = 'msg_user'): SessionMessage => ({
   time: { created: 0 },
 });
 
-// opencode adds it when a turn ends.
-export const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+// opencode adds it when a turn ends. Like the host, only a failed turn has an error, and the error also has other fields.
+export const ended = (
+  created: number,
+  outcome: 'succeeded' | 'failed' | 'interrupted',
+  message?: string,
+): SessionMessage => {
+  const error = { type: 'unknown', message: message ?? '', response: { body: '{}' } };
+  return {
+    id: `msg_idle_${created}`,
+    type: 'idle',
+    outcome,
+    time: { created },
+    ...(message !== undefined && { error }),
+  };
+};
+
+export const idle = ended(0, 'interrupted');
 
 // A session with 1 reply for each load of a skill. The calls start 1 s after each other.
 export const callsOf = (...ids: ReadonlyArray<string>): ReadonlyArray<SessionMessage> => [

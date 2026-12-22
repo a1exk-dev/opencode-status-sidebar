@@ -287,7 +287,7 @@ test.each(['replace', 'append'])(
   async (sidebarMode) => {
     const fake = fakeHost({ options: { sidebarMode } });
     const screen = await openSidebar(fake, fakeGit().git, { width: WIDTH });
-    expect((await screen.frame()).slice(22)).toEqual([
+    expect((await screen.frame()).slice(22, 28)).toEqual([
       '  no skills used yet',
       '',
       '─'.repeat(WIDTH),

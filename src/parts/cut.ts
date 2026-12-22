@@ -21,7 +21,12 @@ export function cutStart(text: string, width: number, widthMethod: WidthMethod):
   return cut(text, width, widthMethod, (room) => ELLIPSIS + tailOf(text, room, widthMethod));
 }
 
-// Cuts the end of a text that is wider than `width` terminal columns. `truncate` of OpenTUI cuts the middle.
+// Cuts the end of a text that is wider than `width` terminal columns. No space stays before the ellipsis. `truncate` of OpenTUI cuts the middle.
 export function cutEnd(text: string, width: number, widthMethod: WidthMethod): string {
-  return cut(text, width, widthMethod, (room) => headOf(text, room, widthMethod) + ELLIPSIS);
+  return cut(
+    text,
+    width,
+    widthMethod,
+    (room) => headOf(text, room, widthMethod).trimEnd() + ELLIPSIS,
+  );
 }
