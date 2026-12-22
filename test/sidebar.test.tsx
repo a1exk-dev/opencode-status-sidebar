@@ -33,7 +33,7 @@ describe('Sidebar', () => {
     d.destroy();
   });
 
-  test('draws the title rows with the fold marks, the count when expanded, and the summary when folded', async () => {
+  test('draws the title rows with the fold markers, the count when expanded, and the summary when folded', async () => {
     const plugins: Array<SidebarPlugin> = [
       {
         id: 'todo',
@@ -50,7 +50,7 @@ describe('Sidebar', () => {
         summary: () => '3 active',
       },
     ];
-    const d = await drawSidebar(plugins, () => ({ mcp: true }));
+    const d = await drawSidebar(plugins, { folded: () => ({ mcp: true }) });
     expect(await d.frame()).toEqual([
       '▼ Todo:                    2/5',
       '',
@@ -144,11 +144,7 @@ describe('Sidebar', () => {
       { id: 'todo', title: 'Todo', render: body('task row') },
       { id: 'mcp', title: 'MCP', render: body('server row'), defaultFolded: true },
     ];
-    const d = await drawSidebar(
-      plugins,
-      () => ({}),
-      (id, next) => calls.push([id, next]),
-    );
+    const d = await drawSidebar(plugins, { onToggle: (id, next) => calls.push([id, next]) });
     await d.frame();
     await d.click(0, 0);
     await d.click(25, 5);
@@ -161,7 +157,9 @@ describe('Sidebar', () => {
 
   test('folds a Sidebar plugin when the folded signal changes', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await drawSidebar([{ id: 'todo', title: 'Todo', render: body('task row') }], folded);
+    const d = await drawSidebar([{ id: 'todo', title: 'Todo', render: body('task row') }], {
+      folded,
+    });
     expect(await d.frame()).toEqual(['▼ Todo:', '', '  task row']);
     setFolded({ todo: true });
     expect(await d.frame()).toEqual(['▶\uFE0E Todo:']);

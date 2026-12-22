@@ -41,9 +41,10 @@ describe('LongList', () => {
 
   test('opens the full list on a left click, closes it on a second click, and does not fold', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await drawSidebar([withList(() => items(6))], folded, (id, next) =>
-      setFolded({ [id]: next }),
-    );
+    const d = await drawSidebar([withList(() => items(6))], {
+      folded,
+      onToggle: (id, next) => setFolded({ [id]: next }),
+    });
     expect((await d.frame()).slice(2)).toEqual([...rows(4), MORE]);
     await d.click(26, 6);
     expect((await d.frame()).slice(2)).toEqual([...rows(6), LESS]);
@@ -86,7 +87,7 @@ describe('LongList', () => {
 
   test('starts closed again after the user folds and expands the Sidebar plugin', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await drawSidebar([withList(() => items(5))], folded);
+    const d = await drawSidebar([withList(() => items(5))], { folded });
     await d.frame();
     await d.click(26, 6);
     expect((await d.frame()).slice(2)).toEqual([...rows(5), LESS]);

@@ -32,7 +32,7 @@ describe('the right side of a title row', () => {
     ['expanded', {}, '▼ Todo:                    2/5'],
     ['folded', { todo: true }, '▶\uFE0E Todo:                    2/5'],
   ])('draws a string in the muted color when %s', async (_state, folded: Folded, row) => {
-    const d = await drawSidebar([withRight(() => '2/5')], () => folded);
+    const d = await drawSidebar([withRight(() => '2/5')], { folded: () => folded });
     expect((await d.frame())[0]).toBe(row);
     expect(d.fg(0, 27)).toEqual(theme.text.muted);
     d.destroy();
@@ -42,10 +42,9 @@ describe('the right side of a title row', () => {
     ['expanded', {}, '▼ Todo:                    2/5'],
     ['folded', { todo: true }, '▶\uFE0E Todo:                    2/5'],
   ])('draws an element with its own color when %s', async (_state, folded: Folded, row) => {
-    const d = await drawSidebar(
-      [withRight((): JSX.Element => <text fg={accent}>2/5</text>)],
-      () => folded,
-    );
+    const d = await drawSidebar([withRight((): JSX.Element => <text fg={accent}>2/5</text>)], {
+      folded: () => folded,
+    });
     expect((await d.frame())[0]).toBe(row);
     expect(d.fg(0, 27)).toEqual(accent);
     d.destroy();
@@ -72,7 +71,7 @@ describe('the right side of a title row', () => {
     ['no function', { id: 'todo', title: 'Todo', render: body('task row') }],
   ])('draws an empty right side for %s', async (_case, plugin: SidebarPlugin) => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await drawSidebar([plugin], folded);
+    const d = await drawSidebar([plugin], { folded });
     expect((await d.frame())[0]).toBe('▼ Todo:');
     setFolded({ todo: true });
     expect((await d.frame())[0]).toBe('▶\uFE0E Todo:');
@@ -96,7 +95,7 @@ describe('the right side of a title row', () => {
 
   test('draws the error of a summary whose element throws, and the next Sidebar plugin still draws', async () => {
     const [folded, setFolded] = createSignal<Folded>({ todo: true });
-    const d = await drawSidebar([withRight((): JSX.Element => <Broken />), next], folded);
+    const d = await drawSidebar([withRight((): JSX.Element => <Broken />), next], { folded });
     expect(await d.frame()).toEqual([
       '▶\uFE0E Todo:                  Error',
       '──────────────────────────────',
@@ -111,11 +110,10 @@ describe('the right side of a title row', () => {
 
   test('folds and expands on a left click on an element', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await drawSidebar(
-      [withRight((): JSX.Element => <text fg={accent}>2/5</text>)],
+    const d = await drawSidebar([withRight((): JSX.Element => <text fg={accent}>2/5</text>)], {
       folded,
-      (id, value) => setFolded({ [id]: value }),
-    );
+      onToggle: (id, value) => setFolded({ [id]: value }),
+    });
     await d.frame();
     await d.click(28, 0);
     expect(await d.frame()).toEqual(['▶\uFE0E Todo:                    2/5']);
