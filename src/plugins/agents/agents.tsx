@@ -1,17 +1,30 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
-import { createMemo, Show } from 'solid-js';
+import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import { createCountedSessions } from '../counted-sessions.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
+import { createCountSubagents } from './counted-subagents.ts';
 import type { WorkList } from './work-list.ts';
 import { readWorkList } from './work-list.ts';
 
-// An equal list draws nothing again.
-const createWorkList = (session: SessionData): (() => WorkList) =>
-  createMemo(() => readWorkList(session), undefined, { equals: isDeepStrictEqual });
+function createWorkList(session: SessionData): () => WorkList {
+  const counted = createCountedSessions(session);
+  const countSubagents = createCountSubagents();
+  createEffect(() => {
+    // After a resume, opencode loads only the subagents that the current session started and those that run.
+    for (const { sessionID } of counted().slice(1)) {
+      session.loadSubagent(sessionID);
+    }
+  });
+  // The messages change many times while a reply runs. An equal list draws nothing again.
+  return createMemo(() => readWorkList(session, countSubagents(session, counted())), undefined, {
+    equals: isDeepStrictEqual,
+  });
+}
 
-// The running subagents of the session.
+// The running and the ended subagents of the session.
 export function agentsPlugin(session: SessionData): SidebarPlugin {
   // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
   // error in the list stays inside that boundary.

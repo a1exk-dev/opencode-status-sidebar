@@ -1,12 +1,17 @@
 import type { JSX } from '@opentui/solid';
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
+import type { Label } from './label.ts';
+import { LongList } from './long-list.tsx';
 import { SignRow } from './sign-row.tsx';
 
 // A list that starts closed, below a blank row and a row with a text, for example `16 more available`. A left click on that row
 // opens the list, and the next one closes it. With no item, it draws nothing.
 export function ClosedList<Item>(props: {
-  readonly text: string;
+  // A string is in the muted color.
+  readonly text: string | ReadonlyArray<Label>;
   readonly each: ReadonlyArray<Item>;
+  // The number of items that the open list shows before `↓ more`. With no `limit`, it shows all items.
+  readonly limit?: number;
   // Runs each time the user opens the list.
   readonly onOpen?: () => void;
   readonly children: (item: Item) => JSX.Element;
@@ -24,7 +29,9 @@ export function ClosedList<Item>(props: {
         <SignRow text={props.text} open={open()} onToggle={toggle} />
       </box>
       <Show when={open()}>
-        <For each={props.each}>{(item): JSX.Element => props.children(item)}</For>
+        <LongList each={props.each} limit={props.limit ?? Number.POSITIVE_INFINITY}>
+          {(item): JSX.Element => props.children(item)}
+        </LongList>
       </Show>
     </Show>
   );

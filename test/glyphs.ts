@@ -18,6 +18,9 @@ export const OFF = '\u{F0377}';
 // The group of the subagents in `Agents & shells`.
 export const SUBAGENTS = '\u{F06A9}';
 
+// The marks of the ended subagents. `OFF` is the mark of a stopped one, and `FAILED` is the mark of a failed one.
+export const DONE = '\u{F0133}';
+
 // The states of the work. `FIRST` and `SECOND` are the first 2 frames of the moving mark, and `STILL` is the still mark.
 export const FAILED = '\u{F0159}';
 export const STILL = '\u{F0AA3}';

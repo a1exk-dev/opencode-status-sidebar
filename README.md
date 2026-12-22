@@ -75,7 +75,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Todo`            | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.         |
 | `Skills`          | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                            |
 | `MCP`             | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`. |
-| `Agents & shells` | The subagents that run now, with the name, the agent type, and the elapsed time of each one. A click opens the session of a subagent. The title row shows the number of the running subagents, for example `4 running`.                                                                   |
+| `Agents & shells` | The subagents that run now, with the name, the agent type, and the elapsed time of each one. A click opens the session of a subagent. The last row opens the list of the ended subagents. The title row shows the number of the running subagents, for example `4 running`.               |
 
 The title row of `Context` can also show these states:
 
@@ -94,13 +94,13 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. `Agents & shells` finds the subagents that a different subagent started. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
 When a request fails, the Plugin loads no older page of that session and shows no toast. The Sidebar plugins then show the data that the Plugin knows.
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, skills, and MCP calls stay on the screen. A skill whose load was in progress shows again only after a good request. An MCP call that was in progress also counts again only after a good request.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them. `Agents & shells` shows each running subagent, also when the revert hides the message that started it.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them. `Agents & shells` shows only the ended subagents from before them. It shows each running subagent, also when the revert hides the message that started it.
 
 #### Turn on the todo list
 
@@ -283,6 +283,35 @@ The first 4 subagents show. With more subagents, a left click on `↓ more` open
 A left click on a subagent opens its session. While the pointer is on the row, the name has the accent color. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc` or `up`.
 
 `Agents & shells` shows `nothing running` when no subagent runs.
+
+#### The ended subagents
+
+When a subagent ends, it moves to the list of the ended subagents. The last row of `Agents & shells` gives the number of the ended subagents and the number of the failed ones. A left click on this row opens the list, and the next left click closes it:
+
+```text
+  5 ended · 1 failed                −
+  󰄳  Compare the tw… general · 3m 11s
+  󰅙  Check the Windows… explore · 34s
+  󰄳  Find the config l… explore · 48s
+  󰍷  Rewrite the README general · 12s
+                               ↓ more
+```
+
+This table shows the marks:
+
+| Icon | How the last run of the subagent ended |
+| ---- | -------------------------------------- |
+| `󰄳`  | The subagent completed its work        |
+| `󰅙`  | The subagent failed                    |
+| `󰍷`  | You or opencode stopped the subagent   |
+
+The newest end is first. The time is the length of the last run. When a subagent runs again, it goes back to the running subagents. The row does not show until a subagent ends, and the number of the failed subagents does not show when no subagent failed.
+
+The first 4 subagents show. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+
+While a revert hides the message that started a subagent, the ended subagent does not show and does not count. When you cancel the revert, it shows again. After a new prompt completes the revert, it stays hidden. A subagent that a Code Mode script started always shows, because no message of the session starts it.
+
+After a resume, the list first shows each ended subagent that opencode has. When the full history of the session is there, the subagents of removed messages go away. A subagent that a different subagent started can show later, because the Plugin first finds it in the messages.
 
 ### Turn off the Plugin
 

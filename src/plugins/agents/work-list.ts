@@ -1,13 +1,18 @@
 import type { SessionData } from '../../session-data.ts';
-import type { Subagent } from '../../subagents.ts';
+import type { Subagent, SubagentEnd } from '../../subagents.ts';
 
 // A running subagent and its level. A subagent on level 0 has no running parent above it.
 export type RunningSubagent = Subagent & { readonly level: number };
+
+// A subagent that does not run and has a result.
+export type EndedSubagent = Subagent & { readonly end: SubagentEnd };
 
 // The work that `Agents & shells` shows.
 export type WorkList = {
   // From the oldest to the newest, each with its nested subagents below it.
   readonly subagents: ReadonlyArray<RunningSubagent>;
+  // The newest end is first.
+  readonly ended: ReadonlyArray<EndedSubagent>;
 };
 
 // A subagent with no start time is after the others.
@@ -31,6 +36,25 @@ function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningS
   return below(undefined, 0);
 }
 
-export const readWorkList = (session: Pick<SessionData, 'subagents'>): WorkList => ({
+// A subagent with no end time is after the others.
+const endOf = ({ end }: EndedSubagent): number => end.at ?? 0;
+
+const endedSubagents = (
+  subagents: ReadonlyArray<Subagent>,
+  counted: ReadonlySet<string>,
+): ReadonlyArray<EndedSubagent> =>
+  subagents
+    .filter(
+      (subagent): subagent is EndedSubagent =>
+        subagent.end !== undefined && counted.has(subagent.sessionID),
+    )
+    .toSorted((a, b) => endOf(b) - endOf(a));
+
+// `counted` has the IDs of the subagents that no revert hides. A revert hides no running work.
+export const readWorkList = (
+  session: Pick<SessionData, 'subagents'>,
+  counted: ReadonlySet<string>,
+): WorkList => ({
   subagents: runningTree(session.subagents()),
+  ended: endedSubagents(session.subagents(), counted),
 });

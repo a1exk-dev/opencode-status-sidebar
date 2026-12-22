@@ -46,6 +46,10 @@ const callsIn = (messages: ReadonlyArray<SessionMessage>): ReadonlyArray<Subagen
       : [],
   );
 
+// The IDs of the subagents that the calls in the messages started or continued.
+export const calledSubagents = (messages: ReadonlyArray<SessionMessage>): ReadonlySet<string> =>
+  new Set(callsIn(messages).map(({ sessionID }) => sessionID));
+
 type Found = Omit<CountedSession, 'calls'>;
 
 const foundSession = (sessionID: string, work: SessionWork): Found => ({
@@ -80,7 +84,7 @@ function findSessions(session: SessionData): ReadonlyArray<CountedSession> {
 
 // Gives the sessions that count for the current session, and loads the full history of each of them. The older messages
 // can have more subagents.
-function createCountedSessions(session: SessionData): () => ReadonlyArray<CountedSession> {
+export function createCountedSessions(session: SessionData): () => ReadonlyArray<CountedSession> {
   const sessions = createMemo(() => findSessions(session));
   loadFullHistory(session);
   loadSubagentHistories(session, () =>

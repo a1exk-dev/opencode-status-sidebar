@@ -3,16 +3,12 @@ import { useRenderer } from '@opentui/solid';
 import { durationText } from '../../duration.ts';
 import { ClickItem } from '../../parts/click-item.tsx';
 import { useParts } from '../../parts/context.ts';
-import { cutEnd } from '../../parts/cut.ts';
 import type { Label } from '../../parts/label.ts';
 import { ListRow } from '../../parts/list-row.tsx';
+import { agentTypeText } from './agent-type.ts';
 import type { SecondsClock } from './seconds-clock.ts';
+import { nameOf } from './subagent-text.ts';
 import type { RunningSubagent } from './work-list.ts';
-
-// The maximum number of terminal columns of an agent type.
-const AGENT_COLUMNS = 10;
-// The name of a subagent when opencode gives none.
-const NO_NAME = 'untitled';
 
 // A running subagent: the moving mark, its name, its agent type, and its elapsed time. `└` shows that it belongs to the
 // subagent above it. A left click opens the session of the subagent.
@@ -41,12 +37,12 @@ export function SubagentRow(props: {
           lead={lead()}
           mark="in-progress"
           name={{
-            text: props.subagent.name || NO_NAME,
+            text: nameOf(props.subagent),
             color: hover() ? parts.theme.hue.accent[500] : parts.theme.text.base,
           }}
           detail={[
             {
-              text: cutEnd(props.subagent.agent ?? '', AGENT_COLUMNS, renderer.widthMethod),
+              text: agentTypeText(props.subagent.agent, renderer.widthMethod),
               color: parts.theme.text.muted,
             },
             { text: elapsed(), color: parts.theme.text.muted },

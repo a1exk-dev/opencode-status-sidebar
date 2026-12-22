@@ -1,5 +1,6 @@
 import type { JSX } from '@opentui/solid';
 import { useParts } from '../../parts/context.ts';
+import { EndedList } from './ended-list.tsx';
 import { Group } from './group.tsx';
 import { createSecondsClock } from './seconds-clock.ts';
 import { SubagentRow } from './subagent-row.tsx';
@@ -8,7 +9,7 @@ import type { WorkList } from './work-list.ts';
 // U+F06A9 needs a Nerd Font.
 const SUBAGENTS_ICON = '\u{F06A9}';
 
-// The running work in groups, or a text when nothing runs.
+// The running work in groups, or a text when nothing runs. The ended subagents are below it.
 export function Body(props: {
   readonly list: WorkList;
   readonly onOpenSession: (sessionID: string) => void;
@@ -37,6 +38,7 @@ export function Body(props: {
       ) : (
         <text fg={parts.theme.text.muted}>nothing running</text>
       )}
+      <EndedList each={props.list.ended} onOpenSession={props.onOpenSession} />
     </>
   );
 }

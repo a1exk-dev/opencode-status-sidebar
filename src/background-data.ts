@@ -8,6 +8,8 @@ import { releaseAll } from './release-all.ts';
 import { createServerFolders } from './server-folders.ts';
 import type { StreamedText } from './streamed-text.ts';
 import { countStreamedText } from './streamed-text.ts';
+import type { SubagentSessions } from './subagent-sessions.ts';
+import { createSubagentSessions } from './subagent-sessions.ts';
 import type { TodoToolState } from './todo-tool.ts';
 import { createTodoTool } from './todo-tool.ts';
 import type { ToolCounts } from './tool-counts.ts';
@@ -17,6 +19,7 @@ import { createToolCounts } from './tool-counts.ts';
 export type BackgroundData = {
   readonly streamed: Pick<StreamedText, 'length'>;
   readonly loaded: Omit<LoadedMessages, 'stop'>;
+  readonly subagentSessions: Omit<SubagentSessions, 'stop'>;
   readonly todoTool: Omit<FolderAnswers<TodoToolState>, 'stop'>;
   readonly serverFolders: Omit<FolderAnswers<OpencodeFolders>, 'stop'>;
   readonly mcpConfig: Omit<FolderAnswers<McpConfigPaths>, 'stop'>;
@@ -31,6 +34,7 @@ export function collectBackgroundData(
 ): BackgroundData & { readonly stop: () => void } {
   const streamed = countStreamedText(host.data);
   const loaded = createLoadedMessages(host);
+  const subagentSessions = createSubagentSessions(host.data.session);
   const todoTool = createTodoTool(host);
   const serverFolders = createServerFolders(host);
   const mcpConfig = createMcpConfig(host);
@@ -38,6 +42,7 @@ export function collectBackgroundData(
   return {
     streamed,
     loaded,
+    subagentSessions,
     todoTool,
     serverFolders,
     mcpConfig,
@@ -45,6 +50,7 @@ export function collectBackgroundData(
     stop: releaseAll([
       streamed.stop,
       loaded.stop,
+      subagentSessions.stop,
       todoTool.stop,
       serverFolders.stop,
       mcpConfig.stop,

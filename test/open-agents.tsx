@@ -26,6 +26,26 @@ export const subagent = (
   ...fields,
 });
 
+// The fields of a subagent that ended `ago` seconds before `NOW`, after a run of `seconds`.
+export const endedSubagent = (
+  title: string,
+  ago: number,
+  {
+    agent = 'explore',
+    seconds = 10,
+    ...fields
+  }: Partial<SessionFields> & { readonly seconds?: number } = {},
+): SessionFields =>
+  subagent(title, agent, ago + seconds, {
+    outcome: 'succeeded',
+    time: {
+      created: NOW - (ago + seconds) * 1000 - 100,
+      busy: NOW - (ago + seconds) * 1000,
+      idle: NOW - ago * 1000,
+    },
+    ...fields,
+  });
+
 export const title = (right = ''): string =>
   `▼ Agents & shells:${right.padStart(WIDTH - 18)}`.trimEnd();
 
@@ -35,6 +55,10 @@ export const groupRow = (count: number): string =>
 // A row of a subagent on the first level.
 export const agentRow = (name: string, detail: string, glyph = FIRST): string =>
   `  ${glyph}  ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`;
+
+// The row that opens and closes the list of the ended subagents.
+export const endedRow = (text: string, sign: '+' | '−' = '+'): string =>
+  `  ${text.padEnd(WIDTH - 3)}${sign}`;
 
 export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;
@@ -55,7 +79,9 @@ export async function openAgents({
   running = () => Object.keys(tree()),
   sessionID,
   ...rest
-}: Setup = {}): Promise<Screen & Pick<ReturnType<typeof fakeHost>, 'opened'>> {
+}: Setup = {}): Promise<
+  Screen & Pick<ReturnType<typeof fakeHost>, 'opened' | 'toasts' | 'stageRevert' | 'completeRevert'>
+> {
   const fake = fakeHost({
     ...rest,
     tree,
@@ -65,5 +91,11 @@ export async function openAgents({
     width: WIDTH,
     ...(sessionID && { sessionID }),
   });
-  return { ...onlyPlugin(sidebar, 'Agents & shells'), opened: fake.opened };
+  return {
+    ...onlyPlugin(sidebar, 'Agents & shells'),
+    opened: fake.opened,
+    toasts: fake.toasts,
+    stageRevert: fake.stageRevert,
+    completeRevert: fake.completeRevert,
+  };
 }

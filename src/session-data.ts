@@ -51,13 +51,15 @@ export type SubagentWork = SessionWork & {
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
-// `subagent`, `openSession`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// `subagent`, `loadSubagent`, `openSession`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
   // The subagents that opencode has in the session tree, of each level and in no sequence.
   readonly subagents: () => ReadonlyArray<Subagent>;
+  // Asks opencode one time for the session of a subagent that is not in `subagents`. It does nothing when opencode has it.
+  readonly loadSubagent: (sessionID: string) => void;
   // Shows a different session on the screen.
   readonly openSession: (sessionID: string) => void;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
@@ -173,6 +175,7 @@ export function createSessionData(
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
     subagents: () => readSubagents(data.session, sessionID()),
+    loadSubagent: background.subagentSessions.load,
     openSession: (id) => {
       ui.router.navigate({ type: 'session', sessionID: id });
     },
