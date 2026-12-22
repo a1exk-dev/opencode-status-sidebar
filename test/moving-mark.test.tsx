@@ -1,6 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import { createSignal, Show } from 'solid-js';
 import { describe, expect, test } from 'vitest';
+import { ListRow } from '../src/parts/list-row.tsx';
 import type { State } from '../src/parts/mark.tsx';
 import { Mark } from '../src/parts/mark.tsx';
 import type { SidebarPlugin } from '../src/plugins/plugin.ts';
@@ -28,10 +29,7 @@ const FRAME_MS = 100;
 const STILL = '\u{F0AA3}';
 
 const row = (): JSX.Element => (
-  <box flexDirection="row">
-    <Mark mark="in-progress" />
-    <text>name</text>
-  </box>
+  <ListRow mark="in-progress" name={{ text: 'name', color: theme.text.base }} />
 );
 
 const working: SidebarPlugin = { id: 'todo', title: 'Todo', render: row };
