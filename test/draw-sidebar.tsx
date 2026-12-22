@@ -47,6 +47,7 @@ export async function drawSidebar(
   folded: () => Folded = () => ({}),
   onToggle: (id: string, next: boolean) => void = () => undefined,
   animations: () => boolean = () => true,
+  width = 30,
 ): Promise<Draw> {
   const clock = new ManualClock();
   const t = await testRender(
@@ -60,7 +61,7 @@ export async function drawSidebar(
         provider={Pass}
       />
     ),
-    { width: 30, height: 12, clock },
+    { width, height: 12, clock },
   );
   const frame = async (): Promise<Array<string>> => {
     // The first pass lays out the rows and gives each rule its width. The next pass draws the rules.

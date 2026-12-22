@@ -22,14 +22,18 @@ const STATE_GLYPHS: Readonly<Record<State, (parts: Parts) => Glyph>> = {
   }),
 };
 
+// The glyph and the color that a mark shows now. The glyph of `in-progress` changes with the clock.
+export function glyphOf(mark: State | Glyph, parts: Parts): Glyph {
+  return typeof mark === 'string' ? STATE_GLYPHS[mark](parts) : mark;
+}
+
 // A terminal can draw a Nerd Font glyph wider than its 1 column. The spaces keep the glyph off the text after it.
-const GAP = '  ';
+export const GAP = '  ';
 
 // The mark of a state, or a glyph of the Sidebar plugin, with 2 spaces after it.
 export function Mark(props: { readonly mark: State | Glyph }): JSX.Element {
   const parts = useParts();
-  const glyph = (): Glyph =>
-    typeof props.mark === 'string' ? STATE_GLYPHS[props.mark](parts) : props.mark;
+  const glyph = (): Glyph => glyphOf(props.mark, parts);
   createEffect(() => {
     if (props.mark === 'in-progress') {
       parts.clock.hold();
