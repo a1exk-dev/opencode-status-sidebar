@@ -47,6 +47,9 @@ export function breakPath(path: string, width: number, widthMethod: WidthMethod)
   const first = folderAt(tailStart);
   const startsFolder = first.start === tailStart;
   const breaksFirst = first.end === path.length || !fits(path.slice(first.start, first.end));
-  const beforeTail = startsFolder || breaksFirst ? tailStart : first.end + 1;
+  // A slash at the start of the tail stays on the first row, also after a folder name that does not fit 1 row.
+  const startsSlash = first.end === tailStart;
+  const breaksHere = startsFolder || (breaksFirst && !startsSlash);
+  const beforeTail = breaksHere ? tailStart : first.end + 1;
   return [cutStart(path.slice(0, beforeTail), width, widthMethod), path.slice(beforeTail)];
 }

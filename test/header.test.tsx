@@ -205,6 +205,11 @@ describe('a long path', () => {
       ['…services/a-folder-w', 'ith-a-very-long-name'],
     ],
     [
+      'breaks after a slash when the last folder fills the row and the folder before it does not fit 1 row',
+      '~/a-folder-with-a-very-long-name/connectors-registry',
+      ['…h-a-very-long-name/', 'connectors-registry'],
+    ],
+    [
       'keeps each wide character complete',
       '~/日本語日本語日本語日本語',
       ['~/日本語日本語日本語', '日本語'],
