@@ -10,13 +10,14 @@ import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host } from '../host.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
+import { createSessionData } from '../session-data.ts';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
 
 // The Sidebar for the current session tab.
 export function SessionSidebar(props: {
-  readonly host: Pick<Host, 'client' | 'data' | 'keymap' | 'theme'>;
+  readonly host: Pick<Host, 'client' | 'data' | 'keymap' | 'theme' | 'ui'>;
   readonly sessionID: string;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
@@ -44,11 +45,14 @@ export function SessionSidebar(props: {
       ),
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
+  const plugins = builtinPlugins(
+    createSessionData(props.host, { sessionID: () => props.sessionID, directory }),
+  );
   return (
     <Sidebar
       path={path()}
       git={gitState()}
-      plugins={builtinPlugins}
+      plugins={plugins}
       folded={props.fold.folded}
       onToggle={props.fold.toggle}
       theme={props.host.theme}

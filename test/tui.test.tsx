@@ -141,16 +141,24 @@ describe('the Plugin entry', () => {
     });
   });
 
-  test('draws only the Header in sidebar.content with the empty registry of Built-in Sidebar plugins', async () => {
+  test('draws the Header and the Built-in Sidebar plugins in sidebar.content', async () => {
     const { host, claims } = fakeHost();
     start(host, Pass, fakeGit().git);
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
-      height: 6,
+      height: 12,
     });
     const rows = frame.trimEnd().split('\n');
-    expect(rows.map((row) => row.trimEnd())).toEqual(['/srv/app', '', '═'.repeat(42)]);
+    expect(rows.map((row) => row.trimEnd())).toEqual([
+      '/srv/app',
+      '',
+      '═'.repeat(42),
+      '',
+      `▼ Context:${'0'.padStart(32)}`,
+      '',
+      '  no limit known',
+    ]);
   });
 
   test('releases each claim on cleanup', () => {

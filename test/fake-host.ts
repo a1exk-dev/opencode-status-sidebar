@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js';
-import type { Host, SlotClaim as Claim } from '../src/host.ts';
+import type { SlotClaim as Claim, Host, Model, SessionMessage } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
@@ -15,6 +15,14 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The messages of each session. The default is a new session.
+  readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
+  // The model list of each folder. A folder with no list is a folder that the host did not sync.
+  readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
+  // Loads the model list of a folder.
+  readonly syncModels?: (directory: string) => Promise<void>;
+  // The model that the prompt has selected.
+  readonly selectedModel?: Host['ui']['model']['current'];
   // Gives the project of a folder. The default is a main checkout.
   readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
@@ -34,6 +42,10 @@ export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  messages = () => ({}),
+  models = () => ({}),
+  syncModels = () => Promise.resolve(),
+  selectedModel = () => undefined,
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
 }: FakeHostInput = {}): {
   host: Host;
@@ -69,6 +81,15 @@ export function fakeHost({
           const directory = sessions()[sessionID];
           return directory === undefined ? undefined : { location: { directory } };
         },
+        message: { list: (sessionID) => messages()[sessionID] ?? [] },
+      },
+      location: {
+        model: {
+          list: ({ directory }) => models()[directory],
+          sync: async ({ directory }) => {
+            await syncModels(directory);
+          },
+        },
       },
     },
     client: {
@@ -89,6 +110,7 @@ export function fakeHost({
         };
       },
       toast,
+      model: { current: selectedModel },
     },
     storage: {
       store: (key, input) => {
