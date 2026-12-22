@@ -36,9 +36,12 @@ const reply = (used?: Tokens, id = 'opus', providerID = 'anthropic'): Reply => (
   ...(used === undefined ? null : { tokens: used }),
 });
 
+// opencode adds it when a turn ends.
+const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+
 // A reply that ended with no tokens. An interrupted step can have no completed time.
 const failedReply: Reply = { ...reply(), time: { completed: 1 } };
-const interrupted: ReadonlyArray<SessionMessage> = [reply(), { id: 'msg_idle', type: 'idle' }];
+const interrupted: ReadonlyArray<SessionMessage> = [reply(), idle];
 
 const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
 
@@ -52,6 +55,12 @@ const model = (context: number, id = 'opus', providerID = 'anthropic'): Model =>
   id,
   providerID,
   limit: { context },
+});
+
+// The prompt has selected the model that `model` and `reply` give by default.
+const selectedModel = (): { providerID: string; modelID: string } => ({
+  providerID: 'anthropic',
+  modelID: 'opus',
 });
 
 // The example of the spec.
@@ -210,6 +219,13 @@ describe('the Sidebar plugin Context', () => {
       22,
       `█${'▓'.repeat(18)}▒`,
     ],
+    // 1 cell for each small part and 20 rounded cells for the largest part have 22 cells.
+    [
+      'no more cells than the body has below the limit',
+      tokens(100, 199_700, 100),
+      22,
+      `█${'▓'.repeat(18)}▒`,
+    ],
     ['a full bar above the limit', tokens(300_000, 100_000, 0), 22, '█'.repeat(15) + '▓'.repeat(5)],
   ])('draws %s', async (_case, used, width, bar) => {
     const screen = await open({ messages: () => [reply(used)], width });
@@ -255,7 +271,7 @@ describe('the Sidebar plugin Context', () => {
   test('shows 0 and an empty bar before the first reply', async () => {
     const screen = await open({
       messages: () => [user()],
-      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+      selectedModel,
     });
     expect(await screen.frame()).toEqual([
       '▼ Context:               0 / 200k  0%',
@@ -413,6 +429,19 @@ describe('the Sidebar plugin Context', () => {
     screen.destroy();
   });
 
+  test('keeps the values with no mark while a reply runs after the end of the previous turn', async () => {
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([
+      reply(EXAMPLE),
+      idle,
+    ]);
+    const screen = await open({ messages });
+    const before = await screen.frame();
+    expect(before[0]).toBe('▼ Context:           124k / 200k  62%');
+    setMessages((all) => [...all, user(), reply()]);
+    expect(await screen.frame()).toEqual(before);
+    screen.destroy();
+  });
+
   test('shows compacted and an empty bar after a compaction, and the values of the next reply', async () => {
     const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([
       reply(EXAMPLE),
@@ -420,7 +449,7 @@ describe('the Sidebar plugin Context', () => {
     ]);
     const screen = await open({
       messages,
-      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+      selectedModel,
     });
     const compacted = ['▼ Context:                  compacted', '', `  ${'░'.repeat(35)}`];
     expect(await screen.frame()).toEqual(compacted);
@@ -481,11 +510,7 @@ describe('the Sidebar plugin Context', () => {
 
   test('shows the values of a failed reply with tokens as correct values', async () => {
     const screen = await open({
-      messages: () => [
-        reply(EXAMPLE),
-        reply(tokens(180_000, 0, 0)),
-        { id: 'msg_idle', type: 'idle' },
-      ],
+      messages: () => [reply(EXAMPLE), reply(tokens(180_000, 0, 0)), idle],
     });
     expect((await screen.frame())[0]).toBe('▼ Context:           180k / 200k  90%');
     screen.destroy();
@@ -497,7 +522,7 @@ describe('the Sidebar plugin Context', () => {
   ])('shows %s after an interrupted first reply', async (_case, before, values) => {
     const screen = await open({
       messages: () => [...before, user(), ...interrupted],
-      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+      selectedModel,
     });
     expect(await screen.frame()).toEqual([
       `▼ Context:${values.padStart(27)}`,
@@ -527,7 +552,7 @@ describe('the Sidebar plugin Context', () => {
       const screen = await open({
         messages: () => [user('msg_1'), reply(EXAMPLE), user('msg_2'), ...reverted],
         revert,
-        selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+        selectedModel,
       });
       const values = async (): Promise<string | undefined> =>
         (await screen.frame())[0]?.replace(/^▼ Context: +/, '');
@@ -547,7 +572,7 @@ describe('the Sidebar plugin Context', () => {
     const screen = await open({
       messages: () => [user('msg_2'), reply(EXAMPLE)],
       revert: () => 'msg_1',
-      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+      selectedModel,
     });
     expect((await screen.frame())[0]).toBe('▼ Context:               0 / 200k  0%');
     screen.destroy();
