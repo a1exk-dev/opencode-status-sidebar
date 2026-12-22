@@ -1,3 +1,4 @@
+import { TextAttributes } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { Show } from 'solid-js';
@@ -14,6 +15,8 @@ const oneLine = (text: string): string => text.replaceAll(/\s*[\n\r\t]\s*/g, ' '
 export function ListRow(props: {
   readonly mark: ItemMark;
   readonly name: Label;
+  // Strikes through the name, for example for a cancelled item.
+  readonly struck?: boolean;
   readonly detail?: Label;
 }): JSX.Element {
   const renderer = useRenderer();
@@ -32,7 +35,11 @@ export function ListRow(props: {
         overflow="hidden"
         onSizeChange={measured.onSizeChange}
       >
-        <text wrapMode="none" fg={props.name.color}>
+        <text
+          wrapMode="none"
+          fg={props.name.color}
+          attributes={props.struck === true ? TextAttributes.STRIKETHROUGH : TextAttributes.NONE}
+        >
           {cutEnd(oneLine(props.name.text), measured.width(), renderer.widthMethod)}
         </text>
       </box>

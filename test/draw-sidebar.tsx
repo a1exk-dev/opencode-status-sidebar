@@ -32,6 +32,31 @@ async function hostTurn(): Promise<void> {
   });
 }
 
+type TestRenderer = Awaited<ReturnType<typeof testRender>>['renderer'];
+
+// Gives a function that moves the time of the renderer and gives the number of frames that the renderer draws in that
+// time. `clock` is the clock of the renderer.
+export function createAdvance(
+  renderer: Pick<TestRenderer, 'setFrameCallback'>,
+  clock: ManualClock,
+): (ms: number) => Promise<number> {
+  let drawn = 0;
+  renderer.setFrameCallback(() => {
+    drawn += 1;
+    return Promise.resolve();
+  });
+  return async (ms) => {
+    // A frame that a change requested before this time is not a frame of this time.
+    await hostTurn();
+    const before = drawn;
+    for (let step = 0; step < ms; step += STEP_MS) {
+      clock.advance(STEP_MS);
+      await hostTurn();
+    }
+    return drawn - before;
+  };
+}
+
 export type Draw = {
   // Draws the Sidebar and gives its rows below the Header. Row 0 of `frame`, `fg`, and `click` is the first of them.
   readonly frame: () => Promise<Array<string>>;
@@ -94,26 +119,11 @@ export async function drawSidebar(
   const click = async (x: number, y: number, button?: MouseButton): Promise<void> => {
     await t.mockMouse.click(x, y + HEADER_ROWS, button);
   };
-  let drawn = 0;
-  t.renderer.setFrameCallback(() => {
-    drawn += 1;
-    return Promise.resolve();
-  });
-  const advance = async (ms: number): Promise<number> => {
-    // A frame that a change requested before this time is not a frame of this time.
-    await hostTurn();
-    const before = drawn;
-    for (let step = 0; step < ms; step += STEP_MS) {
-      clock.advance(STEP_MS);
-      await hostTurn();
-    }
-    return drawn - before;
-  };
   return {
     frame,
     fg: (row, column) => cellColor(t.captureSpans().lines, row + HEADER_ROWS, column),
     click,
-    advance,
+    advance: createAdvance(t.renderer, clock),
     destroy: () => t.renderer.destroy(),
   };
 }

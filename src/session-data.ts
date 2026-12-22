@@ -2,7 +2,9 @@ import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
+import type { HistoryState } from './loaded-messages.ts';
 import { olderThanHeld } from './loaded-messages.ts';
+import type { TodoToolState } from './todo-tool.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -10,11 +12,18 @@ export type ModelRef = { readonly id: string; readonly providerID: string };
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
 // changes the values, so a Sidebar plugin stays the same.
 export type SessionData = {
+  readonly sessionID: () => string;
   // The messages that opencode holds, from old to new, with no prompt that waits. After a resume, these are only the
   // newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
   // The loaded messages that are older than all of `messages`, from old to new. They arrive after the first draw.
   readonly olderMessages: () => ReadonlyArray<SessionMessage>;
+  // Tells if the server can have more messages than `olderMessages` and `messages`. A complete history and a failed request
+  // are 2 different states.
+  readonly historyState: () => HistoryState;
+  // Loads the next older page into `olderMessages`. It does nothing when `historyState` is not `partial`, so more than one
+  // Sidebar plugin can call it.
+  readonly loadOlderMessages: () => void;
   // The id of the first reverted message. It is undefined when no revert is active.
   readonly revertedFrom: () => string | undefined;
   // True while opencode works in the session, also between 2 replies. It is false while opencode does not know the status.
@@ -26,6 +35,8 @@ export type SessionData = {
   readonly models: () => ReadonlyArray<Model>;
   // The model that the prompt has selected.
   readonly selectedModel: () => ModelRef | undefined;
+  // The state of the `todowrite` tool in the session location.
+  readonly todoTool: () => TodoToolState;
 };
 
 type SessionSource = {
@@ -41,7 +52,7 @@ type CurrentSession = {
 };
 
 export function createSessionData(
-  { data, ui, background: { streamed, loaded } }: SessionSource,
+  { data, ui, background: { streamed, loaded, todoTool } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
@@ -59,12 +70,21 @@ export function createSessionData(
     }),
   );
   createEffect(on(sessionID, loaded.load));
+  createEffect(() => {
+    const current = location();
+    if (current !== undefined) {
+      todoTool.load(current.directory);
+    }
+  });
   const messages = (): ReadonlyArray<SessionMessage> =>
     deliveredMessages(data.session, sessionID());
   const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
   return {
+    sessionID,
     messages,
     olderMessages,
+    historyState: () => loaded.state(sessionID()),
+    loadOlderMessages: () => loaded.loadMore(sessionID()),
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     running: () => data.session.status(sessionID()) === 'running',
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
@@ -76,6 +96,10 @@ export function createSessionData(
       const selected = ui.model.current();
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
       return selected && { id: selected.modelID, providerID: selected.providerID };
+    },
+    todoTool: () => {
+      const current = location();
+      return current === undefined ? 'unknown' : todoTool.state(current.directory);
     },
   };
 }

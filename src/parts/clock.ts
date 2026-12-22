@@ -16,8 +16,8 @@ const GLYPHS = [
   '\u{F0AA5}',
 ] as const;
 
-// The glyph that a moving mark shows when the animations are off.
-const STILL_GLYPH = '\u{F0AA3}';
+// The glyph of the work in progress while it does not move.
+export const STILL_GLYPH = '\u{F0AA3}';
 
 // The one clock of all moving marks in the Sidebar. Thus all moving marks show the same glyph.
 export type MovingClock = {

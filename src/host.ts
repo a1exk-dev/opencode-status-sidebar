@@ -1,4 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
+import type { StatusRpc, TodowriteAnswer } from './rpc.ts';
 import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
@@ -6,14 +7,27 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type HostTool = Extract<HostReply['content'][number], { type: 'tool' }>;
+type HostCompletedState = Extract<HostTool['state'], { status: 'completed' }>;
 type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
+
+// One call of a tool. The Plugin reads the input only of a completed call. The model writes the input.
+export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
+  readonly state:
+    | Pick<HostCompletedState, 'status' | 'input'>
+    | Pick<Exclude<HostTool['state'], HostCompletedState>, 'status'>;
+};
+
+// A part of a reply: a call of a tool, or a text that the Plugin does not read.
+type ReplyPart = ToolCall | Pick<Exclude<HostReply['content'][number], HostTool>, 'type'>;
 
 // A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
 export type SessionMessage =
   | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
       readonly time: Pick<HostReply['time'], 'created' | 'firstToken' | 'streamed' | 'completed'>;
+      readonly content: ReadonlyArray<ReplyPart>;
     })
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
   | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
@@ -75,9 +89,10 @@ export type HostEvents = {
     : { readonly type: Type };
 };
 
+// The server rejects a request that has `order` and `cursor` together.
 type MessageListInput = Pick<
   Parameters<Context['client']['message']['list']>[0],
-  'sessionID' | 'limit' | 'order'
+  'sessionID' | 'limit' | 'order' | 'cursor'
 >;
 
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
@@ -121,7 +136,17 @@ export type Host = {
       // Reads the messages from the server. The result does not change the messages that opencode holds.
       readonly list: (input: MessageListInput) => Promise<{
         readonly data: ReadonlyArray<SessionMessage>;
+        // `next` gives the page after this one. The last page also has it.
+        readonly cursor: { readonly next?: string | null | undefined };
       }>;
+    };
+    // Gives the methods of the RPC that the server part registers. A call fails when the location has no server part, for
+    // example when only `cli.json` has the Plugin. opencode finds a location by its folder.
+    readonly rpc: (definition: typeof StatusRpc) => {
+      readonly todowrite: (
+        input: Readonly<Record<string, never>>,
+        options: { readonly location: { readonly directory: string } },
+      ) => Promise<TodowriteAnswer>;
     };
   };
 };

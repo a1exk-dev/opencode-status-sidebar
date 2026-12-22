@@ -9,6 +9,7 @@
 - Replace the opencode sidebar Sections and the opencode `<directory>:<branch>` row by default, so that a user needs no `-opencode.sidebar.*` entry in `cli.json` ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 - Change the Status line to add only TTFT, PP, and TG at the right end of the opencode footer row. opencode now draws its spinner, its key hints, the counts, the goal, the usage, and the cost again ([#68](https://github.com/a1exk-dev/opencode-status-sidebar/pull/68)) (Aliaksandr Katkou)
 - Rename the project from opencode-tui to opencode-status-sidebar, with the package `@a1exk-dev/opencode-status-sidebar`, the Plugin id `a1exk-dev.opencode-status-sidebar`, and the label `status-sidebar` in the versions footer ([#69](https://github.com/a1exk-dev/opencode-status-sidebar/pull/69)) (Aliaksandr Katkou)
+- Change the installation to an entry in `opencode.json`, because opencode loads the new server part only from that file. The options stay in `cli.json`. With the Plugin only in `cli.json`, the sidebar works without the text `todowrite is off` ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 
 ### Added
 
@@ -39,6 +40,10 @@
 - Add a live estimate of TG to `Speed`, for example `~45 t/s`, that changes 2 times each second while a turn runs ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add a chart of TG to `Speed`, with 1 bar for each of the last 30 turns. The highest and the lowest TG are at the right edge. While a turn runs, the last bar moves with the estimate ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add the older turns of a resumed session to the chart of `Speed`, from the newest 200 messages of the session ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `Todo` below `Speed`. A strip has 1 part for each item of the todo list, and the complete name of the item in progress is below it. When folded, the title row shows a mark and a count for each status ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the full list to `Todo`. A left click on the body opens it with 1 row for each item, and the next left click closes it. The list strikes through the cancelled items ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the last todo list of a resumed session to `Todo`, also when the list is older than the newest 200 messages. The chart of `Speed` can then show older turns ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the text `todowrite is off` to `Todo` for a session with no list while the `todowrite` tool of opencode is off. The package gets the export `./server` for this text ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 
 ### Removed
 
