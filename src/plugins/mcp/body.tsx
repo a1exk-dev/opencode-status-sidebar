@@ -1,17 +1,40 @@
 import type { JSX } from '@opentui/solid';
+import { createSignal, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
-import type { ServerList } from './server-list.ts';
-import { ServerRow } from './server-row.tsx';
+import { ServerItem } from './server-item.tsx';
+import type { ServerList, UsedServer } from './server-list.ts';
 
 // The used servers, or a text when there is no used server. An absent server list does not tell that there is no server.
 export function Body(props: { readonly list: ServerList }): JSX.Element {
   const parts = useParts();
+  // The names of the open servers. Each server starts folded, and the Plugin does not store this state.
+  const [openNames, setOpenNames] = createSignal<ReadonlySet<string>>(new Set());
+  const toggle = (name: string): void => {
+    // `symmetricDifference` adds an absent name and removes a present name.
+    setOpenNames(openNames().symmetricDifference(new Set([name])));
+  };
+  // Each change of the calls gives new server objects. The names are the keys of the rows, so a row and its list of tools stay.
+  const names = (): ReadonlyArray<string> => props.list.used.map(({ name }) => name);
+  const serverOf = (name: string): UsedServer | undefined =>
+    props.list.used.find((server) => server.name === name);
   return (
     <>
       {props.list.used.length > 0 ? (
-        <LongList each={props.list.used}>
-          {(server): JSX.Element => <ServerRow server={server} />}
+        <LongList each={names()}>
+          {(name): JSX.Element => (
+            <Show when={serverOf(name)}>
+              {(server: () => UsedServer): JSX.Element => (
+                <ServerItem
+                  server={server()}
+                  open={openNames().has(name)}
+                  onToggle={() => {
+                    toggle(name);
+                  }}
+                />
+              )}
+            </Show>
+          )}
         </LongList>
       ) : (
         <text fg={parts.theme.text.muted}>

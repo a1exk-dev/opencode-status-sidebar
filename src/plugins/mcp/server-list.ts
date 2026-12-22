@@ -10,6 +10,8 @@ export type ServerState = McpServer['status']['status'];
 export type UsedServer = {
   readonly name: string;
   readonly state: ServerState;
+  // The text that tells why the server has a problem. It is undefined when the server has no such text.
+  readonly error: string | undefined;
   readonly calls: ServerCalls;
 };
 
@@ -22,7 +24,11 @@ export type ServerList = {
   readonly total: number | undefined;
 };
 
-const NO_CALLS: ServerCalls = { count: 0, progress: undefined };
+const NO_CALLS: ServerCalls = { count: 0, progress: undefined, tools: [] };
+
+// The error text can hold the output of the server process, with line breaks at its end.
+const errorOf = (status: McpServer['status']): string | undefined =>
+  'error' in status ? status.error.trim() || undefined : undefined;
 
 const hasProblem = ({ state }: UsedServer): boolean => state === 'needs_auth' || state === 'failed';
 
@@ -49,6 +55,7 @@ export function readServerList(session: SessionData): ServerList {
     .map(({ name, status }): UsedServer => ({
       name,
       state: status.status,
+      error: errorOf(status),
       calls: calls.get(name) ?? NO_CALLS,
     }))
     .filter(isUsed)

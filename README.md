@@ -177,9 +177,9 @@ After a resume, `Skills` first shows the skills in the messages that opencode ho
 `MCP` shows 1 row for each server that has a call in the session, a problem, or a connection in progress:
 
 ```text
-  󰀨  grafana               sign in
-  󰅙  postgres               failed
-  󰗡  github                     ×3
+  󰀨  grafana               sign in  +
+  󰅙  postgres               failed  +
+  󰗡  github                     ×3  +
 ```
 
 This table shows the states of a server:
@@ -193,6 +193,18 @@ This table shows the states of a server:
 | `󰍷`  | `off`                                | The server is disabled. It shows only when it has a call in the session |
 
 The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. `MCP` counts only the calls in the messages of your session that opencode holds. It does not count the calls of the subagents.
+
+A left click on a server with `+` opens it, and the next left click folds it. You can open more than 1 server. A server with no `+` has no call and no error text. An open server shows its full error text, then 1 row for each tool that the session called:
+
+```text
+  󰅙  postgres               failed  −
+     Connection closed
+  󰗡  playwright                 ×5  −
+     browser_click       1 failed  ×2
+     browser_navigate              ×3
+```
+
+The tool with the newest call is first. While a call of a tool runs, the name of the tool has the warning color. The count of failed calls does not include the interrupted calls. The first 4 tools show, and a left click on `↓ more` opens the full list. After a change of the session tab, each server is folded.
 
 While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session.
 

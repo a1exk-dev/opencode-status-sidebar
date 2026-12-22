@@ -10,12 +10,14 @@ export const WIDTH = 37;
 type State = McpServer['status']['status'];
 
 // An MCP server of the server list. Like the host, only `failed` and `needs_auth` have an error text.
-export const server = (name: string, state: State = 'connected'): McpServer => ({
+export const server = (
+  name: string,
+  state: State = 'connected',
+  error = 'Connection closed',
+): McpServer => ({
   name,
   status:
-    state === 'failed' || state === 'needs_auth'
-      ? { status: state, error: 'Connection closed' }
-      : { status: state },
+    state === 'failed' || state === 'needs_auth' ? { status: state, error } : { status: state },
 });
 
 export const servers = (...names: ReadonlyArray<string>): ReadonlyArray<McpServer> =>
@@ -24,9 +26,18 @@ export const servers = (...names: ReadonlyArray<string>): ReadonlyArray<McpServe
 // The expanded title row of `MCP`.
 export const title = (numbers = ''): string => `▼ MCP:${numbers.padStart(WIDTH - 6)}`.trimEnd();
 
-// A row of a server with no sign. The 3 columns at its right edge are empty.
-export const serverRow = (glyph: string, name: string, detail: string): string =>
-  `  ${glyph}  ${name.padEnd(WIDTH - 8 - detail.length)}${detail}`.trimEnd();
+// A row of a server. The sign is `+` for a folded server with a call or an error text, `−` for an open server, and empty for
+// each other server.
+export const serverRow = (
+  glyph: string,
+  name: string,
+  detail: string,
+  sign: '+' | '−' | '' = '+',
+): string => `  ${glyph}  ${name.padEnd(WIDTH - 8 - detail.length)}${detail}  ${sign}`.trimEnd();
+
+// A row below an open server: a tool with its details, or 1 row of the error text.
+export const innerRow = (name: string, detail = ''): string =>
+  `     ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`.trimEnd();
 
 export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;
