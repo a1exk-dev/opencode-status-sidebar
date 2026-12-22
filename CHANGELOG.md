@@ -50,6 +50,7 @@
 - Add the folders of the opencode server to the sources of `Skills`. A source is then correct when the server has different folders than the TUI. With the Plugin only in `cli.json`, `Skills` uses the folders of the TUI process ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
 - Add the skills of the older messages of a resumed session to `Skills`. The Plugin now loads the full history of each session that you open, in pages of 200 messages. The chart of `Speed` can then show up to 30 turns in a long session ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
 - Add the skills of the subagents to `Skills`, also those of a subagent that a different subagent started. When only a subagent used a skill, `@` and the agent name replace the text of the source, for example `@review` ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `MCP` below `Skills`, with 1 row for each MCP server that the session used or that has a problem. A mark shows the state of the server, and a text shows its count of calls. The title row shows the connected servers and all servers (Aliaksandr Katkou)
 
 ### Removed
 

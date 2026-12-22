@@ -394,7 +394,7 @@ describe('the Sidebar plugin Skills', () => {
     async (sidebarMode) => {
       const fake = fakeHost({ options: { sidebarMode } });
       const screen = await openSidebar(fake, fakeGit().git, { width: WIDTH });
-      expect((await screen.frame()).slice(15)).toEqual([
+      expect((await screen.frame()).slice(15, 23)).toEqual([
         '▼ Todo:',
         '',
         '  no tasks yet',

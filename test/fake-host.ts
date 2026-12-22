@@ -4,6 +4,7 @@ import type {
   EventType,
   Host,
   HostEvents,
+  McpServer,
   Model,
   RevertEvent,
   SessionMessage,
@@ -47,6 +48,10 @@ type FakeHostInput = {
   readonly skills?: () => Readonly<Record<string, ReadonlyArray<Skill> | undefined>>;
   // Loads the skill list of a location.
   readonly syncSkills?: Host['data']['location']['skill']['sync'];
+  // The MCP servers of each location, by its `locationKey`. A location with no list is one that the host did not sync.
+  readonly mcpServers?: () => Readonly<Record<string, ReadonlyArray<McpServer> | undefined>>;
+  // Loads the MCP servers of a location.
+  readonly syncMcpServers?: Host['data']['location']['mcp']['server']['sync'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
@@ -110,6 +115,8 @@ export function fakeHost({
   syncModels = () => Promise.resolve(),
   skills = () => ({}),
   syncSkills = () => Promise.resolve(),
+  mcpServers = () => ({}),
+  syncMcpServers = () => Promise.resolve(),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
@@ -180,6 +187,12 @@ export function fakeHost({
         skill: {
           list: (location) => skills()[locationKey(location)],
           sync: syncSkills,
+        },
+        mcp: {
+          server: {
+            list: (location) => mcpServers()[locationKey(location)],
+            sync: syncMcpServers,
+          },
         },
       },
     },

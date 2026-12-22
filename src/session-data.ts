@@ -3,7 +3,15 @@ import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { HistoryState } from './history/history.ts';
-import type { Host, Location, LocationList, Model, SessionMessage, Skill } from './host.ts';
+import type {
+  Host,
+  Location,
+  LocationList,
+  McpServer,
+  Model,
+  SessionMessage,
+  Skill,
+} from './host.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
@@ -57,6 +65,8 @@ export type SessionData = SessionWork & {
   // The skills that opencode offers in the session location. It is undefined until opencode loads the list, and after a failed
   // request.
   readonly skills: () => ReadonlyArray<Skill> | undefined;
+  // The MCP servers of the session location. It is undefined until opencode loads the list, and after a failed request.
+  readonly mcpServers: () => ReadonlyArray<McpServer> | undefined;
   // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
   // of the TUI process.
   readonly folders: () => OpencodeFolders;
@@ -103,6 +113,7 @@ export function createSessionData(
 ): SessionData {
   const models = createLocationList(data.location.model, location);
   const skills = createLocationList(data.location.skill, location);
+  const mcpServers = createLocationList(data.location.mcp.server, location);
   const ownFolders = opencodeFolders(process.env, homedir());
   createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
   createEffect(() => {
@@ -142,6 +153,7 @@ export function createSessionData(
     },
     directory: () => location()?.directory,
     skills,
+    mcpServers,
     folders: () => {
       const current = location();
       return (current && serverFolders.value(current.directory)) ?? ownFolders;

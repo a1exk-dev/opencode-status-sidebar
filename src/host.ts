@@ -16,6 +16,9 @@ type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list'
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 type HostSkill = NonNullable<ReturnType<Context['data']['location']['skill']['list']>>[number];
+type HostMcpServer = NonNullable<
+  ReturnType<Context['data']['location']['mcp']['server']['list']>
+>[number];
 
 // One call of a tool. The model writes the input. While the call has the status `streaming`, the input is not complete.
 export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
@@ -70,6 +73,9 @@ export type Model = Pick<HostModel, 'id' | 'providerID'> & {
 
 // A skill that opencode offers.
 export type Skill = Pick<HostSkill, 'id' | 'name' | 'description' | 'path'>;
+
+// An MCP server in the config of opencode, and the state of its connection.
+export type McpServer = Pick<HostMcpServer, 'name' | 'status'>;
 
 // A list that opencode holds for each location.
 export type LocationList<Item> = {
@@ -154,6 +160,7 @@ export type Host = {
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;
+      readonly mcp: { readonly server: LocationList<McpServer> };
     };
   };
   readonly client: {

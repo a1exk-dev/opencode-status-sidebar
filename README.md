@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the state marks of the Sidebar plugins, and the source icons of `Skills` look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the state marks of the Sidebar plugins and of the MCP servers, and the source icons of `Skills` look incorrect.
 
 ## Install
 
@@ -72,6 +72,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
 | `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
 | `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                    |
+| `MCP`          | The MCP servers that the session used, and the servers with a problem. The mark at the left shows the state of each server. The title row shows the connected servers and all servers, for example `3/8`.                                                                         |
 
 The title row of `Context` can also show these states:
 
@@ -96,7 +97,7 @@ When a request fails, the Plugin loads no older page of that session and shows n
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, and skills stay on the screen. A skill whose load was in progress shows again only after a good request.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them.
 
 #### Turn on the todo list
 
@@ -170,6 +171,36 @@ The loads in progress and the failed loads are first, each with its mark. Such a
 The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
 
 After a resume, `Skills` first shows the skills in the messages that opencode holds. It adds the skills of the older messages when their pages arrive, also while you fold `Skills`. It loads the subagents one after the other. A row can then move down, because the position comes from the first use of the skill. A compaction removes no skill from the list.
+
+#### The MCP servers
+
+`MCP` shows 1 row for each server that has a call in the session, a problem, or a connection in progress:
+
+```text
+  󰀨  grafana               sign in
+  󰅙  postgres               failed
+  󰗡  github                     ×3
+```
+
+This table shows the states of a server:
+
+| Icon | Text at the right                    | What it means                                                           |
+| ---- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `󰗡`  | The count of calls, for example `×3` | The server is connected                                                 |
+| `󰀨`  | `sign in`                            | The server waits for you to sign in                                     |
+| `󰐾`  | `connecting`                         | The connection has no result yet                                        |
+| `󰅙`  | `failed`                             | The connection failed or dropped                                        |
+| `󰍷`  | `off`                                | The server is disabled. It shows only when it has a call in the session |
+
+The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. `MCP` counts only the calls in the messages of your session that opencode holds. It does not count the calls of the subagents.
+
+While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session.
+
+The servers with a problem are first. The servers with a call in progress follow, then the other servers. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+
+`MCP` shows `no calls yet` until a server has a row, and `no MCP servers` when your config has no server. When opencode does not give the server list, `MCP` shows `no calls yet`, and the title row shows no numbers.
+
+When 2 server names differ only in special characters, for example `my docs` and `my.docs`, opencode gives their tools the same names. The calls then count for the first server.
 
 ### Turn off the Plugin
 
