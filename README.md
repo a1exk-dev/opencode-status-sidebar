@@ -68,6 +68,8 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
+After a resume, opencode holds only the newest 20 messages of the session. `Speed` thus asks opencode one time for the newest 200 messages, and adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
+
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages.
 
 ### Turn off the Plugin

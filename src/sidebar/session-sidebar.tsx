@@ -10,6 +10,7 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
+import type { LoadedMessages } from '../loaded-messages.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
 import type { StreamedText } from '../streamed-text.ts';
@@ -24,6 +25,7 @@ export function SessionSidebar(props: {
   };
   readonly sessionID: string;
   readonly streamed: Pick<StreamedText, 'length'>;
+  readonly loaded: Pick<LoadedMessages, 'load' | 'list'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -64,7 +66,12 @@ export function SessionSidebar(props: {
   });
   const plugins = builtinPlugins(
     createSessionData(
-      { data: props.host.data, ui: props.host.ui, streamed: props.streamed },
+      {
+        data: props.host.data,
+        ui: props.host.ui,
+        streamed: props.streamed,
+        loaded: props.loaded,
+      },
       { sessionID: () => props.sessionID, location },
     ),
   );

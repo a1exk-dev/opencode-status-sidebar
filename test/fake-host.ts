@@ -1,9 +1,10 @@
-import { createSignal } from 'solid-js';
+import { createSignal, untrack } from 'solid-js';
 import type {
   SlotClaim as Claim,
   Host,
   HostEvent,
   Model,
+  RevertEvent,
   SessionMessage,
   StreamEvent,
 } from '../src/host.ts';
@@ -28,6 +29,8 @@ type FakeHostInput = {
   readonly reverts?: () => Readonly<Record<string, string | undefined>>;
   // The messages of each session. The default is a new session.
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
+  // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
+  readonly loadMessages?: Host['client']['message']['list'];
   // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
   readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
   // Loads the model list of a location.
@@ -58,6 +61,12 @@ export function fakeHost({
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
+  loadMessages = ({ sessionID, limit = 50, order = 'desc' }) => {
+    const all = untrack(messages)[sessionID] ?? [];
+    return Promise.resolve({
+      data: order === 'desc' ? all.toReversed().slice(0, limit) : all.slice(0, limit),
+    });
+  },
   models = () => ({}),
   syncModels = () => Promise.resolve(),
   selectedModel = () => undefined,
@@ -70,9 +79,11 @@ export function fakeHost({
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
   // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: Exclude<EventType, StreamEvent['type']>, directory: string) => void;
+  emit: (type: Exclude<EventType, (StreamEvent | RevertEvent)['type']>, directory: string) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
+  // Tells that a new prompt completed a revert. `to` is the first removed message.
+  completeRevert: (data: RevertEvent['data']) => void;
 } {
   const handlers = new Map<EventType, Set<EventHandler>>();
   const claims: Array<Claim> = [];
@@ -120,6 +131,7 @@ export function fakeHost({
           return { directory, project: { id: 'prj_1', ...(await locate(directory)) } };
         },
       },
+      message: { list: loadMessages },
     },
     ui: {
       slot: (claim) => {
@@ -161,6 +173,9 @@ export function fakeHost({
     },
     stream: (type, data) => {
       send({ type, data });
+    },
+    completeRevert: (data) => {
+      send({ type: 'session.revert.committed', data });
     },
   };
 }

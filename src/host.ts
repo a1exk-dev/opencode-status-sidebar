@@ -44,8 +44,21 @@ export type StreamEvent = {
   };
 };
 
-// An event of opencode. The Plugin reads only the data of a `StreamEvent`.
-export type HostEvent = StreamEvent | { readonly type: Exclude<EventType, StreamEvent['type']> };
+// A new prompt completed a revert. opencode removed the message `to` and all messages after it.
+export type RevertEvent = {
+  readonly type: 'session.revert.committed';
+  readonly data: { readonly sessionID: string; readonly to: string };
+};
+
+type DataEvent = StreamEvent | RevertEvent;
+
+// An event of opencode. The Plugin reads only the data of a `DataEvent`.
+export type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
+
+type MessageListInput = Pick<
+  Parameters<Context['client']['message']['list']>[0],
+  'sessionID' | 'limit' | 'order'
+>;
 
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
 // It gives each module only the members that the module uses.
@@ -74,7 +87,15 @@ export type Host = {
       };
     };
   };
-  readonly client: { readonly location: Pick<Context['client']['location'], 'get'> };
+  readonly client: {
+    readonly location: Pick<Context['client']['location'], 'get'>;
+    readonly message: {
+      // Reads the messages from the server. The result does not change the messages that opencode holds.
+      readonly list: (input: MessageListInput) => Promise<{
+        readonly data: ReadonlyArray<SessionMessage>;
+      }>;
+    };
+  };
 };
 
 // One claim of a host slot, for example `{ replace: 'sidebar.footer', render }`.
