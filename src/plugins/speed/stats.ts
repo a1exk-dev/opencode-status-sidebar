@@ -31,7 +31,7 @@ function stepOutput(step: Step, running: boolean, now: number): Output | undefin
 }
 
 export function turnStats(turn: Turn, now: number): Stats {
-  const first = turn.steps[0];
+  const first = turn.hasStart ? turn.steps[0] : undefined;
   const ttft = first?.firstToken === undefined ? undefined : first.firstToken - first.created;
   const pp =
     first?.tokens !== undefined && ttft !== undefined && ttft > 0

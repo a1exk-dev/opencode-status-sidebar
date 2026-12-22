@@ -4,7 +4,7 @@ import { addStreamedText, EMPTY_TURN, turnFromMessages } from '../src/plugins/sp
 
 const tokens = { input: 1000, output: 40, reasoning: 10, cache: { read: 0, write: 200 } };
 
-const user = (id: string, created: number): Message => ({ id, type: 'user', time: { created } });
+const user = (id: string): Message => ({ id, type: 'user' });
 
 const finished = (id: string, created: number): Message => ({
   id,
@@ -26,9 +26,9 @@ describe('turnFromMessages', () => {
 
   test('takes only the assistant messages after the last user message', () => {
     const turn = turnFromMessages([
-      user('u1', 0),
+      user('u1'),
       finished('a1', 10),
-      user('u2', 5000),
+      user('u2'),
       finished('a2', 5010),
       finished('a3', 7000),
     ]);
@@ -44,36 +44,32 @@ describe('turnFromMessages', () => {
   });
 
   test('is running when the last assistant message has no completed time', () => {
-    const turn = turnFromMessages([user('u1', 0), finished('a1', 10), streaming('a2', 3000)]);
+    const turn = turnFromMessages([user('u1'), finished('a1', 10), streaming('a2', 3000)]);
     expect(turn.running).toBe(true);
   });
 
   test('is not running when the last assistant message has a completed time', () => {
-    expect(turnFromMessages([user('u1', 0), finished('a1', 10)]).running).toBe(false);
+    expect(turnFromMessages([user('u1'), finished('a1', 10)]).running).toBe(false);
   });
 
   test('is not running when an idle message comes after the last assistant message', () => {
-    const turn = turnFromMessages([
-      user('u1', 0),
-      streaming('a1', 10),
-      { id: 'i1', type: 'idle', time: { created: 900 } },
-    ]);
+    const turn = turnFromMessages([user('u1'), streaming('a1', 10), { id: 'i1', type: 'idle' }]);
     expect(turn.running).toBe(false);
   });
 
   test('keeps the streamed text length of each step from the previous turn', () => {
-    const previous = addStreamedText(turnFromMessages([user('u1', 0), streaming('a1', 10)]), {
+    const previous = addStreamedText(turnFromMessages([user('u1'), streaming('a1', 10)]), {
       assistantMessageID: 'a1',
       delta: 'hello',
     });
-    const next = turnFromMessages([user('u1', 0), finished('a1', 10)], previous);
+    const next = turnFromMessages([user('u1'), finished('a1', 10)], previous);
     expect(next.steps[0]?.chars).toBe(5);
   });
 });
 
 describe('addStreamedText', () => {
   test('adds the delta length to the step of the event', () => {
-    const turn = turnFromMessages([user('u1', 0), finished('a1', 10), streaming('a2', 3000)]);
+    const turn = turnFromMessages([user('u1'), finished('a1', 10), streaming('a2', 3000)]);
     const next = addStreamedText(
       addStreamedText(turn, { assistantMessageID: 'a2', delta: 'abcd' }),
       {
@@ -85,7 +81,7 @@ describe('addStreamedText', () => {
   });
 
   test('ignores an event of a message that is not in the turn', () => {
-    const turn = turnFromMessages([user('u1', 0), streaming('a1', 10)]);
+    const turn = turnFromMessages([user('u1'), streaming('a1', 10)]);
     expect(addStreamedText(turn, { assistantMessageID: 'other', delta: 'abc' })).toEqual(turn);
   });
 });

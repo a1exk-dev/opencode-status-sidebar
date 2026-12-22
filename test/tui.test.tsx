@@ -147,7 +147,7 @@ describe('the Plugin entry', () => {
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
-      height: 12,
+      height: 20,
     });
     const rows = frame.trimEnd().split('\n');
     expect(rows.map((row) => row.trimEnd())).toEqual([
@@ -158,6 +158,12 @@ describe('the Plugin entry', () => {
       `▼ Context:${'0'.padStart(32)}`,
       '',
       '  no limit known',
+      '',
+      '─'.repeat(42),
+      '▼ Speed:',
+      '',
+      '  –                   –                  –',
+      '  TTFT               PP                 TG',
     ]);
   });
 

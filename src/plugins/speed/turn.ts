@@ -1,27 +1,9 @@
-import type { Plugin } from '@opencode/plugin/tui';
+import type { SessionMessage } from '../../host.ts';
 
-export type Tokens = {
-  readonly input: number;
-  readonly output: number;
-  readonly reasoning: number;
-  readonly cache: { readonly read: number; readonly write: number };
-};
+type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 
-type HostMessage = ReturnType<Plugin.Context['data']['session']['message']['list']>[number];
-
-// The members of a session message that the speed stats read.
-// Each message type of the host has these members, so the host message list is assignable to Message[].
-export type Message = {
-  readonly id: string;
-  readonly type: HostMessage['type'];
-  readonly time: {
-    readonly created: number;
-    readonly firstToken?: number;
-    readonly streamed?: number;
-    readonly completed?: number;
-  };
-  readonly tokens?: Tokens;
-};
+// A session message with the members that the speed stats read.
+export type Message = Omit<Reply, 'model'> | Exclude<SessionMessage, Reply>;
 
 // One model step: one assistant message. `chars` is the length of the streamed text and reasoning.
 export type Step = {
@@ -29,13 +11,15 @@ export type Step = {
   readonly created: number;
   readonly firstToken?: number;
   readonly streamed?: number;
-  readonly tokens?: Tokens;
+  readonly tokens?: Reply['tokens'];
   readonly chars: number;
 };
 
 // The steps of the last turn: the assistant messages after the last user message.
 export type Turn = {
   readonly steps: ReadonlyArray<Step>;
+  // False when the messages do not include the user message of the turn. The first step can then be missing.
+  readonly hasStart: boolean;
   readonly running: boolean;
 };
 
@@ -44,7 +28,7 @@ export type StreamedText = {
   readonly delta: string;
 };
 
-export const EMPTY_TURN: Turn = { steps: [], running: false };
+export const EMPTY_TURN: Turn = { steps: [], hasStart: false, running: false };
 
 // `previous` gives the streamed text length of each step, because the messages do not hold it.
 export function turnFromMessages(
@@ -71,7 +55,7 @@ export function turnFromMessages(
   // The host adds an idle message when a turn stops, also when the user interrupts a step that has no completed time.
   const last = rest.findLast((message) => message.type === 'assistant' || message.type === 'idle');
   const running = last?.type === 'assistant' && last.time.completed === undefined;
-  return { steps, running };
+  return { steps, hasStart: start > 0, running };
 }
 
 export function addStreamedText(turn: Turn, event: StreamedText): Turn {
