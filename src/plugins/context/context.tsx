@@ -7,7 +7,7 @@ import type { SessionData } from '../../session-data.ts';
 import type { SidebarTheme } from '../../theme.ts';
 import { createWidth } from '../../width.ts';
 import type { SidebarPlugin } from '../plugin.ts';
-import { barCells } from './bar-cells.ts';
+import { barCells, sum } from './bar-cells.ts';
 import { shortNumber } from './short-number.ts';
 import type { PartTokens, Usage } from './usage.ts';
 import { contextUsage } from './usage.ts';
@@ -28,8 +28,6 @@ const PARTS: ReadonlyArray<Part> = [
 const EMPTY = '░';
 // Marks the values of an older reply.
 const OLD = '~';
-
-const NO_TOKENS: PartTokens = { cache: 0, input: 0, reply: 0 };
 
 const totalOf = ({ cache, input, reply }: PartTokens): number => cache + input + reply;
 
@@ -58,14 +56,13 @@ function TitleValues(props: { readonly usage: Usage }): JSX.Element {
   const parts = useParts();
   return (
     <>
-      <Show when={props.usage.compacted}>
+      {props.usage.state === 'compacted' ? (
         <text flexShrink={0} wrapMode="none" fg={parts.theme.text.muted}>
           compacted
         </text>
-      </Show>
-      <Show when={!props.usage.compacted}>
+      ) : (
         <Amount usage={props.usage} />
-      </Show>
+      )}
     </>
   );
 }
@@ -73,8 +70,8 @@ function TitleValues(props: { readonly usage: Usage }): JSX.Element {
 // The total, the limit, and the percentage. With no known limit, only the total.
 function Amount(props: { readonly usage: Usage }): JSX.Element {
   const parts = useParts();
-  const total = (): number => totalOf(props.usage.parts ?? NO_TOKENS);
-  const mark = (): string => (props.usage.old ? OLD : '');
+  const total = (): number => totalOf(props.usage.parts);
+  const mark = (): string => (props.usage.state === 'old' ? OLD : '');
   const amount = (): string => {
     const { limit } = props.usage;
     const tokens = `${mark()}${shortNumber(total())}`;
@@ -96,22 +93,18 @@ function Amount(props: { readonly usage: Usage }): JSX.Element {
 
 function Body(props: { readonly usage: Usage }): JSX.Element {
   const parts = useParts();
+  const hasReply = (): boolean => props.usage.state === 'current' || props.usage.state === 'old';
   return (
     <>
-      <Show when={props.usage.limit === undefined}>
+      {props.usage.limit === undefined ? (
         <text fg={parts.theme.text.muted}>no limit known</text>
-      </Show>
-      <Show when={props.usage.limit}>
-        {(limit: () => number): JSX.Element => (
-          <Bar parts={props.usage.parts ?? NO_TOKENS} limit={limit()} />
-        )}
-      </Show>
-      <Show when={props.usage.parts}>
-        {(tokens: () => PartTokens): JSX.Element => (
-          <For each={PARTS}>
-            {(part): JSX.Element => <PartRow part={part} tokens={tokens()[part.key]} />}
-          </For>
-        )}
+      ) : (
+        <Bar parts={props.usage.parts} limit={props.usage.limit} />
+      )}
+      <Show when={hasReply()}>
+        <For each={PARTS}>
+          {(part): JSX.Element => <PartRow part={part} tokens={props.usage.parts[part.key]} />}
+        </For>
       </Show>
     </>
   );
@@ -128,7 +121,7 @@ function Bar(props: { readonly parts: PartTokens; readonly limit: number }): JSX
       props.limit,
       width,
     );
-    const used = cells.reduce((sum, count) => sum + count, 0);
+    const used = sum(cells);
     return [
       ...PARTS.map(({ glyph, color }, index) => ({
         text: glyph.repeat(cells[index] ?? 0),

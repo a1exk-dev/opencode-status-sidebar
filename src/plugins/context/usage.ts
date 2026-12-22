@@ -2,7 +2,7 @@ import type { Model, SessionMessage } from '../../host.ts';
 import type { ModelRef, SessionData } from '../../session-data.ts';
 
 type Reply = Extract<SessionMessage, { type: 'assistant' }>;
-type CompleteReply = Reply & { readonly tokens: NonNullable<Reply['tokens']> };
+type ReplyWithTokens = Reply & { readonly tokens: NonNullable<Reply['tokens']> };
 
 // The tokens of each part of the context window.
 export type PartTokens = {
@@ -11,22 +11,25 @@ export type PartTokens = {
   readonly reply: number;
 };
 
+const NO_TOKENS: PartTokens = { cache: 0, input: 0, reply: 0 };
+
 // What fills the context window of the session.
 export type Usage = {
-  // It is undefined before the first reply and after a compaction.
-  readonly parts: PartTokens | undefined;
-  // A compaction changed the context, and no reply gives its new size yet.
-  readonly compacted: boolean;
-  // A later reply ended with no tokens, so the parts are not the current values.
-  readonly old: boolean;
+  // - `empty`: no reply has tokens yet.
+  // - `compacted`: a compaction changed the context, and no reply gives its new size yet.
+  // - `current`: the parts are the tokens of the last reply.
+  // - `old`: a later reply ended with no tokens, so the parts are not the current values.
+  readonly state: 'empty' | 'compacted' | 'current' | 'old';
+  // Each part has 0 tokens in the states `empty` and `compacted`.
+  readonly parts: PartTokens;
   // The context limit of the model. It is undefined when there is no known limit.
   readonly limit: number | undefined;
 };
 
-const isComplete = (message: SessionMessage): message is CompleteReply =>
+const hasTokens = (message: SessionMessage): message is ReplyWithTokens =>
   message.type === 'assistant' && message.tokens !== undefined;
 
-const partsOf = ({ input, output, reasoning, cache }: CompleteReply['tokens']): PartTokens => ({
+const partsOf = ({ input, output, reasoning, cache }: ReplyWithTokens['tokens']): PartTokens => ({
   cache: cache.read,
   input: input + cache.write,
   reply: output + reasoning,
@@ -44,7 +47,7 @@ function limitOf(models: ReadonlyArray<Model>, ref: ModelRef | undefined): numbe
 const isCompletedCompaction = (message: SessionMessage): boolean =>
   message.type === 'compaction' && message.status === 'completed';
 
-// Tells if a reply ended with no tokens, because of an interruption or an error. The host adds an idle message when a turn
+// Tells if a reply ended with no tokens, because of an interruption or an error. opencode adds an idle message when a turn
 // stops, also when the user interrupts a reply that has no completed time.
 function hasFailedReply(messages: ReadonlyArray<SessionMessage>): boolean {
   const idleIndex = messages.findLastIndex(({ type }) => type === 'idle');
@@ -80,13 +83,15 @@ export function contextUsage({
   const counted = beforeRevert(messages(), revertedFrom());
   const compactionIndex = counted.findLastIndex(isCompletedCompaction);
   const afterCompaction = counted.slice(compactionIndex + 1);
-  const reply = afterCompaction.findLast(isComplete);
+  const reply = afterCompaction.findLast(hasTokens);
+  const limit = limitOf(models(), reply?.model ?? selectedModel());
+  if (reply === undefined) {
+    return { state: compactionIndex === -1 ? 'empty' : 'compacted', parts: NO_TOKENS, limit };
+  }
+  const later = afterCompaction.slice(afterCompaction.lastIndexOf(reply) + 1);
   return {
-    parts: reply && partsOf(reply.tokens),
-    compacted: reply === undefined && compactionIndex !== -1,
-    old:
-      reply !== undefined &&
-      hasFailedReply(afterCompaction.slice(afterCompaction.lastIndexOf(reply) + 1)),
-    limit: limitOf(models(), reply?.model ?? selectedModel()),
+    state: hasFailedReply(later) ? 'old' : 'current',
+    parts: partsOf(reply.tokens),
+    limit,
   };
 }

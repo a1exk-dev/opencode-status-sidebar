@@ -1,4 +1,4 @@
-const sum = (values: ReadonlyArray<number>): number =>
+export const sum = (values: ReadonlyArray<number>): number =>
   values.reduce((total, value) => total + value, 0);
 
 // The number of cells of each part in a bar of `width` cells. The full width is `limit` tokens, or all tokens when they
