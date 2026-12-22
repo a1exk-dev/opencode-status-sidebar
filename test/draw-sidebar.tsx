@@ -19,6 +19,9 @@ export function body(text: string): () => JSX.Element {
   };
 }
 
+// The Header of `drawSidebar`: the path, a blank row, the rule, and a blank row.
+const HEADER_ROWS = 4;
+
 // The time of one step of `advance`. It is shorter than one frame of a moving mark.
 const STEP_MS = 10;
 
@@ -30,7 +33,7 @@ async function hostTurn(): Promise<void> {
 }
 
 export type Draw = {
-  // Draws the Sidebar and gives its rows.
+  // Draws the Sidebar and gives its rows below the Header. Row 0 of `frame`, `fg`, and `click` is the first of them.
   readonly frame: () => Promise<Array<string>>;
   // The fg of a cell in the last frame, or undefined when no span covers the cell.
   readonly fg: (row: number, column: number) => RGBA | undefined;
@@ -49,7 +52,7 @@ type DrawOptions = {
   readonly width?: number;
 };
 
-// Draws the Sidebar with stub Sidebar plugins.
+// Draws the Sidebar with stub Sidebar plugins and with a path that fits 1 row.
 export async function drawSidebar(
   plugins: ReadonlyArray<SidebarPlugin>,
   {
@@ -63,6 +66,8 @@ export async function drawSidebar(
   const t = await testRender(
     (): JSX.Element => (
       <Sidebar
+        path="~"
+        git={undefined}
         plugins={plugins}
         folded={folded}
         onToggle={onToggle}
@@ -71,7 +76,7 @@ export async function drawSidebar(
         provider={Pass}
       />
     ),
-    { width, height: 12, clock },
+    { width, height: 12 + HEADER_ROWS, clock },
   );
   const frame = async (): Promise<Array<string>> => {
     // The first pass lays out the rows and gives each rule its width. The next pass draws the rules.
@@ -79,12 +84,15 @@ export async function drawSidebar(
     await t.renderOnce();
     return t
       .captureCharFrame()
+      .split('\n')
+      .slice(HEADER_ROWS)
+      .join('\n')
       .trimEnd()
       .split('\n')
       .map((row) => row.trimEnd());
   };
   const click = async (x: number, y: number, button?: MouseButton): Promise<void> => {
-    await t.mockMouse.click(x, y, button);
+    await t.mockMouse.click(x, y + HEADER_ROWS, button);
   };
   let drawn = 0;
   t.renderer.setFrameCallback(() => {
@@ -103,7 +111,7 @@ export async function drawSidebar(
   };
   return {
     frame,
-    fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
+    fg: (row, column) => cellColor(t.captureSpans().lines, row + HEADER_ROWS, column),
     click,
     advance,
     destroy: () => t.renderer.destroy(),

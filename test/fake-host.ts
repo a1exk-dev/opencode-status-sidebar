@@ -12,10 +12,22 @@ type FakeHostInput = {
   readonly options?: RawOptions;
   // The reachable commands of opencode.
   readonly commands?: Host['keymap']['commands'];
+  // The folder of each session.
+  readonly sessions?: () => Readonly<Record<string, string>>;
+  // Gives the project of a folder. The default is a main checkout.
+  readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
 
+// The root of the checkout, and the root of the main checkout.
+type ProjectFolders = { readonly directory: string; readonly canonical: string };
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
-export function fakeHost({ options = {}, commands = () => [] }: FakeHostInput = {}): {
+export function fakeHost({
+  options = {},
+  commands = () => [],
+  sessions = () => ({ ses_1: '/srv/app' }),
+  locate = (directory) => Promise.resolve({ directory, canonical: directory }),
+}: FakeHostInput = {}): {
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
@@ -30,6 +42,22 @@ export function fakeHost({ options = {}, commands = () => [] }: FakeHostInput = 
     app: { version: '2.5.1' },
     theme,
     keymap: { commands },
+    data: {
+      session: {
+        get: (sessionID) => {
+          const directory = sessions()[sessionID];
+          return directory === undefined ? undefined : { location: { directory } };
+        },
+      },
+    },
+    client: {
+      location: {
+        get: async (input) => {
+          const directory = input?.location?.directory ?? '/';
+          return { directory, project: { id: 'prj_1', ...(await locate(directory)) } };
+        },
+      },
+    },
     ui: {
       slot: (claim) => {
         claims.push(claim);

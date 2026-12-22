@@ -13,6 +13,8 @@ describe('Sidebar', () => {
     const { rows, fg } = await drawColors(
       (): JSX.Element => (
         <Sidebar
+          path="~"
+          git={undefined}
           plugins={plugins}
           folded={() => ({})}
           onToggle={() => undefined}
@@ -21,13 +23,13 @@ describe('Sidebar', () => {
           provider={Pass}
         />
       ),
-      { width: 30, height: 4 },
+      { width: 30, height: 8 },
     );
-    expect(rows.slice(0, 4)).toEqual(['▼ Todo:', '', '  task row', '']);
-    expect([fg(1, 0), fg(3, 0)]).toEqual([theme.text.base, theme.text.base]);
+    expect(rows.slice(4, 8)).toEqual(['▼ Todo:', '', '  task row', '']);
+    expect([fg(5, 0), fg(7, 0)]).toEqual([theme.text.base, theme.text.base]);
   });
 
-  test('draws nothing with no Sidebar plugin', async () => {
+  test('draws no row below the Header with no Sidebar plugin', async () => {
     const d = await drawSidebar([]);
     expect(await d.frame()).toEqual(['']);
     d.destroy();
@@ -118,6 +120,8 @@ describe('Sidebar', () => {
       (): JSX.Element => (
         <box>
           <Sidebar
+            path="~"
+            git={undefined}
             plugins={[{ id: 'todo', title: 'Todo', render: body('task row') }]}
             folded={() => ({})}
             onToggle={() => undefined}
@@ -128,12 +132,13 @@ describe('Sidebar', () => {
           <text>below</text>
         </box>
       ),
-      { width: 30, height: 6 },
+      { width: 30, height: 10 },
     );
     expect(
       frame
         .trimEnd()
         .split('\n')
+        .slice(4)
         .map((row) => row.trimEnd()),
     ).toEqual(['▼ Todo:', '', '  task row', '', 'below']);
   });

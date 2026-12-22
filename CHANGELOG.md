@@ -31,6 +31,7 @@
 - Add a moving mark that shows the work in progress of a Sidebar plugin. The mark stops when the animations of opencode are off ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
 - Add list rows with a complete detail at the right edge, and long lists that open with a click on `↓ more`, for the Sidebar plugins ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
 - Add a tally at the right of a folded title row that shows a colored mark and a count for each state of a Sidebar plugin. The gaps get shorter in a narrow sidebar ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
+- Add the Header at the top of the sidebar, with the path of the session folder, the branch, the counts of commits, files, and stashes, and the changed lines (Aliaksandr Katkou)
 
 ### Removed
 
