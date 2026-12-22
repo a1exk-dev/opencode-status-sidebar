@@ -1,10 +1,23 @@
 import type { TallyItem } from '../../parts/tally.tsx';
 import type { SidebarTheme } from '../../theme.ts';
-import type { ServerState, ShownServer } from './server-list.ts';
-import { stateMark } from './server-states.ts';
+import type { ShownServer } from './server-list.ts';
+import { STATE_RULES, stateMark } from './server-states.ts';
 
-// The states that the folded title row counts, in their sequence.
-const SEQUENCE: ReadonlyArray<ServerState> = ['failed', 'needs_auth', 'pending'];
+// 1 item for each state of the servers that has a position in the folded title row.
+const stateItems = (
+  servers: ReadonlyArray<ShownServer>,
+  theme: SidebarTheme,
+): ReadonlyArray<TallyItem> =>
+  Array.from(
+    Map.groupBy(servers, ({ state }) => state),
+    ([state, { length }]) => ({
+      position: STATE_RULES[state].tallyPosition,
+      item: { mark: stateMark(state, theme), count: length },
+    }),
+  )
+    .flatMap(({ position, item }) => (position === undefined ? [] : [{ position, item }]))
+    .toSorted((a, b) => a.position - b.position)
+    .map(({ item }) => item);
 
 // The items of the folded title row: the servers with a call that runs, the servers in each state, and the count of all calls.
 export function tallyItems(
@@ -23,10 +36,7 @@ export function tallyItems(
         : 'in-progress-still',
       count: running.length,
     },
-    ...SEQUENCE.map((state) => ({
-      mark: stateMark(state, theme),
-      count: quiet.filter((server) => server.state === state).length,
-    })),
+    ...stateItems(quiet, theme),
     ...(count > 0 ? [{ text: `×${count}`, color: theme.text.muted }] : []),
   ];
 }

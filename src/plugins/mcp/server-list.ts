@@ -5,8 +5,8 @@ import type { ServerCalls } from './server-calls.ts';
 import { namespaceOf, serverCalls } from './server-calls.ts';
 import type { ServerSource } from './server-source.ts';
 import { serverSource } from './server-source.ts';
-
-export type ServerState = McpServer['status']['status'];
+import type { ServerState } from './server-states.ts';
+import { STATE_RULES } from './server-states.ts';
 
 // A server with a row of its own: it has a call, a problem, or a connection in progress.
 export type ShownServer = {
@@ -45,10 +45,8 @@ const NO_CALLS: ServerCalls = { count: 0, progress: undefined, tools: [] };
 const errorOf = (status: McpServer['status']): string | undefined =>
   'error' in status ? status.error.trim() || undefined : undefined;
 
-const hasProblem = (state: ServerState): boolean => state === 'needs_auth' || state === 'failed';
-
 function groupOf(server: ShownServer): number {
-  if (hasProblem(server.state)) {
+  if (STATE_RULES[server.state].problem) {
     return 0;
   }
   return server.calls.progress === undefined ? 2 : 1;
@@ -62,7 +60,7 @@ export function readServerList(
   const servers = session.mcpServers();
   const calls = serverCalls(servers ?? [], counted);
   const isShown = ({ name, status }: McpServer): boolean =>
-    calls.has(name) || hasProblem(status.status) || status.status === 'pending';
+    calls.has(name) || STATE_RULES[status.status].tallyPosition !== undefined;
   const shown = (servers ?? [])
     .filter(isShown)
     .map(({ name, status }): ShownServer => ({
