@@ -47,6 +47,7 @@
 - Add the Built-in Sidebar plugin `Skills` below `Todo`, with 1 row for each skill that the session used, the newest first. An icon and a text show the source of the skill, and the title row shows the used skills and all skills (Aliaksandr Katkou)
 - Add the available skills to `Skills`. A click on `16 more available` opens the list of the skills that the session did not use, and a click on a skill shows its description (Aliaksandr Katkou)
 - Add a count for each source to the folded title row of `Skills`, after the loads in progress and the failed loads. In a narrow sidebar, the total replaces the counts of the sources (Aliaksandr Katkou)
+- Add the folders of the opencode server to the sources of `Skills`, so that a source is correct when the server has different folders than the TUI. With the Plugin only in `cli.json`, `Skills` uses the folders of the TUI process (Aliaksandr Katkou)
 
 ### Removed
 

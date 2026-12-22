@@ -45,7 +45,8 @@ export type SessionData = {
   // The skills that opencode offers in the session location. It is undefined until opencode loads the list, and after a failed
   // request.
   readonly skills: () => ReadonlyArray<Skill> | undefined;
-  // The folders in which opencode finds the skills of the user.
+  // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
+  // of the TUI process.
   readonly folders: () => OpencodeFolders;
 };
 
@@ -85,7 +86,7 @@ function createLocationList<Item>(
 }
 
 export function createSessionData(
-  { data, ui, background: { streamed, loaded, todoTool } }: SessionSource,
+  { data, ui, background: { streamed, loaded, todoTool, serverFolders } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const models = createLocationList(data.location.model, location);
@@ -96,6 +97,7 @@ export function createSessionData(
     const current = location();
     if (current !== undefined) {
       todoTool.load(current.directory);
+      serverFolders.load(current.directory);
     }
   });
   const messages = (): ReadonlyArray<SessionMessage> =>
@@ -118,11 +120,13 @@ export function createSessionData(
     },
     todoTool: () => {
       const current = location();
-      return current === undefined ? 'unknown' : todoTool.state(current.directory);
+      return (current && todoTool.value(current.directory)) ?? 'unknown';
     },
     directory: () => location()?.directory,
     skills,
-    // The TUI process and the opencode server can have different folders. The sources are then not always correct.
-    folders: () => ownFolders,
+    folders: () => {
+      const current = location();
+      return (current && serverFolders.value(current.directory)) ?? ownFolders;
+    },
   };
 }
