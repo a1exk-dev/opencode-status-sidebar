@@ -2,7 +2,7 @@ import type { MouseEvent } from '@opentui/core';
 import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createSignal, For, Show } from 'solid-js';
-import { useParts } from './context.ts';
+import { MoreRow } from './more-row.tsx';
 
 const DEFAULT_LIMIT = 4;
 
@@ -14,7 +14,6 @@ export function LongList<Item>(props: {
   readonly limit?: number;
   readonly children: (item: Item) => JSX.Element;
 }): JSX.Element {
-  const parts = useParts();
   // Each list starts closed. The Plugin does not store this state.
   const [open, setOpen] = createSignal(false);
   const limit = (): number => props.limit ?? DEFAULT_LIMIT;
@@ -24,19 +23,14 @@ export function LongList<Item>(props: {
       <For each={shown()}>{(item): JSX.Element => props.children(item)}</For>
       <Show when={props.each.length > limit()}>
         <box
-          flexDirection="row"
           width="100%"
-          justifyContent="flex-end"
           onMouseDown={(event: MouseEvent): void => {
             if (event.button === MouseButton.LEFT) {
               setOpen(!open());
             }
           }}
         >
-          {/* A click moves this row, so a selectable text shows a selection after the click. */}
-          <text selectable={false} wrapMode="none" fg={parts.theme.text.muted}>
-            {open() ? '↑ less' : '↓ more'}
-          </text>
+          <MoreRow open={open()} />
         </box>
       </Show>
     </>
