@@ -1,6 +1,6 @@
 import type { McpServer } from '../../host.ts';
 import type { SessionData } from '../../session-data.ts';
-import { beforeRevert } from '../before-revert.ts';
+import type { CountedSession } from '../counted-sessions.ts';
 import type { ServerCalls } from './server-calls.ts';
 import { serverCalls } from './server-calls.ts';
 
@@ -42,15 +42,13 @@ function groupOf(server: UsedServer): number {
   return server.calls.progress === undefined ? 2 : 1;
 }
 
-// Joins the server list of opencode with the calls in the messages that opencode holds for the current session.
-export function readServerList(session: SessionData): ServerList {
+// Joins the server list of opencode with the calls of the counted sessions.
+export function readServerList(
+  session: SessionData,
+  counted: ReadonlyArray<CountedSession>,
+): ServerList {
   const servers = session.mcpServers();
-  const calls = serverCalls(servers ?? [], [
-    {
-      messages: beforeRevert(session.messages(), session.revertedFrom()),
-      running: session.running(),
-    },
-  ]);
+  const calls = serverCalls(servers ?? [], counted);
   const used = (servers ?? [])
     .map(({ name, status }): UsedServer => ({
       name,

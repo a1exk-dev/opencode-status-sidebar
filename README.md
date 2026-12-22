@@ -72,7 +72,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
 | `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
 | `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                    |
-| `MCP`          | The MCP servers that the session used, and the servers with a problem. The mark at the left shows the state of each server. The title row shows the connected servers and all servers, for example `3/8`.                                                                         |
+| `MCP`          | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The title row shows the connected servers and all servers, for example `3/8`.                                                       |
 
 The title row of `Context` can also show these states:
 
@@ -91,11 +91,11 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, and `Skills` adds the older skills. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
 When a request fails, the Plugin loads no older page of that session and shows no toast. The Sidebar plugins then show the data that the Plugin knows.
 
-opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, and skills stay on the screen. A skill whose load was in progress shows again only after a good request.
+opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, skills, and MCP calls stay on the screen. A skill whose load was in progress shows again only after a good request. An MCP call that was in progress also counts again only after a good request.
 
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them.
 
@@ -192,9 +192,11 @@ This table shows the states of a server:
 | `󰅙`  | `failed`                             | The connection failed or dropped                                        |
 | `󰍷`  | `off`                                | The server is disabled. It shows only when it has a call in the session |
 
-The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. `MCP` counts only the calls in the messages of your session that opencode holds. It does not count the calls of the subagents.
+The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. The calls of the subagents of each level are also in the count.
 
-A left click on a server with `+` opens it, and the next left click folds it. You can open more than 1 server. A server with no `+` has no call and no error text. An open server shows its full error text, then 1 row for each tool that the session called:
+After a resume, `MCP` first counts the calls in the messages that opencode holds. It adds the calls of the older messages and of the subagents when their pages arrive, also while you fold `MCP`. A compaction removes no call from the count. While a revert hides the message that started a subagent, the calls of that subagent do not count.
+
+A left click on a server with `+` opens it, and the next left click folds it. You can open more than 1 server. A server with no `+` has no call and no error text. An open server shows its full error text, then 1 row for each tool that the session or a subagent called:
 
 ```text
   󰅙  postgres               failed  −
@@ -204,9 +206,18 @@ A left click on a server with `+` opens it, and the next left click folds it. Yo
      browser_navigate              ×3
 ```
 
+When only subagents called a tool, `@` and the agent name show before the counts:
+
+```text
+     search_issues       @explore  ×2
+     get_file_contents             ×1
+```
+
+When 2 or more subagents called the tool, the row shows the name of the agent that called it first. When your session also called the tool, the row shows no agent name, also when that call failed. While a call of the tool runs, the agent name does not show.
+
 The tool with the newest call is first. While a call of a tool runs, the name of the tool has the warning color. The count of failed calls does not include the interrupted calls. The first 4 tools show, and a left click on `↓ more` opens the full list. After a change of the session tab, each server is folded.
 
-While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session.
+While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session or in the subagent that has the call.
 
 The servers with a problem are first. The servers with a call in progress follow, then the other servers. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 

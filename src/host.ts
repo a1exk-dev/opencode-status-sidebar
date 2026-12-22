@@ -28,7 +28,6 @@ export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
     | Pick<HostToolState<'running'>, 'status' | 'input' | 'metadata'>
     | Pick<HostToolState<'completed'>, 'status' | 'input' | 'metadata'>
     | (Pick<HostToolState<'error'>, 'status' | 'input' | 'metadata'> & {
-        // The Plugin does not keep it for an older message.
         readonly error?: Pick<HostToolState<'error'>['error'], 'type'>;
       });
 };
