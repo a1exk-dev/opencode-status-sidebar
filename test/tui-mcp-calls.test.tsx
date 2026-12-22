@@ -26,7 +26,7 @@ describe('the server of a call', () => {
     expect(
       await rowsOf(
         servers('github', 'linear'),
-        executeCall([row('github.search'), row('github.get.file'), row('linear.read')]),
+        executeCall([row('github.search'), row('github.get_file'), row('linear.read')]),
         ownCall('github_search'),
       ),
     ).toEqual([serverRow(CONNECTED, 'github', '×3'), serverRow(CONNECTED, 'linear', '×1')]);

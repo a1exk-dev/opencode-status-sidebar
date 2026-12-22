@@ -174,7 +174,8 @@ test('stays open after more servers with a call hide it for a time', async () =>
 
 test('shows 1 row for each tool, with the newest call first', async () => {
   const [calls, setCalls] = createSignal<ReadonlyArray<ToolCall>>([
-    executeCall([row('github.search'), row('github.get.file')], 'completed', 20),
+    // opencode replaces the special characters of a tool name in the 2 places, for example `get.file`.
+    executeCall([row('github.search'), row('github.get_file')], 'completed', 20),
     // The part is after the `execute` part, but its call is older.
     ownCall('github_list', 'completed', 10),
   ]);
@@ -185,14 +186,18 @@ test('shows 1 row for each tool, with the newest call first', async () => {
   await screen.frame();
   await screen.click(8, 2);
   expect((await body(screen)).slice(1)).toEqual([
-    innerRow('get.file', '×1'),
+    innerRow('get_file', '×1'),
     innerRow('search', '×1'),
     innerRow('list', '×1'),
   ]);
-  setCalls([...calls(), ownCall('github_search', 'completed', 30)]);
+  setCalls([
+    ...calls(),
+    ownCall('github_get_file', 'completed', 30),
+    ownCall('github_search', 'completed', 40),
+  ]);
   expect((await body(screen)).slice(1)).toEqual([
     innerRow('search', '×2'),
-    innerRow('get.file', '×1'),
+    innerRow('get_file', '×2'),
     innerRow('list', '×1'),
   ]);
   screen.destroy();

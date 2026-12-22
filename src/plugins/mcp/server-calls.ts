@@ -52,7 +52,8 @@ type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>
 // calls count for the first of them.
 type Servers = ReadonlyMap<string, string>;
 
-// opencode makes the same replacement for the names of the tools.
+// opencode makes the same replacement in the name of each tool, for a row in an `execute` call and for a call of its own. A tool
+// thus has the same name in the 2 places.
 export const namespaceOf = (server: string): string => server.replaceAll(/[^a-zA-Z0-9_-]/g, '_');
 
 function byNamespace(servers: ReadonlyArray<McpServer>): Servers {
@@ -72,7 +73,7 @@ function toolIn(namespace: string, tool: string, servers: Servers): McpTool | un
   return server === undefined ? undefined : { server, tool };
 }
 
-// The tool of a row in an `execute` call: `<namespace>.<tool>`. A tool name can also have a dot.
+// The tool of a row in an `execute` call: `<namespace>.<tool>`.
 function toolOfRow(name: string, servers: Servers): McpTool | undefined {
   const [, namespace, tool] = /^([^.]+)\.(.+)/s.exec(name) ?? [];
   return namespace === undefined || tool === undefined
