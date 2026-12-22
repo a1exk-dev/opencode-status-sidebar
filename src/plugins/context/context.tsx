@@ -26,6 +26,8 @@ const PARTS: ReadonlyArray<Part> = [
   { key: 'reply', glyph: '▒', name: 'last reply', color: ({ text }) => text.feedback.success.base },
 ];
 const EMPTY = '░';
+// Marks the values of an older reply.
+const OLD = '~';
 
 const NO_TOKENS: PartTokens = { cache: 0, input: 0, reply: 0 };
 
@@ -54,10 +56,28 @@ export function contextPlugin(session: SessionData): SidebarPlugin {
 
 function TitleValues(props: { readonly usage: Usage }): JSX.Element {
   const parts = useParts();
+  return (
+    <>
+      <Show when={props.usage.compacted}>
+        <text flexShrink={0} wrapMode="none" fg={parts.theme.text.muted}>
+          compacted
+        </text>
+      </Show>
+      <Show when={!props.usage.compacted}>
+        <Amount usage={props.usage} />
+      </Show>
+    </>
+  );
+}
+
+// The total, the limit, and the percentage. With no known limit, only the total.
+function Amount(props: { readonly usage: Usage }): JSX.Element {
+  const parts = useParts();
   const total = (): number => totalOf(props.usage.parts ?? NO_TOKENS);
+  const mark = (): string => (props.usage.old ? OLD : '');
   const amount = (): string => {
     const { limit } = props.usage;
-    const tokens = shortNumber(total());
+    const tokens = `${mark()}${shortNumber(total())}`;
     return limit === undefined ? tokens : `${tokens} / ${shortNumber(limit)}  `;
   };
   return (
@@ -67,7 +87,7 @@ function TitleValues(props: { readonly usage: Usage }): JSX.Element {
       </text>
       <Show when={props.usage.limit}>
         {(limit: () => number): JSX.Element => (
-          <Percentage value={Math.round((total() / limit()) * 100)} />
+          <Percentage value={Math.round((total() / limit()) * 100)} prefix={mark()} />
         )}
       </Show>
     </>

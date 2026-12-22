@@ -27,10 +27,25 @@ const tokens = (
   cache: { read: cacheRead, write: rest.cacheWrite ?? 0 },
 });
 
+// A reply with tokens ended. A reply with no tokens still runs.
 const reply = (used?: Tokens, id = 'opus', providerID = 'anthropic'): Reply => ({
+  id: 'msg_reply',
   type: 'assistant',
   model: { id, providerID },
+  time: used === undefined ? {} : { completed: 1 },
   ...(used === undefined ? null : { tokens: used }),
+});
+
+// A reply that ended with no tokens. An interrupted step can have no completed time.
+const failedReply: Reply = { ...reply(), time: { completed: 1 } };
+const interrupted: ReadonlyArray<SessionMessage> = [reply(), { id: 'msg_idle', type: 'idle' }];
+
+const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
+
+const compaction = (status: 'running' | 'completed' | 'failed'): SessionMessage => ({
+  id: 'msg_compaction',
+  type: 'compaction',
+  status,
 });
 
 const model = (context: number, id = 'opus', providerID = 'anthropic'): Model => ({
@@ -42,7 +57,12 @@ const model = (context: number, id = 'opus', providerID = 'anthropic'): Model =>
 // The example of the spec.
 const EXAMPLE = tokens(109_300, 11_250, 3481);
 
-type Setup = Omit<NonNullable<Parameters<typeof fakeHost>[0]>, 'messages' | 'models'> & {
+type Setup = Omit<
+  NonNullable<Parameters<typeof fakeHost>[0]>,
+  'messages' | 'models' | 'reverts'
+> & {
+  // The first reverted message of the session `ses_1`.
+  readonly revert?: () => string | undefined;
   // The messages of the session `ses_1`.
   readonly messages?: () => ReadonlyArray<SessionMessage>;
   // The model list of the session folder.
@@ -54,11 +74,13 @@ type Setup = Omit<NonNullable<Parameters<typeof fakeHost>[0]>, 'messages' | 'mod
 async function open({
   messages = () => [reply(EXAMPLE)],
   models = () => [model(200_000)],
+  revert = () => undefined,
   width = 37,
   ...input
 }: Setup = {}): Promise<Screen> {
   const fake = fakeHost({
     ...input,
+    reverts: () => ({ ses_1: revert() }),
     messages: () => ({ ses_1: messages() }),
     models: () => ({ [APP]: models() }),
   });
@@ -232,7 +254,7 @@ describe('the Sidebar plugin Context', () => {
 
   test('shows 0 and an empty bar before the first reply', async () => {
     const screen = await open({
-      messages: () => [{ type: 'user' }],
+      messages: () => [user()],
       selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
     });
     expect(await screen.frame()).toEqual([
@@ -361,13 +383,153 @@ describe('the Sidebar plugin Context', () => {
   );
 
   test('keeps the values while a reply runs, and shows the values of the new reply after it', async () => {
-    const [messages, setMessages] = createSignal([reply(EXAMPLE)]);
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([reply(EXAMPLE)]);
     const screen = await open({ messages });
     const before = await screen.frame();
     setMessages([reply(EXAMPLE), reply(undefined, 'sonnet')]);
     expect(await screen.frame()).toEqual(before);
     setMessages([reply(EXAMPLE), reply(tokens(180_000, 0, 0))]);
     expect((await screen.frame())[0]).toBe('▼ Context:           180k / 200k  90%');
+    screen.destroy();
+  });
+
+  test('shows compacted and an empty bar after a compaction, and the values of the next reply', async () => {
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([
+      reply(EXAMPLE),
+      compaction('completed'),
+    ]);
+    const screen = await open({
+      messages,
+      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+    });
+    const compacted = ['▼ Context:                  compacted', '', `  ${'░'.repeat(35)}`];
+    expect(await screen.frame()).toEqual(compacted);
+    expect([screen.fg(0, 28), screen.fg(2, 2)]).toEqual([theme.text.muted, theme.text.faint]);
+    setMessages((all) => [...all, user(), reply()]);
+    expect(await screen.frame()).toEqual(compacted);
+    setMessages((all) => [...all.slice(0, -1), reply(tokens(0, 20_000, 0))]);
+    expect((await screen.frame())[0]).toBe('▼ Context:            20k / 200k  10%');
+    screen.destroy();
+  });
+
+  test.each(['running', 'failed'] as const)(
+    'keeps the values with a %s compaction',
+    async (status) => {
+      const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([reply(EXAMPLE)]);
+      const screen = await open({ messages });
+      const before = await screen.frame();
+      setMessages((all) => [...all, compaction(status)]);
+      expect(await screen.frame()).toEqual(before);
+      screen.destroy();
+    },
+  );
+
+  test('shows only no limit known after a compaction with no known limit', async () => {
+    const screen = await open({
+      messages: () => [reply(EXAMPLE), compaction('completed')],
+      models: () => [],
+    });
+    expect(await screen.frame()).toEqual([
+      '▼ Context:                  compacted',
+      '',
+      '  no limit known',
+    ]);
+    screen.destroy();
+  });
+
+  test.each<[string, ReadonlyArray<SessionMessage>]>([
+    ['an interrupted reply', interrupted],
+    ['a failed reply with no tokens', [failedReply]],
+  ])('marks the values as old after %s, until the next reply with tokens', async (_case, ended) => {
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([reply(EXAMPLE)]);
+    const screen = await open({ messages });
+    const before = await screen.frame();
+    setMessages((all) => [...all, user(), ...ended]);
+    const old = ['▼ Context:         ~124k / 200k  ~62%', ...before.slice(1)];
+    expect(await screen.frame()).toEqual(old);
+    expect([19, 33, 34].map((column) => screen.fg(0, column))).toEqual([
+      theme.text.muted,
+      theme.text.feedback.warning.base,
+      theme.text.feedback.warning.base,
+    ]);
+    setMessages((all) => [...all, user(), reply()]);
+    expect(await screen.frame()).toEqual(old);
+    setMessages((all) => [...all.slice(0, -1), reply(EXAMPLE)]);
+    expect(await screen.frame()).toEqual(before);
+    screen.destroy();
+  });
+
+  test('shows the values of a failed reply with tokens as correct values', async () => {
+    const screen = await open({
+      messages: () => [
+        reply(EXAMPLE),
+        reply(tokens(180_000, 0, 0)),
+        { id: 'msg_idle', type: 'idle' },
+      ],
+    });
+    expect((await screen.frame())[0]).toBe('▼ Context:           180k / 200k  90%');
+    screen.destroy();
+  });
+
+  test.each([
+    ['the state before the first reply', [], '0 / 200k  0%'],
+    ['compacted', [reply(EXAMPLE), compaction('completed')], 'compacted'],
+  ])('shows %s after an interrupted first reply', async (_case, before, values) => {
+    const screen = await open({
+      messages: () => [...before, user(), ...interrupted],
+      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+    });
+    expect(await screen.frame()).toEqual([
+      `▼ Context:${values.padStart(27)}`,
+      '',
+      `  ${'░'.repeat(35)}`,
+    ]);
+    screen.destroy();
+  });
+
+  test('marks the total as old after an interrupted reply with no known limit', async () => {
+    const screen = await open({
+      messages: () => [reply(tokens(0, 18_400, 0)), ...interrupted],
+      models: () => [],
+    });
+    expect((await screen.frame())[0]).toBe('▼ Context:                     ~18.4k');
+    screen.destroy();
+  });
+
+  test.each<[string, ReadonlyArray<SessionMessage>, string]>([
+    ['a reply', [reply(tokens(180_000, 0, 0))], '180k / 200k  90%'],
+    ['an interrupted reply', interrupted, '~124k / 200k  ~62%'],
+    ['a compaction', [compaction('completed')], 'compacted'],
+  ])(
+    'shows the values from before a revert of %s, and the previous values after the cancel',
+    async (_case, reverted, previous) => {
+      const [revert, setRevert] = createSignal<string>();
+      const screen = await open({
+        messages: () => [user('msg_1'), reply(EXAMPLE), user('msg_2'), ...reverted],
+        revert,
+        selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+      });
+      const values = async (): Promise<string | undefined> =>
+        (await screen.frame())[0]?.replace(/^▼ Context: +/, '');
+      expect(await values()).toBe(previous);
+      setRevert('msg_2');
+      expect(await values()).toBe('124k / 200k  62%');
+      setRevert('msg_1');
+      expect(await values()).toBe('0 / 200k  0%');
+      setRevert(undefined);
+      expect(await values()).toBe(previous);
+      screen.destroy();
+    },
+  );
+
+  // After a resume, opencode holds only the newest messages.
+  test('shows 0 for a revert to a message that opencode does not hold', async () => {
+    const screen = await open({
+      messages: () => [user('msg_2'), reply(EXAMPLE)],
+      revert: () => 'msg_1',
+      selectedModel: () => ({ providerID: 'anthropic', modelID: 'opus' }),
+    });
+    expect((await screen.frame())[0]).toBe('▼ Context:               0 / 200k  0%');
     screen.destroy();
   });
 
