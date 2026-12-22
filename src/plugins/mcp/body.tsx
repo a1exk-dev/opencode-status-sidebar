@@ -5,10 +5,10 @@ import { useParts } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
 import { OtherServerRow } from './other-server-row.tsx';
 import { ServerItem } from './server-item.tsx';
-import type { ServerList, UsedServer } from './server-list.ts';
+import type { ServerList, ShownServer } from './server-list.ts';
 
-// The used servers, or a text when there is no used server. An absent server list does not tell that there is no server. The
-// other servers are in a closed list below them.
+// The servers with a row of their own, or a text when there is no such server. An absent server list does not tell that
+// there is no server. The other servers are in a closed list below them.
 export function Body(props: {
   readonly list: ServerList;
   // Runs each time the user opens the list of the other servers.
@@ -30,16 +30,16 @@ export function Body(props: {
     setFullNames(fullNames().symmetricDifference(new Set([name])));
   };
   // Each change of the calls gives new server objects. The names are the keys of the rows, so a row and its list of tools stay.
-  const names = (): ReadonlyArray<string> => props.list.used.map(({ name }) => name);
-  const serverOf = (name: string): UsedServer | undefined =>
-    props.list.used.find((server) => server.name === name);
+  const names = (): ReadonlyArray<string> => props.list.shown.map(({ name }) => name);
+  const serverOf = (name: string): ShownServer | undefined =>
+    props.list.shown.find((server) => server.name === name);
   return (
     <>
-      {props.list.used.length > 0 ? (
+      {props.list.shown.length > 0 ? (
         <LongList each={names()}>
           {(name): JSX.Element => (
             <Show when={serverOf(name)}>
-              {(server: () => UsedServer): JSX.Element => (
+              {(server: () => ShownServer): JSX.Element => (
                 <ServerItem
                   server={server()}
                   open={openNames().has(name)}

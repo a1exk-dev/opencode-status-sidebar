@@ -221,7 +221,7 @@ The tool with the newest call is first. While a call of a tool runs, the name of
 
 While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session or in the subagent that has the call.
 
-The servers with a problem are first. The servers with a call in progress follow, then the other used servers. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+The servers with a problem are first. The servers with a call in progress follow, then the other servers with a call. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
 When folded, the title row shows the servers with a call in progress, the servers with a problem or a connection in progress, and the count of all calls:
 
@@ -233,7 +233,7 @@ The servers with a call in progress are first, with the mark of the work in prog
 
 `MCP` shows `no calls yet` until a server has a row, and `no MCP servers` when your config has no server. When opencode does not give the server list, `MCP` shows `no calls yet`, and the title row shows no numbers.
 
-The last row gives the number of the servers that your session and its subagents do not use. It does not show when each server has a row above it. A left click opens the list of these servers, from A to Z, and the next left click closes it:
+The last row gives the number of the connected or disabled servers with no call in your session and its subagents. It does not show when each server has a row above it. A left click opens the list of these servers, from A to Z, and the next left click closes it:
 
 ```text
   3 not used                        −

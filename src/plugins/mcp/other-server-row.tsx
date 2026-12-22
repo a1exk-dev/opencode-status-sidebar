@@ -29,8 +29,8 @@ function detailsOf(server: OtherServer, theme: SidebarTheme): ReadonlyArray<Labe
     : [{ text: last.length > 0 ? `${source} ·` : source, color: text.muted }, ...last];
 }
 
-// A server that is not used: the mark of its state, its name in the muted color, the source of its config, and its tool
-// count.
+// A server in the list below `not used`: the mark of its state, its name in the muted color, the source of its config, and
+// its tool count.
 export function OtherServerRow(props: { readonly server: OtherServer }): JSX.Element {
   const parts = useParts();
   return (

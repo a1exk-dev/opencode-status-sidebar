@@ -18,5 +18,5 @@ export function ServerNumbers(props: { readonly list: ServerList }): JSX.Element
 // The right side of the folded title row.
 export function ServerTally(props: { readonly list: ServerList }): JSX.Element {
   const parts = useParts();
-  return <Tally items={tallyItems(props.list.used, parts.theme)} />;
+  return <Tally items={tallyItems(props.list.shown, parts.theme)} />;
 }

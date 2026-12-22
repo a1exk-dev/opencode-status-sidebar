@@ -1,7 +1,7 @@
 import type { Label } from '../../parts/label.ts';
 import type { Glyph } from '../../parts/mark.tsx';
 import type { SidebarTheme } from '../../theme.ts';
-import type { ServerState, UsedServer } from './server-list.ts';
+import type { ServerState, ShownServer } from './server-list.ts';
 
 // The mark of each state. The glyphs need a Nerd Font.
 const STATE_MARKS: Readonly<Record<ServerState, (theme: SidebarTheme) => Glyph>> = {
@@ -23,8 +23,8 @@ export const STATE_TEXTS: Readonly<Record<Exclude<ServerState, 'connected'>, str
 export const stateMark = (state: ServerState, theme: SidebarTheme): Glyph =>
   STATE_MARKS[state](theme);
 
-// The text at the right of a used server. The text of a state has the color of the mark of the state.
-export const stateText = ({ state, calls }: UsedServer, theme: SidebarTheme): Label =>
+// The text at the right of a server with a row of its own. The text of a state has the color of the mark of the state.
+export const stateText = ({ state, calls }: ShownServer, theme: SidebarTheme): Label =>
   state === 'connected'
     ? { text: `×${calls.count}`, color: theme.text.muted }
     : { text: STATE_TEXTS[state], color: stateMark(state, theme).color };

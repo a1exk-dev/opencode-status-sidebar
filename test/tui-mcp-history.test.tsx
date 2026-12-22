@@ -34,7 +34,7 @@ type Opened = {
   readonly hold: (sessions: Sessions) => void;
   readonly setStatuses: (statuses: Statuses) => void;
   readonly setRevert: (messageID: string | undefined) => void;
-  // The rows of the used servers and their tools, or the text that replaces them.
+  // The rows of the servers and their tools, or the text that replaces them.
   readonly rows: () => Promise<ReadonlyArray<string>>;
   // Opens or folds the first server.
   readonly toggle: () => Promise<void>;

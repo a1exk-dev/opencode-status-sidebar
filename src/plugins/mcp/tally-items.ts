@@ -1,6 +1,6 @@
 import type { TallyItem } from '../../parts/tally.tsx';
 import type { SidebarTheme } from '../../theme.ts';
-import type { ServerState, UsedServer } from './server-list.ts';
+import type { ServerState, ShownServer } from './server-list.ts';
 import { stateMark } from './server-states.ts';
 
 // The states that the folded title row counts, in their sequence.
@@ -8,7 +8,7 @@ const SEQUENCE: ReadonlyArray<ServerState> = ['failed', 'needs_auth', 'pending']
 
 // The items of the folded title row: the servers with a call that runs, the servers in each state, and the count of all calls.
 export function tallyItems(
-  servers: ReadonlyArray<UsedServer>,
+  servers: ReadonlyArray<ShownServer>,
   theme: SidebarTheme,
 ): ReadonlyArray<TallyItem> {
   const running = servers.filter(({ calls }) => calls.progress !== undefined);

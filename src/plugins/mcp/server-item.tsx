@@ -5,14 +5,14 @@ import type { OpenState } from '../../parts/long-list.tsx';
 import { LongList } from '../../parts/long-list.tsx';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
-import type { UsedServer } from './server-list.ts';
+import type { ShownServer } from './server-list.ts';
 import { ServerRow } from './server-row.tsx';
 import { ToolRow } from './tool-row.tsx';
 
-// A used server. While it is open, its full error text and its tools are below its name. A left click on the row of a server
-// with no error text and no call does nothing.
+// A server with a row of its own. While it is open, its full error text and its tools are below its name. A left click on
+// the row of a server with no error text and no call does nothing.
 export function ServerItem(props: {
-  readonly server: UsedServer;
+  readonly server: ShownServer;
   readonly open: boolean;
   readonly onToggle: () => void;
   // The state of the full list of the tools.

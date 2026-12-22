@@ -23,7 +23,7 @@ import {
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
-test('shows each state of a used server with its mark, its text, and its colors', async () => {
+test('shows each state of a server with its mark, its text, and its colors', async () => {
   const screen = await openMcp({
     messages: () => [executed('msg_1', 'github.search', 'github.get_file', 'sentry.issues')],
     list: () => [
