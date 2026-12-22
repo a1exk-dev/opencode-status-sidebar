@@ -6,6 +6,7 @@ import type {
   Model,
   RevertEvent,
   SessionMessage,
+  StagedRevertEvent,
   StreamEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
@@ -88,11 +89,13 @@ export function fakeHost({
   handlerCount: () => number;
   // Sends an event of opencode from a folder to each handler of the Plugin.
   emit: (
-    type: Exclude<EventType, (StreamEvent | RevertEvent)['type']>,
+    type: Exclude<EventType, (StreamEvent | RevertEvent | StagedRevertEvent)['type']>,
     directory: string,
   ) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
+  // Tells that a user started a revert.
+  stageRevert: (data: StagedRevertEvent['data']) => void;
   // Tells that a new prompt completed a revert. `to` is the first removed message.
   completeRevert: (data: RevertEvent['data']) => void;
 } {
@@ -189,6 +192,9 @@ export function fakeHost({
     },
     stream: (type, data) => {
       send({ type, data });
+    },
+    stageRevert: (data) => {
+      send({ type: 'session.revert.staged', data });
     },
     completeRevert: (data) => {
       send({ type: 'session.revert.committed', data });

@@ -657,6 +657,9 @@ async function openResumed(start: ReadonlyArray<SessionMessage>): Promise<Resume
     },
     setRevert: (messageID) => {
       setRevert(messageID);
+      if (messageID !== undefined) {
+        fake.stageRevert({ sessionID: 'ses_1', revert: { messageID } });
+      }
     },
   };
 }
@@ -821,14 +824,80 @@ describe('the older turns after a resume', () => {
   });
 
   test('keeps the older turns after a revert to a message that is newer than the result', async () => {
-    const { screen, fake, requests, setHeld } = await openResumed(turn(20, 1));
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(turn(20, 1));
     await screen.frame();
     requests.answer(0, turns([10, 20]));
     await screen.frame();
     setHeld([...turn(20, 1), ...turn(90, 2)]);
     await screen.frame();
+    setRevert('msg_user_2');
+    setRevert(undefined);
     fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_2' });
     setHeld(turn(20, 1));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    screen.destroy();
+  });
+
+  // The ids of the user messages in these tests do not follow the sequence of the messages.
+  test.each([
+    ['newer than the result has a lower id', 'msg_aut_1', true],
+    ['older than the result has a higher id', 'msg_z', false],
+  ])('applies a completed revert when the message that is %s', async (_case, to, newer) => {
+    const loaded = turns([10, 20]);
+    const last = [user(to), ...turn(90, 2).slice(1)];
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(loaded);
+    await screen.frame();
+    requests.answer(0, loaded);
+    await screen.frame();
+    setHeld(newer ? [...loaded, ...last] : loaded);
+    setRevert(to);
+    await screen.frame();
+    setRevert(undefined);
+    fake.completeRevert({ sessionID: 'ses_1', to });
+    setHeld(turn(5, 9));
+    expect(await chart(screen)).toEqual(
+      newer ? [chartRow(' █', '20'), chartRow('▁█'), chartRow('██▁', '5')] : [],
+    );
+    screen.destroy();
+  });
+
+  test('keeps the older turns after a second revert that removes only the new turn', async () => {
+    const all = turns([10, 20, 30]);
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(all);
+    await screen.frame();
+    requests.answer(0, all);
+    for (const [to, next] of [
+      ['msg_user_2', turn(40, 3)],
+      ['msg_user_3', turn(20, 4)],
+    ] as const) {
+      setRevert(to);
+      await screen.frame();
+      setRevert(undefined);
+      fake.completeRevert({ sessionID: 'ses_1', to });
+      setHeld(next);
+      await screen.frame();
+    }
+    expect(await chart(screen)).toEqual([
+      chartRow(' ██', '20'),
+      chartRow(' ██'),
+      chartRow('▁██', '10'),
+    ]);
+    screen.destroy();
+  });
+
+  // opencode loads more messages when the user scrolls up.
+  test('shows no removed turn when opencode holds the reverted message and the result does not', async () => {
+    const all = turns([10, 20, 30, 40]);
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(all.slice(6));
+    await screen.frame();
+    requests.answer(0, all.slice(6));
+    await screen.frame();
+    setHeld(all);
+    setRevert('msg_user_1');
+    await screen.frame();
+    setRevert(undefined);
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_1' });
+    setHeld([...turn(10, 0), ...turn(20, 9)]);
     expect(await chart(screen)).toEqual(rising(10, 20));
     screen.destroy();
   });

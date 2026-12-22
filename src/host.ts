@@ -51,7 +51,13 @@ export type RevertEvent = {
   readonly data: { readonly sessionID: string; readonly to: string };
 };
 
-type DataEvent = StreamEvent | RevertEvent;
+// A user starts a revert. The messages stay in opencode until a new prompt completes the revert.
+export type StagedRevertEvent = {
+  readonly type: 'session.revert.staged';
+  readonly data: { readonly sessionID: string; readonly revert: { readonly messageID: string } };
+};
+
+type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent;
 
 // An event of opencode. The Plugin reads only the data of a `DataEvent`.
 export type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
