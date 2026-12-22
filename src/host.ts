@@ -1,6 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import type { RGBA } from '@opentui/core';
-import type { SidebarTheme } from './sidebar/sidebar.tsx';
+import type { SidebarTheme } from './sidebar/theme.ts';
 
 type Context = Plugin.Context;
 
@@ -11,9 +10,7 @@ export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'>;
-  readonly theme: SidebarTheme & {
-    readonly text: { readonly faint: RGBA };
-  };
+  readonly theme: SidebarTheme;
   readonly storage: Pick<Context['storage'], 'store'>;
 };
 

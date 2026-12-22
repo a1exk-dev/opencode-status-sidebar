@@ -9,10 +9,31 @@ export const theme = {
     base: RGBA.fromHex('#eeeeee'),
     muted: RGBA.fromHex('#888888'),
     faint: RGBA.fromHex('#555555'),
+    feedback: {
+      success: { base: RGBA.fromHex('#00cc66') },
+      warning: { base: RGBA.fromHex('#ddbb00') },
+      error: { base: RGBA.fromHex('#dd2222') },
+    },
   },
   hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
   border: { base: RGBA.fromHex('#444444') },
 };
+
+// The fg of the cell at a row and a column, or undefined when no span covers the cell.
+export function cellColor(
+  lines: CapturedFrame['lines'],
+  row: number,
+  column: number,
+): RGBA | undefined {
+  let start = 0;
+  for (const span of lines[row]?.spans ?? []) {
+    if (column < start + span.width) {
+      return span.fg;
+    }
+    start += span.width;
+  }
+  return undefined;
+}
 
 type Size = { readonly width: number; readonly height: number };
 
@@ -56,15 +77,5 @@ export async function drawColors(
 ): Promise<Frame> {
   const { frame, spans } = await draw(view, size, change);
   const rows = frame.split('\n').map((row) => row.trimEnd());
-  const fg = (row: number, column: number): RGBA | undefined => {
-    let start = 0;
-    for (const span of spans[row]?.spans ?? []) {
-      if (column < start + span.width) {
-        return span.fg;
-      }
-      start += span.width;
-    }
-    return undefined;
-  };
-  return { rows, fg };
+  return { rows, fg: (row, column) => cellColor(spans, row, column) };
 }
