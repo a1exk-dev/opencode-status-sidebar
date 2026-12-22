@@ -58,8 +58,12 @@ type Tabs = {
   readonly numbers: () => Promise<string | undefined>;
 };
 
-// Draws the session `ses_1` with all of its messages `start`, and answers its first request.
-async function openTabs(start: Messages, todoTool = true): Promise<Tabs> {
+// Draws the session `ses_1` with all of its messages `start`. The first request gets an answer or fails.
+async function openTabs(
+  start: Messages,
+  todoTool = true,
+  first: 'answer' | 'fail' = 'answer',
+): Promise<Tabs> {
   const [sessionID, setSessionID] = createSignal('ses_1');
   const [held, setHeld] = createSignal<Messages>(start.slice(-HELD));
   const [revert, setRevert] = createSignal<string>();
@@ -78,7 +82,11 @@ async function openTabs(start: Messages, todoTool = true): Promise<Tabs> {
   const screen = await openSidebar(fake, fakeGit().git, { sessionID, width: 37 });
   const todo = onlyPlugin(screen, 'Todo');
   await screen.frame();
-  requests.answer(0, start);
+  if (first === 'answer') {
+    requests.answer(0, start);
+  } else {
+    requests.fail(0);
+  }
   await screen.frame();
   const show = async (id: string): Promise<void> => {
     setSessionID(id);
@@ -255,6 +263,73 @@ describe('the messages between the loaded and the held messages', () => {
     },
   );
 
+  test('closes a later gap after a failed request for an older page, and does not ask for that page again', async () => {
+    const all = history(0, 550, { 520: 3 });
+    const { todo, fake, requests, comeBackAfterDrop, numbers } = await openTabs(all.slice(0, 500));
+    requests.fail(1);
+    await todo.frame();
+    await comeBackAfterDrop(all);
+    expect(requests.inputs.slice(2)).toEqual([FIRST_PAGE]);
+    requests.answer(2, all);
+    expect(await numbers()).toBe('0/3');
+    await todo.frame();
+    expect(requests.inputs).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    todo.destroy();
+  });
+
+  test('sends 1 request after the next drop when the request for a gap failed', async () => {
+    const all = history(0, 200, { 110: 3 });
+    const { todo, fake, requests, setHeld, comeBackAfterDrop, numbers } = await openTabs(
+      all.slice(0, 100),
+    );
+    await comeBackAfterDrop(all.slice(0, 150));
+    requests.fail(1);
+    await todo.frame();
+    // The user scrolls up, and new messages arrive.
+    setHeld(all.slice(125, 152));
+    expect(await numbers()).toBeUndefined();
+    expect(requests.inputs).toHaveLength(2);
+    await comeBackAfterDrop(all);
+    expect(requests.inputs).toHaveLength(3);
+    requests.answer(2, all);
+    expect(await numbers()).toBe('0/3');
+    expect(requests.inputs).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    todo.destroy();
+  });
+
+  test('keeps a complete history complete after a failed request for a gap', async () => {
+    const all = history(0, 200);
+    const { todo, requests, comeBackAfterDrop } = await openTabs(all.slice(0, 100), false);
+    await comeBackAfterDrop(all.slice(0, 150));
+    requests.fail(1);
+    expect(await todo.frame()).toEqual(NO_LIST);
+    await comeBackAfterDrop(all);
+    requests.answer(2, all);
+    expect(await todo.frame()).toEqual(['▼ Todo:', '', '  todowrite is off']);
+    todo.destroy();
+  });
+
+  test('loads only the newest page after a failed first request and a drop', async () => {
+    const all = history(0, 500, { 50: 2, 350: 3 });
+    const { todo, requests, setHeld, comeBackAfterDrop, numbers } = await openTabs(
+      all.slice(0, 400),
+      true,
+      'fail',
+    );
+    setHeld(all.slice(380, 410));
+    await todo.frame();
+    expect(requests.inputs).toHaveLength(1);
+    await comeBackAfterDrop(all);
+    expect(requests.inputs).toEqual([FIRST_PAGE, FIRST_PAGE]);
+    requests.answer(1, all);
+    expect(await numbers()).toBe('0/3');
+    await todo.frame();
+    expect(requests.inputs).toHaveLength(2);
+    todo.destroy();
+  });
+
   test('keeps a late result in its session', async () => {
     const all = history(0, 150, { 50: 2, 110: 3 });
     const { todo, requests, leave, comeBack, comeBackAfterDrop, numbers } = await openTabs(
@@ -327,6 +402,20 @@ describe('a completed revert and a gap', () => {
     setHeld([...left, ...NEW_TURN]);
     await todo.frame();
   };
+
+  test('sends no request for a revert after a failed request for a gap', async () => {
+    const all = history(0, 150, { 50: 2 });
+    const tabs = await openTabs(all.slice(0, 100));
+    const { todo, requests, setRevert, comeBackAfterDrop, numbers } = tabs;
+    await comeBackAfterDrop(all);
+    requests.fail(1);
+    await todo.frame();
+    setRevert('msg_130');
+    await complete(tabs, 'msg_130', []);
+    expect(await numbers()).toBe('0/2');
+    expect(requests.inputs).toHaveLength(2);
+    todo.destroy();
+  });
 
   test('sends no request after the revert, and closes a later gap', async () => {
     const all = history(0, 100, { 50: 2, 90: 4 });

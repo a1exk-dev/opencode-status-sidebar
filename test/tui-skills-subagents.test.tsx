@@ -486,4 +486,45 @@ describe('a subagent whose messages opencode dropped', () => {
     expect(asked()).toEqual(['ses_1', 'ses_a', 'ses_a']);
     screen.destroy();
   });
+
+  test('loads the skills again after a failed first request', async () => {
+    const all: Sessions = { ses_1: [start('ses_a')], ses_a: [load('docs', 1), load('plan', 2)] };
+    const { screen, requests, hold, used, asked, answer } = await open(all);
+    await answer(0, all);
+    requests.fail(1);
+    await screen.frame();
+    expect(asked()).toEqual(['ses_1', 'ses_a']);
+    hold({ ses_a: [] });
+    await screen.frame();
+    expect(asked()).toEqual(['ses_1', 'ses_a', 'ses_a']);
+    await answer(2, all);
+    expect(await used()).toEqual(['plan @review', 'docs @review']);
+    expect(asked()).toHaveLength(3);
+    screen.destroy();
+  });
+
+  test('sends 1 request for each drop while the requests fail, with no toast', async () => {
+    const all: Sessions = { ses_1: [start('ses_a')], ses_a: [load('docs', 1), load('plan', 2)] };
+    const { screen, fake, requests, hold, used, asked, answer } = await open(all);
+    await answer(0, all);
+    await answer(1, { ses_a: [load('docs', 1)] });
+    hold({ ses_a: [] });
+    await screen.frame();
+    requests.fail(2);
+    expect(await used()).toEqual(['docs @review']);
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    hold({ ses_a: [user('msg_new')] });
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    hold({ ses_a: [] });
+    await screen.frame();
+    expect(asked()).toHaveLength(4);
+    requests.fail(3);
+    await screen.frame();
+    await screen.frame();
+    expect(asked()).toHaveLength(4);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
 });

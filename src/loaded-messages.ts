@@ -35,7 +35,7 @@ export type WhenDropped = 'wait' | 'load';
 // - `loading`: a request runs, also a request that closes a gap.
 // - `partial`: the server can have older messages than the loaded ones.
 // - `complete`: the Plugin loaded all messages up to the start of the session. New messages do not change this state.
-// - `failed`: a request failed. The Plugin sends no other request for the session.
+// - `failed`: a request failed. The Plugin loads no older page of the session. It still closes a later gap.
 export type HistoryState = 'not-started' | 'loading' | 'partial' | 'complete' | 'failed';
 
 type History = {
@@ -44,6 +44,8 @@ type History = {
   readonly messages: Messages;
   // The loaded messages after a gap. The list is empty when no gap is open.
   readonly newer: Messages;
+  // True after a failed request while the server can have older messages. The Plugin then loads no older page.
+  readonly searchFailed: boolean;
   // `cursor` gives the page after the loaded messages. With no cursor, the next page is the first one.
   readonly cursor?: string | undefined;
   // The id of the oldest message that the server gave. It is undefined while `messages` is empty. `cursor` is correct only while the server has this message.
@@ -66,15 +68,28 @@ type Page = {
 // The size of a page, which is the maximum of the server. A smaller page is the last one.
 const LIMIT = 200;
 const NO_MESSAGES: Messages = [];
-const NOT_LOADED: History = { state: 'not-started', messages: NO_MESSAGES, newer: NO_MESSAGES };
+const NOT_LOADED: History = {
+  state: 'not-started',
+  messages: NO_MESSAGES,
+  newer: NO_MESSAGES,
+  searchFailed: false,
+};
 const NO_PAGE: Page = { messages: NO_MESSAGES, cursor: undefined };
 // Tells that the next message that opencode holds directly follows the loaded messages.
 const ANY = Symbol('any');
 // Tells that opencode worked in the session while the Plugin did not follow it, so the next message is not known.
 const UNSEEN = Symbol('unseen');
 
-const stateAt = (cursor: string | undefined): HistoryState =>
-  cursor === undefined ? 'complete' : 'partial';
+// The state while no request runs and no request for a gap failed.
+const stateAt = ({
+  cursor,
+  searchFailed,
+}: Pick<History, 'cursor' | 'searchFailed'>): HistoryState => {
+  if (cursor === undefined) {
+    return 'complete';
+  }
+  return searchFailed ? 'failed' : 'partial';
+};
 
 // The part of `loaded` that stays after opencode removed the message `to` and all messages after it. `held` has the messages
 // that opencode held before the removal. The ids of opencode do not always increase with the time, so only the position
@@ -94,9 +109,10 @@ function historyAfter(history: History, removal: Removal): History {
     return { ...history, messages, newer: NO_MESSAGES };
   }
   return {
-    state: history.state === 'failed' ? 'failed' : 'partial',
+    state: history.searchFailed ? 'failed' : 'partial',
     messages: NO_MESSAGES,
     newer: NO_MESSAGES,
+    searchFailed: history.searchFailed,
   };
 }
 
@@ -107,24 +123,28 @@ function historyWith(
   next: string | undefined,
   { messages: newer, cursor }: Page,
 ): History | undefined {
+  const { searchFailed } = history;
   const start = { messages: history.messages, next };
   const older = beforeNewer(start, newer);
   if (older !== undefined) {
     // A loaded message can be from a time when its reply still ran, so the new page replaces it.
     return {
-      state: stateAt(history.cursor),
+      state: stateAt(history),
       messages: [...older, ...newer],
       newer: NO_MESSAGES,
+      searchFailed,
       cursor: history.cursor,
       oldest: history.oldest ?? newer[0]?.id,
     };
   }
-  // The new pages start before the loaded messages, or they have the full session.
-  return cursor === undefined || !hasGap(start, newer)
+  // The new pages start before the loaded messages, or they have the full session. With no loaded messages, 1 page is
+  // sufficient.
+  return cursor === undefined || history.messages.length === 0 || !hasGap(start, newer)
     ? {
-        state: stateAt(cursor),
+        state: stateAt({ cursor, searchFailed }),
         messages: newer,
         newer: NO_MESSAGES,
+        searchFailed,
         cursor,
         oldest: newer[0]?.id,
       }
@@ -174,6 +194,27 @@ export function createLoadedMessages({
     const next = nextIDs.get(sessionID);
     return next !== undefined && next !== ANY;
   };
+  // The sessions with a failed request for the newest messages, each with the id of the oldest message that opencode held
+  // after that. While opencode holds this message, the Plugin sends no other request. The id is undefined until opencode
+  // holds a message.
+  const failedAt = new Map<string, string | undefined>();
+  // Notes a failed request for the newest messages of a session.
+  const failNewest = (sessionID: string): void => {
+    failedAt.set(sessionID, deliveredMessages(data.session, sessionID)[0]?.id);
+    if (!hasNext(sessionID)) {
+      nextIDs.set(sessionID, UNSEEN);
+    }
+  };
+  // Tells if the last request for the newest messages failed and opencode did not drop the messages of the session after that.
+  const mustWait = (sessionID: string, held: Messages): boolean => {
+    const id = failedAt.get(sessionID);
+    if (!failedAt.has(sessionID) || (id !== undefined && !held.some((one) => one.id === id))) {
+      failedAt.delete(sessionID);
+      return false;
+    }
+    failedAt.set(sessionID, held[0]?.id);
+    return true;
+  };
   const read = async (sessionID: string, cursor: string | undefined): Promise<Page> => {
     // There is no filter for the message type, because the user messages separate the turns.
     const page = await client.message.list({
@@ -197,13 +238,15 @@ export function createLoadedMessages({
       if (history.messages.length === 0) {
         // The messages that opencode holds are sufficient.
         heldBefore.delete(sessionID);
+        failNewest(sessionID);
       }
-      setHistory(sessionID, { ...history, state: 'failed' });
+      setHistory(sessionID, { ...history, state: 'failed', searchFailed: true });
       return;
     }
     const page = request.removals.reduce<History>(historyAfter, {
       ...result,
-      state: stateAt(result.cursor),
+      searchFailed: false,
+      state: stateAt({ ...result, searchFailed: false }),
       newer: NO_MESSAGES,
       oldest: result.messages[0]?.id,
     });
@@ -228,7 +271,12 @@ export function createLoadedMessages({
     const history = historyOf(sessionID);
     if (page === undefined) {
       requests.delete(sessionID);
-      setHistory(sessionID, { ...history, state: 'failed' });
+      failNewest(sessionID);
+      setHistory(sessionID, {
+        ...history,
+        state: 'failed',
+        searchFailed: history.searchFailed || history.cursor !== undefined,
+      });
       return;
     }
     noteHeld(sessionID);
@@ -238,11 +286,13 @@ export function createLoadedMessages({
     if (joined === undefined && held.length > 0 && !isApart(sessionID, held)) {
       // The user scrolled up to the loaded messages, so opencode holds the messages of the gap.
       requests.delete(sessionID);
-      setHistory(sessionID, { ...history, state: stateAt(history.cursor), newer: NO_MESSAGES });
+      setHistory(sessionID, { ...history, state: stateAt(history), newer: NO_MESSAGES });
       return;
     }
     if (joined === undefined) {
-      setHistory(sessionID, { ...history, newer: pages.messages });
+      // After a failed request, `newer` can have messages from before the new pages.
+      const newer = [...olderThanHeld(history.newer, pages.messages), ...pages.messages];
+      setHistory(sessionID, { ...history, newer });
       await loadNewest(sessionID, request, pages);
       return;
     }
@@ -260,9 +310,11 @@ export function createLoadedMessages({
   const closeGap = (sessionID: string, whenDropped: WhenDropped): void => {
     const history = historyOf(sessionID);
     const canStart =
-      history.state === 'complete' || (history.state === 'partial' && history.oldest !== undefined);
+      history.state === 'complete' ||
+      history.state === 'failed' ||
+      (history.state === 'partial' && history.oldest !== undefined);
     const held = deliveredMessages(data.session, sessionID);
-    if (!canStart) {
+    if (!canStart || mustWait(sessionID, held)) {
       return;
     }
     const isDropped = held.length === 0 && whenDropped === 'load' && hasNext(sessionID);
@@ -306,6 +358,10 @@ export function createLoadedMessages({
       }
     }),
     data.on('session.revert.committed', ({ data: { sessionID, to } }) => {
+      if (failedAt.has(sessionID)) {
+        // opencode removed messages, but it did not drop the others.
+        failedAt.set(sessionID, undefined);
+      }
       const held = heldBefore.get(sessionID);
       if (held === undefined) {
         return;
@@ -318,7 +374,7 @@ export function createLoadedMessages({
       let history = historyOf(sessionID);
       if (request?.closesGap === true) {
         // The revert removed the gap.
-        history = { ...history, state: stateAt(history.cursor) };
+        history = { ...history, state: stateAt(history) };
       } else if (request !== undefined && history.cursor === undefined) {
         request.removals = [...request.removals, removal];
         return;
