@@ -127,4 +127,82 @@ describe('ListRow', () => {
     expect((await d.frame())[2]).toBe('  ★  build the full p… 10m 12s');
     d.destroy();
   });
+
+  test('draws 3 details complete, each in its color, and cuts the end of the name', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'issue_search', color: base }}
+          detail={[
+            { text: '@dev', color: muted },
+            { text: '1 failed', color: feedback.error.base },
+            { text: '×3', color: accent },
+          ]}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  issue… @dev  1 failed  ×3');
+    expect([d.fg(2, 12), d.fg(2, 18), d.fg(2, 28)]).toEqual([muted, feedback.error.base, accent]);
+    d.destroy();
+  });
+
+  test('gives no column to an empty text between the details', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'search_issues', color: base }}
+          detail={[
+            { text: '', color: muted },
+            { text: 'failed', color: feedback.error.base },
+            { text: '', color: muted },
+            { text: '+', color: muted },
+            { text: '', color: muted },
+          ]}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  search_issues   failed  +');
+    d.destroy();
+  });
+
+  test('gives its full width to the name when each detail is empty', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'a server with 25 columns.', color: base }}
+          detail={[
+            { text: '', color: muted },
+            { text: '', color: muted },
+          ]}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  a server with 25 columns.');
+    d.destroy();
+  });
+
+  test('starts at its left edge with no mark, and keeps the indent of the Sidebar plugin', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <>
+          <ListRow name={{ text: 'a tool with 28 columns......', color: muted }} />
+          <box width="100%" paddingLeft={3}>
+            <ListRow
+              name={{ text: 'a tool with a long name', color: muted }}
+              detail={{ text: '×3', color: accent }}
+            />
+          </box>
+        </>
+      )),
+    ]);
+    expect((await d.frame()).slice(2)).toEqual([
+      '  a tool with 28 columns......',
+      '     a tool with a long na… ×3',
+    ]);
+    expect([d.fg(2, 2), d.fg(3, 5), d.fg(3, 28)]).toEqual([muted, muted, accent]);
+    d.destroy();
+  });
 });

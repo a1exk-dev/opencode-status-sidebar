@@ -24,6 +24,11 @@ export type CountedSession = {
   readonly running: boolean;
 };
 
+// The agent of a subagent at the time `created`: the agent of the newest call that started before. When the clocks disagree,
+// each call can be later, and the first call then counts. The current session has no agent.
+export const agentAt = (calls: CountedSession['calls'], created: number): string | undefined =>
+  (calls.findLast((call) => call.created <= created) ?? calls[0])?.agent;
+
 function subagentCall(part: ToolCall): ReadonlyArray<SubagentCall> {
   const call = readCall('subagent', part);
   const sessionID = call?.metadata('sessionID');

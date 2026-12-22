@@ -3,6 +3,7 @@ import { isText } from '../../is-text.ts';
 import { folderIn } from '../../skill-text.ts';
 import { readCall } from '../../tool-calls.ts';
 import type { CountedSession } from '../counted-sessions.ts';
+import { agentAt } from '../counted-sessions.ts';
 import { idsOfAddress } from './mcp-address.ts';
 import { idOfAddress } from './skill-source.ts';
 
@@ -106,11 +107,6 @@ function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<
       return [];
   }
 }
-
-// The agent of a subagent at the time `created`: the agent of the newest call that started before. When the clocks disagree,
-// each call can be later, and the first call then counts.
-const agentAt = (calls: CountedSession['calls'], created: number): string | undefined =>
-  (calls.findLast((call) => call.created <= created) ?? calls[0])?.agent;
 
 const loadsOf = ({ calls, messages, running }: CountedSession): ReadonlyArray<Load> =>
   messages.flatMap((message) =>

@@ -1,4 +1,5 @@
 import type { OpencodeFolders } from '../../opencode-folders.ts';
+import { namesBelow, namesOf } from '../folder-names.ts';
 
 // Where a skill comes from. `configured` is a path in the `skills` setting of opencode, or a different folder.
 export type SourceKind = 'user' | 'project' | 'built-in' | 'mcp' | 'configured' | 'url';
@@ -18,20 +19,6 @@ const AGENT_FOLDERS: ReadonlySet<string | undefined> = new Set(['.claude', '.age
 // The ID in an address `skill://<id>` or `skill://<id>/<file>`. It is undefined for a path on the disk.
 export const idOfAddress = (path: string): string | undefined =>
   path.startsWith(URI) ? path.slice(URI.length).split('/')[0] : undefined;
-
-// The folder names of a path. The separators of Windows also count.
-const namesOf = (path: string): ReadonlyArray<string> =>
-  path.split(/[/\\]/).filter((name) => name !== '');
-
-// The names of `path` after `folder`, or undefined when `path` is not in `folder`. It compares full names, so `/a/bc` is not
-// in `/a/b`.
-function namesBelow(path: string, folder: string): ReadonlyArray<string> | undefined {
-  const names = namesOf(path);
-  const parents = namesOf(folder);
-  return parents.every((name, index) => names[index] === name)
-    ? names.slice(parents.length)
-    : undefined;
-}
 
 // opencode writes the separators in a server name in their URL form, because an ID cannot have a separator. Other `%` signs
 // are a part of the name.
