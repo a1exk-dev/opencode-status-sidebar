@@ -45,7 +45,7 @@ type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>
 type Servers = ReadonlyMap<string, string>;
 
 // opencode makes the same replacement for the names of the tools.
-const namespaceOf = (server: string): string => server.replaceAll(/[^a-zA-Z0-9_-]/g, '_');
+export const namespaceOf = (server: string): string => server.replaceAll(/[^a-zA-Z0-9_-]/g, '_');
 
 function byNamespace(servers: ReadonlyArray<McpServer>): Servers {
   const names = new Map<string, string>();

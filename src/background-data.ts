@@ -10,6 +10,8 @@ import type { StreamedText } from './streamed-text.ts';
 import { countStreamedText } from './streamed-text.ts';
 import type { TodoToolState } from './todo-tool.ts';
 import { createTodoTool } from './todo-tool.ts';
+import type { ToolCounts } from './tool-counts.ts';
+import { createToolCounts } from './tool-counts.ts';
 
 // The data that the Plugin collects for all sessions, also while the Sidebar is hidden.
 export type BackgroundData = {
@@ -18,6 +20,7 @@ export type BackgroundData = {
   readonly todoTool: Omit<FolderAnswers<TodoToolState>, 'stop'>;
   readonly serverFolders: Omit<FolderAnswers<OpencodeFolders>, 'stop'>;
   readonly mcpConfig: Omit<FolderAnswers<McpConfigPaths>, 'stop'>;
+  readonly toolCounts: Omit<FolderAnswers<ToolCounts>, 'stop'>;
 };
 
 // Collects the data until `stop`.
@@ -31,18 +34,21 @@ export function collectBackgroundData(
   const todoTool = createTodoTool(host);
   const serverFolders = createServerFolders(host);
   const mcpConfig = createMcpConfig(host);
+  const toolCounts = createToolCounts(host);
   return {
     streamed,
     loaded,
     todoTool,
     serverFolders,
     mcpConfig,
+    toolCounts,
     stop: releaseAll([
       streamed.stop,
       loaded.stop,
       todoTool.stop,
       serverFolders.stop,
       mcpConfig.stop,
+      toolCounts.stop,
     ]),
   };
 }

@@ -21,15 +21,17 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
-This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 2 answers:
+This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 3 answers:
 
 - If the `todowrite` tool is on. `Todo` uses this answer.
 - The home, config, and cache folders of the opencode server. `Skills` and `MCP` use these folders to find the source of each skill and of each MCP server.
+- The number of tools of each MCP server. `MCP` shows this tool count in the list of the servers that are not used.
 
-opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 2 limits:
+opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 3 limits:
 
 - `Todo` cannot tell you that the tool is off.
 - `Skills` and `MCP` use the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
+- `MCP` does not show the tool count of a server.
 
 ### Remote server
 
@@ -224,12 +226,12 @@ The last row gives the number of the servers that your session does not use. It 
 
 ```text
   3 not used                        −
-  󰗡  linear                   project
+  󰗡  linear        project · 23 tools
   󰍷  sentry                user · off
   󰍷  slack               config · off
 ```
 
-The text at the right tells which config file has the server:
+The first text at the right is the source of the server. It tells which config file has the server:
 
 | Text      | Where the config file is                                                                 |
 | --------- | ---------------------------------------------------------------------------------------- |
@@ -238,7 +240,9 @@ The text at the right tells which config file has the server:
 | `config`  | In a different folder                                                                    |
 | No text   | The Plugin does not know the file, for example for a server from an environment variable |
 
-When more than 1 config file has the server, the text is for the file that opencode uses last. `off` shows that the server is disabled. The list starts closed after a restart, after you fold `MCP`, and after you change the session tab.
+When more than 1 config file has the server, the text is for the file that opencode uses last. The list starts closed after a restart, after you fold `MCP`, and after you change the session tab.
+
+The second text is the tool count: how many tools a connected server gives the agent. Thus you find a server that adds many tools with no use. A disabled server shows `off` and no tool count. opencode adds the tools a short time after the connection, so a new server can show `0 tools` for approximately 1 second. Until the server part gives the tool count, and with the Plugin only in `cli.json`, only the source shows.
 
 The Plugin reads the opencode config only for the server names and the file paths. It keeps no other value of the config, for example no secret in `environment` or `headers`.
 

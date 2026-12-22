@@ -16,6 +16,7 @@ import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
+import type { ToolCounts } from './tool-counts.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -46,8 +47,8 @@ export type SubagentWork = SessionWork & {
   readonly follow: (newestCall: () => number) => void;
 };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`
-// and `subagent`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
+// `subagent`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
@@ -71,6 +72,11 @@ export type SessionData = SessionWork & {
   // The path of the config document of each MCP server, by server name. It is undefined until opencode gives the config, and
   // after a failed request.
   readonly mcpConfigPaths: () => McpConfigPaths | undefined;
+  // The number of tools in each namespace of the session location. It is undefined until the server part tells it, and after a
+  // failed call.
+  readonly toolCounts: () => ToolCounts | undefined;
+  // Asks the server part again for the tool counts. The previous counts stay until the answer arrives.
+  readonly askToolCounts: () => void;
   // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
   // of the TUI process.
   readonly folders: () => OpencodeFolders;
@@ -112,9 +118,10 @@ function createLocationList<Item>(
 }
 
 export function createSessionData(
-  { data, ui, background: { streamed, loaded, todoTool, serverFolders, mcpConfig } }: SessionSource,
+  { data, ui, background }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
+  const { streamed, loaded, todoTool, serverFolders, mcpConfig, toolCounts } = background;
   const models = createLocationList(data.location.model, location);
   const skills = createLocationList(data.location.skill, location);
   const mcpServers = createLocationList(data.location.mcp.server, location);
@@ -126,6 +133,7 @@ export function createSessionData(
       todoTool.load(current.directory);
       serverFolders.load(current.directory);
       mcpConfig.load(current.directory);
+      toolCounts.load(current.directory);
     }
   });
   const workOf = (id: () => string): SessionWork => ({
@@ -163,6 +171,12 @@ export function createSessionData(
       const current = location();
       return current && mcpConfig.value(current.directory);
     },
+    toolCounts: () => {
+      const current = location();
+      return current && toolCounts.value(current.directory);
+    },
+    // The effect above then loads the answer for the session location.
+    askToolCounts: toolCounts.expire,
     folders: () => {
       const current = location();
       return (current && serverFolders.value(current.directory)) ?? ownFolders;

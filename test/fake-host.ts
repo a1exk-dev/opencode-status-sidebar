@@ -14,7 +14,7 @@ import type {
   StreamEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
-import type { FoldersAnswer, TodowriteAnswer } from '../src/rpc.ts';
+import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
@@ -61,6 +61,8 @@ type FakeHostInput = {
   readonly askTodoTool?: (directory: string) => Promise<TodowriteAnswer>;
   // Answers the RPC method for the folders of the server. The default is a failed call, as with the Plugin only in `cli.json`.
   readonly askFolders?: (directory: string) => Promise<FoldersAnswer>;
+  // Answers the RPC method for the tool counts. The default is a failed call, as with the Plugin only in `cli.json`.
+  readonly askToolCounts?: (directory: string) => Promise<ToolCountsAnswer>;
   // Gives the project of a folder. The default is a main checkout.
   readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
@@ -124,6 +126,7 @@ export function fakeHost({
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
+  askToolCounts = () => Promise.reject(new Error('RPC is unavailable')),
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
 }: FakeHostInput = {}): {
   host: Host;
@@ -212,6 +215,7 @@ export function fakeHost({
       rpc: () => ({
         todowrite: (_input, { location }) => askTodoTool(location.directory),
         folders: (_input, { location }) => askFolders(location.directory),
+        toolCounts: (_input, { location }) => askToolCounts(location.directory),
       }),
     },
     ui: {

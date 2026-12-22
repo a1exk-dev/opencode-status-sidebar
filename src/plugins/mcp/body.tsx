@@ -9,7 +9,11 @@ import type { ServerList, UsedServer } from './server-list.ts';
 
 // The used servers, or a text when there is no used server. An absent server list does not tell that there is no server. The
 // other servers are in a closed list below them.
-export function Body(props: { readonly list: ServerList }): JSX.Element {
+export function Body(props: {
+  readonly list: ServerList;
+  // Runs each time the user opens the list of the other servers.
+  readonly onOpenOthers: () => void;
+}): JSX.Element {
   const parts = useParts();
   // The names of the open servers. Each server starts folded, and the Plugin does not store this state.
   const [openNames, setOpenNames] = createSignal<ReadonlySet<string>>(new Set());
@@ -44,7 +48,11 @@ export function Body(props: { readonly list: ServerList }): JSX.Element {
           {props.list.total === 0 ? 'no MCP servers' : 'no calls yet'}
         </text>
       )}
-      <ClosedList text={`${props.list.others.length} not used`} each={props.list.others}>
+      <ClosedList
+        text={`${props.list.others.length} not used`}
+        each={props.list.others}
+        onOpen={props.onOpenOthers}
+      >
         {(server): JSX.Element => <OtherServerRow server={server} />}
       </ClosedList>
     </>

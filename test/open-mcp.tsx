@@ -1,4 +1,4 @@
-import type { McpServer, SessionMessage } from '../src/host.ts';
+import type { ConfigEntry, McpServer, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -42,6 +42,16 @@ export const innerRow = (name: string, detail = ''): string =>
 // The row that opens the list of the servers that are not used, below a blank row.
 export const notUsedRow = (count: number, sign: '+' | '−' = '+'): string =>
   `  ${`${count} not used`.padEnd(WIDTH - 3)}${sign}`;
+
+// A server that is not used. The text at its right goes to the right edge.
+export const otherRow = (glyph: string, name: string, detail = ''): string =>
+  `  ${glyph}  ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`.trimEnd();
+
+// A config document with the servers.
+export const config = (path: string | undefined, ...names: ReadonlyArray<string>): ConfigEntry => ({
+  ...(path !== undefined && { path }),
+  info: { mcp: { servers: Object.fromEntries(names.map((name) => [name, {}])) } },
+});
 
 export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;

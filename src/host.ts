@@ -1,5 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import type { FoldersAnswer, StatusRpc, TodowriteAnswer } from './rpc.ts';
+import type { FoldersAnswer, StatusRpc, TodowriteAnswer, ToolCountsAnswer } from './rpc.ts';
 import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
@@ -201,6 +201,7 @@ export type Host = {
     readonly rpc: (definition: typeof StatusRpc) => {
       readonly todowrite: RpcMethod<TodowriteAnswer>;
       readonly folders: RpcMethod<FoldersAnswer>;
+      readonly toolCounts: RpcMethod<ToolCountsAnswer>;
     };
   };
 };

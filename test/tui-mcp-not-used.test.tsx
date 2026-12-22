@@ -8,8 +8,10 @@ import { heldBack } from './held-back.ts';
 import { executed } from './mcp-calls.ts';
 import {
   APP,
+  config,
   NO_CALLS,
   notUsedRow,
+  otherRow,
   server,
   serverRow,
   servers,
@@ -32,10 +34,6 @@ const draw = async (fake: FakeHost, sessionID?: () => string): Promise<Screen> =
     }),
     'MCP',
   );
-
-// A server that is not used. The text at its right goes to the right edge.
-const otherRow = (glyph: string, name: string, detail = ''): string =>
-  `  ${glyph}  ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`.trimEnd();
 
 const drawServers = async (
   list: () => ReadonlyArray<McpServer>,
@@ -140,12 +138,6 @@ describe('the servers that are not used', () => {
     expect((await screen.frame()).slice(4)).toEqual([notUsedRow(1, '+')]);
     screen.destroy();
   });
-});
-
-// A config document with the servers.
-const config = (path: string | undefined, ...names: ReadonlyArray<string>): ConfigEntry => ({
-  ...(path !== undefined && { path }),
-  info: { mcp: { servers: Object.fromEntries(names.map((name) => [name, {}])) } },
 });
 
 const USER_CONFIG = `${HOME}/.config/opencode/opencode.json`;

@@ -24,7 +24,7 @@ export function mcpPlugin(session: SessionData): SidebarPlugin {
       return (
         // Each session gets its own body, so its list starts closed.
         <Show when={session.sessionID()} keyed>
-          <Body list={list()} />
+          <Body list={list()} onOpenOthers={session.askToolCounts} />
         </Show>
       );
     },

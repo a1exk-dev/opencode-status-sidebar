@@ -36,6 +36,19 @@ export const StatusRpc = Rpc.define({
         additionalProperties: false,
       },
     },
+    // Gives the number of tools for each namespace in the tool list of a location. opencode puts the tools of each MCP server in
+    // a namespace. The answer has no tool name.
+    toolCounts: {
+      input: { type: 'object', additionalProperties: false },
+      output: {
+        type: 'object',
+        properties: {
+          counts: { type: 'object', additionalProperties: { type: 'integer', minimum: 1 } },
+        },
+        required: ['counts'],
+        additionalProperties: false,
+      },
+    },
   },
   events: {},
 });
@@ -43,3 +56,4 @@ export const StatusRpc = Rpc.define({
 // The answers as the TUI part gets them. A JSON Schema gives no type, so the TUI part must examine each value.
 export type TodowriteAnswer = Rpc.Output<(typeof StatusRpc)['methods']['todowrite']['output']>;
 export type FoldersAnswer = Rpc.Output<(typeof StatusRpc)['methods']['folders']['output']>;
+export type ToolCountsAnswer = Rpc.Output<(typeof StatusRpc)['methods']['toolCounts']['output']>;

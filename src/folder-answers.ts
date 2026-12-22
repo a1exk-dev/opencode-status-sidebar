@@ -10,6 +10,8 @@ export type FolderAnswers<Value> = {
   // A Solid reader gets the value when it arrives. A new request keeps the previous value until its answer arrives. The value is
   // undefined before the first answer, after a failed call, and after an answer of an incorrect form.
   readonly value: (directory: string) => Value | undefined;
+  // Tells that each answer can be different now, as a change event does.
+  readonly expire: () => void;
   readonly stop: () => void;
 };
 
@@ -27,8 +29,11 @@ export function createFolderAnswers<Answer, Value>({
   readonly read: (answer: Answer) => Value | undefined;
 }): FolderAnswers<Value> {
   const [values, setValues] = createSignal<ReadonlyMap<string, Value | undefined>>(new Map());
-  // The number of change events. An event does not tell all folders that it changes, so it applies to each folder.
+  // The number of changes. An event does not tell all folders that it changes, so it applies to each folder.
   const [changes, setChanges] = createSignal(0);
+  const expire = (): void => {
+    setChanges((count) => count + 1);
+  };
   // The value of `changes` at the last request for each folder.
   const asked = new Map<string, number>();
   const request = async (directory: string, change: number): Promise<void> => {
@@ -47,12 +52,7 @@ export function createFolderAnswers<Answer, Value>({
       }
     },
     value: (directory) => values().get(directory),
-    stop: releaseAll(
-      changeEvents.map((type) =>
-        data.on(type, () => {
-          setChanges((count) => count + 1);
-        }),
-      ),
-    ),
+    expire,
+    stop: releaseAll(changeEvents.map((type) => data.on(type, expire))),
   };
 }

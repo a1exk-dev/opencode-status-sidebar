@@ -6,16 +6,31 @@ import type { SidebarTheme } from '../../theme.ts';
 import type { OtherServer } from './server-list.ts';
 import { STATE_TEXTS, stateMark } from './server-states.ts';
 
-// The parts at the right, for example `user · off`. `·` shows only between 2 parts.
-function detailsOf({ source, state }: OtherServer, { text }: SidebarTheme): ReadonlyArray<Label> {
-  const last: ReadonlyArray<Label> =
-    state === 'disabled' ? [{ text: STATE_TEXTS.disabled, color: text.faint }] : [];
+// `off` for a disabled server, or the tool count. The agent gets no tool of a disabled server.
+function lastPartOf(
+  { state, toolCount }: OtherServer,
+  { text }: SidebarTheme,
+): ReadonlyArray<Label> {
+  if (state === 'disabled') {
+    return [{ text: STATE_TEXTS.disabled, color: text.faint }];
+  }
+  return toolCount === undefined
+    ? []
+    : [{ text: toolCount === 1 ? '1 tool' : `${toolCount} tools`, color: text.muted }];
+}
+
+// The parts at the right, for example `project · 23 tools`. `·` shows only between 2 parts.
+function detailsOf(server: OtherServer, theme: SidebarTheme): ReadonlyArray<Label> {
+  const { source } = server;
+  const { text } = theme;
+  const last = lastPartOf(server, theme);
   return source === undefined
     ? last
     : [{ text: last.length > 0 ? `${source} ·` : source, color: text.muted }, ...last];
 }
 
-// A server that is not used: the mark of its state, its name in the muted color, and the source of its config.
+// A server that is not used: the mark of its state, its name in the muted color, the source of its config, and its tool
+// count.
 export function OtherServerRow(props: { readonly server: OtherServer }): JSX.Element {
   const parts = useParts();
   return (

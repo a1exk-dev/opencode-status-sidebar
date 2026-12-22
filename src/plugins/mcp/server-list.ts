@@ -2,7 +2,7 @@ import type { McpServer } from '../../host.ts';
 import type { SessionData } from '../../session-data.ts';
 import { beforeRevert } from '../before-revert.ts';
 import type { ServerCalls } from './server-calls.ts';
-import { serverCalls } from './server-calls.ts';
+import { namespaceOf, serverCalls } from './server-calls.ts';
 import type { ServerSource } from './server-source.ts';
 import { serverSource } from './server-source.ts';
 
@@ -23,6 +23,8 @@ export type OtherServer = {
   readonly state: ServerState;
   // It is undefined while the Plugin does not know the config document of the server.
   readonly source: ServerSource | undefined;
+  // The number of tools that the server gives the agent. It is undefined while the Plugin does not know it.
+  readonly toolCount: number | undefined;
 };
 
 export type ServerList = {
@@ -74,12 +76,15 @@ export function readServerList(session: SessionData): ServerList {
     .toSorted((a, b) => groupOf(a) - groupOf(b) || a.name.localeCompare(b.name));
   const paths = session.mcpConfigPaths();
   const folders = { config: session.folders().config, session: session.directory() };
+  const toolCounts = session.toolCounts();
   const others = all
     .filter((server) => !isUsed(server))
     .map(({ name, state }): OtherServer => ({
       name,
       state,
       source: serverSource(paths?.get(name), folders),
+      // The server part gives no entry for a namespace with no tool.
+      toolCount: toolCounts && (toolCounts.get(namespaceOf(name)) ?? 0),
     }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
   return {
