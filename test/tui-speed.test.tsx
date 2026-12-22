@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import { heldBackRequests } from './held-back-requests.ts';
 import type { Tokens } from './messages.ts';
 import { assistant, idle, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -577,32 +578,6 @@ const rising = (low: number, high: number): ReadonlyArray<string> => [
   chartRow('▁█', `${low}`),
 ];
 
-type LoadMessages = NonNullable<NonNullable<Parameters<typeof fakeHost>[0]>['loadMessages']>;
-type Answer = Awaited<ReturnType<LoadMessages>>;
-
-// The requests for the messages of a session. A test gives each answer when it wants.
-function heldBackRequests(): {
-  readonly loadMessages: LoadMessages;
-  readonly inputs: Array<Parameters<LoadMessages>[0]>;
-  // Answers a request with messages from old to new. The server gives the newest message first.
-  readonly answer: (index: number, messages: ReadonlyArray<SessionMessage>) => void;
-  readonly fail: (index: number) => void;
-} {
-  const inputs: Array<Parameters<LoadMessages>[0]> = [];
-  const requests: Array<PromiseWithResolvers<Answer>> = [];
-  return {
-    inputs,
-    loadMessages: (input) => {
-      const request = Promise.withResolvers<Answer>();
-      inputs.push(input);
-      requests.push(request);
-      return request.promise;
-    },
-    answer: (index, messages) => requests[index]?.resolve({ data: messages.toReversed() }),
-    fail: (index) => requests[index]?.reject(new Error('The server does not answer.')),
-  };
-}
-
 type Resumed = {
   readonly screen: Screen;
   readonly fake: ReturnType<typeof fakeHost>;
@@ -876,6 +851,40 @@ describe('the older turns after a resume', () => {
     screen.destroy();
   });
 
+  // `Todo` finds no list in these sessions, so the Plugin also loads the second page.
+  const FILLER = Array.from({ length: 200 }, (_, index) => user(`msg_filler_${index}`));
+
+  test('adds the turns of the second page, also when opencode holds a part of that page', async () => {
+    const all = [...turns([30, 10]), ...FILLER, ...turn(20, 2)];
+    const { screen, requests, setHeld } = await openResumed(all.slice(-3));
+    await screen.frame();
+    requests.answer(0, all);
+    expect(await chart(screen)).toEqual([]);
+    requests.answer(1, all);
+    const bars = [chartRow('█', '30'), chartRow('█ ▅'), chartRow('█▁█', '10')];
+    expect(await chart(screen)).toEqual(bars);
+    // The user scrolled up to the second turn.
+    setHeld(all.slice(3));
+    expect(await chart(screen)).toEqual(bars);
+    screen.destroy();
+  });
+
+  test('shows a maximum of 30 turns from 2 pages', async () => {
+    const older = turns(Array.from({ length: 40 }, () => 10));
+    const all = [...older, ...FILLER, ...turn(20, 40)];
+    const { screen, requests } = await openResumed(all.slice(-3));
+    await screen.frame();
+    requests.answer(0, all);
+    await screen.frame();
+    requests.answer(1, all);
+    expect(await chart(screen)).toEqual([
+      chartRow(`${' '.repeat(29)}█`, '20'),
+      chartRow(`${' '.repeat(29)}█`),
+      chartRow(`${'▁'.repeat(29)}█`, '10'),
+    ]);
+    screen.destroy();
+  });
+
   test('does not change Context', async () => {
     const [revert, setRevert] = createSignal<string>();
     const requests = heldBackRequests();
@@ -887,7 +896,10 @@ describe('the older turns after a resume', () => {
     const sidebar = await openSidebar(fake, fakeGit().git, { width: 37 });
     const context = onlyPlugin(sidebar, 'Context');
     const before = await context.frame();
-    requests.answer(0, [...turns([10, 20]), user('msg_new')]);
+    const all = [...turns([10, 20]), ...FILLER, user('msg_new')];
+    requests.answer(0, all);
+    expect(await context.frame()).toEqual(before);
+    requests.answer(1, all);
     expect(await context.frame()).toEqual(before);
     expect(await chart(onlyPlugin(sidebar, 'Speed'))).toEqual(rising(10, 20));
     setRevert('msg_user_1');
