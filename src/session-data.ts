@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
+import type { FolderAnswers } from './folder-answers.ts';
 import type { HistoryState } from './history/history.ts';
 import type {
   Host,
@@ -117,25 +118,37 @@ function createLocationList<Item>(
   return () => listOf(location());
 }
 
+// Gives the answer for the folder of the session location, and asks for it when the Plugin does not have it.
+function createLocationAnswer<Value>(
+  { load, value }: Pick<FolderAnswers<Value>, 'load' | 'value'>,
+  location: CurrentSession['location'],
+): () => Value | undefined {
+  createEffect(() => {
+    const current = location();
+    if (current !== undefined) {
+      load(current.directory);
+    }
+  });
+  return () => {
+    const current = location();
+    return current && value(current.directory);
+  };
+}
+
 export function createSessionData(
   { data, ui, background }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
-  const { streamed, loaded, todoTool, serverFolders, mcpConfig, toolCounts } = background;
+  const { streamed, loaded } = background;
   const models = createLocationList(data.location.model, location);
   const skills = createLocationList(data.location.skill, location);
   const mcpServers = createLocationList(data.location.mcp.server, location);
   const ownFolders = opencodeFolders(process.env, homedir());
   createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
-  createEffect(() => {
-    const current = location();
-    if (current !== undefined) {
-      todoTool.load(current.directory);
-      serverFolders.load(current.directory);
-      mcpConfig.load(current.directory);
-      toolCounts.load(current.directory);
-    }
-  });
+  const todoTool = createLocationAnswer(background.todoTool, location);
+  const serverFolders = createLocationAnswer(background.serverFolders, location);
+  const mcpConfigPaths = createLocationAnswer(background.mcpConfig, location);
+  const toolCounts = createLocationAnswer(background.toolCounts, location);
   const workOf = (id: () => string): SessionWork => ({
     messages: () => deliveredMessages(data.session, id()),
     olderMessages: () => loaded.list(id()),
@@ -160,26 +173,14 @@ export function createSessionData(
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
       return selected && { id: selected.modelID, providerID: selected.providerID };
     },
-    todoTool: () => {
-      const current = location();
-      return (current && todoTool.value(current.directory)) ?? 'unknown';
-    },
+    todoTool: () => todoTool() ?? 'unknown',
     directory: () => location()?.directory,
     skills,
     mcpServers,
-    mcpConfigPaths: () => {
-      const current = location();
-      return current && mcpConfig.value(current.directory);
-    },
-    toolCounts: () => {
-      const current = location();
-      return current && toolCounts.value(current.directory);
-    },
-    // The effect above then loads the answer for the session location.
-    askToolCounts: toolCounts.expire,
-    folders: () => {
-      const current = location();
-      return (current && serverFolders.value(current.directory)) ?? ownFolders;
-    },
+    mcpConfigPaths,
+    toolCounts,
+    // The effect of `createLocationAnswer` then loads the answer for the session location.
+    askToolCounts: background.toolCounts.expire,
+    folders: () => serverFolders() ?? ownFolders,
   };
 }
