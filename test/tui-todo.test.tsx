@@ -236,7 +236,12 @@ describe('the Sidebar plugin Todo', () => {
       ...listMessages(EXAMPLE),
       callReply('msg_2', todoCall(items(4, 'pending')), todoCall(items(5, 'pending'))),
       user('msg_3'),
-      callReply('msg_4', { type: 'tool', name: 'read', state: { status: 'completed', input: {} } }),
+      callReply('msg_4', {
+        type: 'tool',
+        name: 'read',
+        time: { created: 0 },
+        state: { status: 'completed', input: {} },
+      }),
     ]);
     expect((await screen.frame())[0]).toBe('▼ Todo:                           0/5');
     screen.destroy();
@@ -297,7 +302,7 @@ describe('the Sidebar plugin Todo', () => {
     async (sidebarMode) => {
       const fake = fakeHost({ options: { sidebarMode } });
       const screen = await openSidebar(fake, fakeGit().git, { width: 37 });
-      expect((await screen.frame()).slice(9)).toEqual([
+      expect((await screen.frame()).slice(9, 18)).toEqual([
         '▼ Speed:',
         '',
         '  –                –                –',

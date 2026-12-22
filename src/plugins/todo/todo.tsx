@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
-import type { SessionMessage } from '../../host.ts';
 import { useParts } from '../../parts/context.ts';
 import { onLeftClick } from '../../parts/left-click.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
@@ -10,6 +9,7 @@ import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import { beforeRevert } from '../before-revert.ts';
+import { knownMessages } from '../known-messages.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
 import { OpenList } from './open-list.tsx';
@@ -18,12 +18,6 @@ import type { Status, TodoItem } from './todo-list.ts';
 import { newestTodoList } from './todo-list.ts';
 
 const NO_ITEMS: ReadonlyArray<TodoItem> = [];
-
-// All messages that the Plugin knows, from old to new, also the reverted messages.
-const knownMessages = (session: SessionData): ReadonlyArray<SessionMessage> => [
-  ...session.olderMessages(),
-  ...session.messages(),
-];
 
 // Gives the current todo list, or undefined when the messages have no list. A cleared list has no items. While the
 // messages have no list, `createList` loads older messages.

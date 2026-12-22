@@ -1,9 +1,12 @@
+import { homedir } from 'node:os';
 import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
-import type { Host, Location, Model, SessionMessage } from './host.ts';
+import type { Host, Location, LocationList, Model, SessionMessage, Skill } from './host.ts';
 import type { HistoryState } from './loaded-messages.ts';
 import { olderThanHeld } from './loaded-messages.ts';
+import type { OpencodeFolders } from './opencode-folders.ts';
+import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
@@ -37,6 +40,13 @@ export type SessionData = {
   readonly selectedModel: () => ModelRef | undefined;
   // The state of the `todowrite` tool in the session location.
   readonly todoTool: () => TodoToolState;
+  // The session folder. It is undefined when opencode does not have the session.
+  readonly directory: () => string | undefined;
+  // The skills that opencode offers in the session location. It is undefined until opencode loads the list, and after a failed
+  // request.
+  readonly skills: () => ReadonlyArray<Skill> | undefined;
+  // The folders in which opencode finds the skills of the user.
+  readonly folders: () => OpencodeFolders;
 };
 
 type SessionSource = {
@@ -51,24 +61,36 @@ type CurrentSession = {
   readonly location: () => Location | undefined;
 };
 
+// Gives the list of the session location. opencode loads a list only for the locations that it uses, so the Plugin asks for a
+// list that is not there. After a failed request, the list stays undefined.
+function createLocationList<Item>(
+  { list, sync }: LocationList<Item>,
+  location: CurrentSession['location'],
+): () => ReadonlyArray<Item> | undefined {
+  const listOf = (current: Location | undefined): ReadonlyArray<Item> | undefined =>
+    current === undefined ? undefined : list(current);
+  // This is the session location while it has no list.
+  const missing = createMemo(() => {
+    const current = location();
+    return listOf(current) === undefined ? current : undefined;
+  });
+  createEffect(
+    on(missing, (current) => {
+      if (current !== undefined) {
+        sync(current).catch(() => undefined);
+      }
+    }),
+  );
+  return () => listOf(location());
+}
+
 export function createSessionData(
   { data, ui, background: { streamed, loaded, todoTool } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
-  const modelList = data.location.model;
-  // opencode loads the list only for the locations that it uses. This is the session location while it has no list.
-  const locationWithNoList = createMemo(() => {
-    const current = location();
-    return current !== undefined && modelList.list(current) === undefined ? current : undefined;
-  });
-  createEffect(
-    on(locationWithNoList, (missing) => {
-      if (missing !== undefined) {
-        // After a failed request, the list stays empty.
-        modelList.sync(missing).catch(() => undefined);
-      }
-    }),
-  );
+  const models = createLocationList(data.location.model, location);
+  const skills = createLocationList(data.location.skill, location);
+  const ownFolders = opencodeFolders(process.env, homedir());
   createEffect(on(sessionID, loaded.load));
   createEffect(() => {
     const current = location();
@@ -88,10 +110,7 @@ export function createSessionData(
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     running: () => data.session.status(sessionID()) === 'running',
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
-    models: () => {
-      const current = location();
-      return (current === undefined ? undefined : modelList.list(current)) ?? [];
-    },
+    models: () => models() ?? [],
     selectedModel: () => {
       const selected = ui.model.current();
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
@@ -101,5 +120,9 @@ export function createSessionData(
       const current = location();
       return current === undefined ? 'unknown' : todoTool.state(current.directory);
     },
+    directory: () => location()?.directory,
+    skills,
+    // The TUI process and the opencode server can have different folders. The sources are then not always correct.
+    folders: () => ownFolders,
   };
 }

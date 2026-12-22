@@ -44,6 +44,7 @@
 - Add the full list to `Todo`. A left click on the body opens it with 1 row for each item, and the next left click closes it. The list strikes through the cancelled items ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the last todo list of a resumed session to `Todo`, also when the list is older than the newest 200 messages. The chart of `Speed` can then show older turns ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the text `todowrite is off` to `Todo` for a session with no list while the `todowrite` tool of opencode is off. The package gets the export `./server` for this text ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `Skills` below `Todo`, with 1 row for each skill that the session used, the newest first. An icon and a text show the source of the skill, and the title row shows the used skills and all skills (Aliaksandr Katkou)
 
 ### Removed
 

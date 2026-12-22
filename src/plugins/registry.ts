@@ -1,6 +1,7 @@
 import type { SessionData } from '../session-data.ts';
 import { contextPlugin } from './context/context.tsx';
 import type { SidebarPlugin } from './plugin.ts';
+import { skillsPlugin } from './skills/skills.tsx';
 import { speedPlugin } from './speed/speed.tsx';
 import { todoPlugin } from './todo/todo.tsx';
 
@@ -9,4 +10,5 @@ export const builtinPlugins = (session: SessionData): ReadonlyArray<SidebarPlugi
   contextPlugin(session),
   speedPlugin(session),
   todoPlugin(session),
+  skillsPlugin(session),
 ];

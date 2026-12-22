@@ -7,6 +7,7 @@ import type {
   Model,
   RevertEvent,
   SessionMessage,
+  Skill,
   StagedRevertEvent,
   StreamEvent,
 } from '../src/host.ts';
@@ -42,6 +43,10 @@ type FakeHostInput = {
   readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
   // Loads the model list of a location.
   readonly syncModels?: Host['data']['location']['model']['sync'];
+  // The skill list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
+  readonly skills?: () => Readonly<Record<string, ReadonlyArray<Skill> | undefined>>;
+  // Loads the skill list of a location.
+  readonly syncSkills?: Host['data']['location']['skill']['sync'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
@@ -101,6 +106,8 @@ export function fakeHost({
     Promise.resolve(readPage(untrack(messages)[input.sessionID] ?? [], input)),
   models = () => ({}),
   syncModels = () => Promise.resolve(),
+  skills = () => ({}),
+  syncSkills = () => Promise.resolve(),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
@@ -166,6 +173,10 @@ export function fakeHost({
         model: {
           list: (location) => models()[locationKey(location)],
           sync: syncModels,
+        },
+        skill: {
+          list: (location) => skills()[locationKey(location)],
+          sync: syncSkills,
         },
       },
     },
