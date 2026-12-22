@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the state marks of the Sidebar plugins look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the state marks of the Sidebar plugins, and the source icons of `Skills` look incorrect.
 
 ## Install
 
@@ -30,6 +30,16 @@ opencode loads the server part only from `opencode.json`. With the Plugin only i
 
 - `Todo` cannot tell you that the tool is off.
 - `Skills` uses the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
+
+### Remote server
+
+When you connect the TUI to a remote server with `opencode --server <url>`, the entry in `opencode.json` of the server is not sufficient. The TUI does not install a Plugin that only the server lists, so opencode draws its own sidebar. Also add the Plugin to `plugins` in `~/.config/opencode/cli.json` on the machine of the TUI:
+
+```json
+{ "plugins": ["@a1exk-dev/opencode-status-sidebar"] }
+```
+
+Keep the entry in `opencode.json` of the server, because it loads the server part.
 
 ### Options
 
@@ -127,7 +137,7 @@ When only a subagent used the skill, `@` and the agent name replace the text of 
   󰉖  codebase-design         project
 ```
 
-`Skills` also shows the skills of a subagent that a different subagent started. When 2 or more subagents used the skill, the row shows the name of the agent that used it first. The main agent can continue a subagent with a different agent. The name is then the agent of the newest call that started before the load. When your session also used the skill, the row shows the text of the source. A failed load is not a use. While a revert hides the message that started a subagent, the skills of that subagent do not show.
+`Skills` also shows the skills of a subagent that a different subagent started. When 2 or more subagents used the skill, the row shows the name of the agent that used it first. The main agent can continue a subagent with a different agent. The name is then the agent of the newest call that started before the load. When your session also used the skill, the row shows the text of the source. A failed load does not change this text. While a revert hides the message that started a subagent, the skills of that subagent do not show.
 
 The home, config, and cache folders are the folders of the opencode server. Until the server part gives them, `Skills` uses the folders of the TUI process.
 
