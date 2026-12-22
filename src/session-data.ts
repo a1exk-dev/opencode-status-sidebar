@@ -12,6 +12,7 @@ export type ModelRef = { readonly id: string; readonly providerID: string };
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
 // changes the values, so a Sidebar plugin stays the same.
 export type SessionData = {
+  readonly sessionID: () => string;
   // The messages that opencode holds, from old to new, with no prompt that waits. After a resume, these are only the
   // newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
@@ -79,6 +80,7 @@ export function createSessionData(
     deliveredMessages(data.session, sessionID());
   const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
   return {
+    sessionID,
     messages,
     olderMessages,
     historyState: () => loaded.state(sessionID()),

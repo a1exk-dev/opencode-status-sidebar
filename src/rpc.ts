@@ -1,9 +1,16 @@
 import { Rpc } from '@opencode/plugin/rpc';
 
-// The RPC between the 2 parts of the Plugin. The server part answers it, and the TUI part calls it. The 2 parts share only
-// this file.
+// The TUI part and the server part share only this file.
+
+// The 2 parts have the same id, so one entry `-<id>` in a config file turns off the 2 parts.
+export const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
+
+// The tool of opencode that writes the todo list.
+export const TODO_TOOL = 'todowrite';
+
+// The RPC between the 2 parts. The server part answers it, and the TUI part calls it.
 export const StatusRpc = Rpc.define({
-  id: 'a1exk-dev.opencode-status-sidebar',
+  id: PLUGIN_ID,
   methods: {
     // Tells if the tool list of a location has the `todowrite` tool. The tool is off by default.
     todowrite: {

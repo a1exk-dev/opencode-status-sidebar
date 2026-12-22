@@ -3,16 +3,16 @@ import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
-import { heldBackRequests } from './held-back-requests.ts';
-import { callReply, todoCall, user } from './messages.ts';
+import { heldBackRequests } from './held-back.ts';
+import { callReply, pendingCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { NO_LIST } from './todo-rows.ts';
 
 type Messages = ReadonlyArray<SessionMessage>;
 
 // The number of messages that opencode holds after a resume.
 const HELD = 20;
-const NO_LIST = ['▼ Todo:', '', '  no tasks yet'];
 const FIRST_PAGE = { sessionID: 'ses_1', limit: 200, order: 'desc' };
 
 // A history of `count` user messages with the ids `msg_0`, `msg_1`, and so on. `lists` gives the position of each completed
@@ -20,12 +20,7 @@ const FIRST_PAGE = { sessionID: 'ses_1', limit: 200, order: 'desc' };
 const history = (count: number, lists: Readonly<Record<number, number>> = {}): Messages =>
   Array.from({ length: count }, (_, index) => {
     const size = lists[index];
-    return size === undefined
-      ? user(`msg_${index}`)
-      : callReply(
-          `msg_${index}`,
-          todoCall(Array.from({ length: size }, () => ({ content: 'Read', status: 'pending' }))),
-        );
+    return size === undefined ? user(`msg_${index}`) : callReply(`msg_${index}`, pendingCall(size));
   });
 
 type Resumed = {

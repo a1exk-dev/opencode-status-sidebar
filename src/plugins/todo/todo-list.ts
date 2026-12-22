@@ -1,4 +1,5 @@
 import type { SessionMessage, ToolCall } from '../../host.ts';
+import { TODO_TOOL } from '../../rpc.ts';
 
 const STATUSES = ['pending', 'in_progress', 'completed', 'cancelled'] as const;
 
@@ -6,8 +7,6 @@ export type Status = (typeof STATUSES)[number];
 
 // One item of the todo list. `name` is the text of the agent.
 export type TodoItem = { readonly name: string; readonly status: Status };
-
-const TOOL = 'todowrite';
 
 // The todo list of the newest completed call in `messages`, which go from old to new. Each call replaces the full list, and
 // an empty list is a cleared list. It is undefined when the messages have no completed call.
@@ -28,7 +27,7 @@ export function newestTodoList(
 
 // The raw items of a completed call.
 function completedTodos({ name, state }: ToolCall): ReadonlyArray<unknown> | undefined {
-  if (name !== TOOL || state.status !== 'completed') {
+  if (name !== TODO_TOOL || state.status !== 'completed') {
     return undefined;
   }
   const { todos } = state.input;

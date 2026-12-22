@@ -4,20 +4,17 @@ import type { SessionMessage } from '../src/host.ts';
 import type { TodowriteAnswer } from '../src/rpc.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
-import { heldBackRequests } from './held-back-requests.ts';
-import { callReply, todoCall, user } from './messages.ts';
+import { heldBack, heldBackRequests } from './held-back.ts';
+import { callReply, pendingCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
+import { NO_LIST } from './todo-rows.ts';
 
 const TOOL_OFF = ['▼ Todo:', '', '  todowrite is off'];
-const NO_LIST = ['▼ Todo:', '', '  no tasks yet'];
 
 const todoList = (count: number): SessionMessage =>
-  callReply(
-    `msg_list_${count}`,
-    todoCall(Array.from({ length: count }, () => ({ content: 'Read', status: 'pending' }))),
-  );
+  callReply(`msg_list_${count}`, pendingCall(count));
 
 type FakeHost = ReturnType<typeof fakeHost>;
 
@@ -30,25 +27,26 @@ const open = async (fake: FakeHost, sessionID?: () => string): Promise<Screen> =
 
 const answer = (on: boolean) => (): Promise<TodowriteAnswer> => Promise.resolve({ on });
 
-// The calls of the RPC. A test gives each answer when it wants.
+// The calls of the RPC, by folder.
 function heldBackCalls(): {
   readonly askTodoTool: (directory: string) => Promise<TodowriteAnswer>;
   readonly directories: Array<string>;
   readonly answer: (index: number, on: boolean) => void;
   readonly fail: (index: number) => void;
 } {
-  const directories: Array<string> = [];
-  const calls: Array<PromiseWithResolvers<TodowriteAnswer>> = [];
+  const {
+    send,
+    inputs,
+    answer: answerCall,
+    fail,
+  } = heldBack<string, TodowriteAnswer>('RPC is unavailable');
   return {
-    directories,
-    askTodoTool: (directory) => {
-      const call = Promise.withResolvers<TodowriteAnswer>();
-      directories.push(directory);
-      calls.push(call);
-      return call.promise;
+    askTodoTool: send,
+    directories: inputs,
+    answer: (index, on) => {
+      answerCall(index, () => ({ on }));
     },
-    answer: (index, on) => calls[index]?.resolve({ on }),
-    fail: (index) => calls[index]?.reject(new Error('RPC is unavailable')),
+    fail,
   };
 }
 
@@ -107,6 +105,34 @@ describe('Todo while the todowrite tool is off', () => {
       }),
     );
     expect(await screen.frame()).toEqual(NO_LIST);
+    screen.destroy();
+  });
+
+  test('shows no tasks yet while a revert hides the list, and todowrite is off after the revert is complete', async () => {
+    const all = [user('msg_0'), user('msg_1'), todoList(3)];
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>(all);
+    const [revert, setRevert] = createSignal<string>();
+    const fake = fakeHost({
+      askTodoTool: answer(false),
+      messages: () => ({ ses_1: messages() }),
+      reverts: () => ({ ses_1: revert() }),
+    });
+    const screen = await open(fake);
+    await screen.frame();
+    setRevert('msg_1');
+    fake.stageRevert({ sessionID: 'ses_1', revert: { messageID: 'msg_1' } });
+    expect(await screen.frame()).toEqual(NO_LIST);
+    // The user cancels the revert, and then starts it again.
+    setRevert(undefined);
+    expect((await screen.frame())[0]).toMatch(/ 0\/3$/);
+    setRevert('msg_1');
+    fake.stageRevert({ sessionID: 'ses_1', revert: { messageID: 'msg_1' } });
+    expect(await screen.frame()).toEqual(NO_LIST);
+    // A new prompt completes the revert, and opencode removes the messages.
+    setRevert(undefined);
+    setMessages([user('msg_0'), user('msg_new')]);
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_1' });
+    expect(await screen.frame()).toEqual(TOOL_OFF);
     screen.destroy();
   });
 

@@ -129,7 +129,7 @@ export function createLoadedMessages({
       oldest: page.oldest ?? history.oldest,
     });
   };
-  const load = (sessionID: string, history: History): void => {
+  const startRequest = (sessionID: string, history: History): void => {
     const request: Request = { removals: [] };
     requests.set(sessionID, request);
     setHistory(sessionID, { ...history, state: 'loading' });
@@ -165,13 +165,13 @@ export function createLoadedMessages({
     load: (sessionID) => {
       if (!histories().has(sessionID)) {
         noteHeld(sessionID);
-        load(sessionID, NOT_LOADED);
+        startRequest(sessionID, NOT_LOADED);
       }
     },
     loadMore: (sessionID) => {
       const history = historyOf(sessionID);
       if (history.state === 'partial') {
-        load(sessionID, history);
+        startRequest(sessionID, history);
       }
     },
     list: (sessionID) => historyOf(sessionID).messages,

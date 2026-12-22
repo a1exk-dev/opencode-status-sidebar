@@ -49,6 +49,10 @@ export const todoCall = (
   state: { status, input: { todos: [...todos] } },
 });
 
+// A completed call with `count` pending items.
+export const pendingCall = (count: number): ToolCall =>
+  todoCall(Array.from({ length: count }, () => ({ content: 'Read', status: 'pending' })));
+
 // A reply with the calls of tools.
 export const callReply = (id: string, ...content: Reply['content']): Reply => ({
   ...assistant(id, { created: 0, completed: 1000 }),

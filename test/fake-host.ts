@@ -37,7 +37,7 @@ type FakeHostInput = {
   // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
   readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
-  readonly loadMessages?: Host['client']['message']['list'];
+  readonly loadMessages?: LoadMessages;
   // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
   readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
   // Loads the model list of a location.
@@ -67,7 +67,7 @@ const hasType = <Type extends EventType>(
   type: Type,
 ): event is HostEvent & HostEvents[Type] => event.type === type;
 
-type LoadMessages = Host['client']['message']['list'];
+export type LoadMessages = Host['client']['message']['list'];
 
 // Gives a page of `messages`, which go from old to new. The page starts with the newest message. Like the server, a cursor
 // names the last message of a page, also of the last page. A cursor of a removed message gives an empty page.

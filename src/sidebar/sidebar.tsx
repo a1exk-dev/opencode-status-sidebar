@@ -1,5 +1,4 @@
-import type { MouseEvent, RGBA } from '@opentui/core';
-import { MouseButton } from '@opentui/core';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import {
@@ -18,6 +17,7 @@ import { Header } from '../header/header.tsx';
 import { createMovingClock } from '../parts/clock.ts';
 import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
+import { onLeftClick } from '../parts/left-click.ts';
 import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
@@ -177,11 +177,9 @@ function TitleRow(props: {
       flexDirection="row"
       width="100%"
       onSizeChange={measured.onSizeChange}
-      onMouseDown={(event: MouseEvent): void => {
-        if (event.button === MouseButton.LEFT) {
-          props.onToggle();
-        }
-      }}
+      onMouseDown={onLeftClick(() => {
+        props.onToggle();
+      })}
       onMouseOver={(): void => {
         setHover(true);
       }}
