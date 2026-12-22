@@ -1,0 +1,102 @@
+import type { JSX } from '@opentui/solid';
+import { createSignal } from 'solid-js';
+import { describe, expect, test } from 'vitest';
+import { ListRow } from '../src/parts/list-row.tsx';
+import { drawSidebar } from './draw-sidebar.tsx';
+import { theme } from './render.ts';
+
+const { base, muted, feedback } = theme.text;
+const accent = theme.hue.accent[500];
+
+// A Sidebar plugin whose body is one list row. The row has 28 columns, and the mark takes 3 of them.
+const withRow = (row: () => JSX.Element) => ({ id: 'mcp', title: 'MCP', render: row });
+
+describe('ListRow', () => {
+  test('draws the mark, then the name, and the detail at the right edge, each in its color', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'github', color: base }}
+          detail={{ text: '12 tools', color: muted }}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  github           12 tools');
+    expect([d.fg(2, 2), d.fg(2, 5), d.fg(2, 22)]).toEqual([feedback.success.base, base, muted]);
+    d.destroy();
+  });
+
+  test('cuts the end of a long name and keeps the detail complete', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'a server with a long name', color: base }}
+          detail={{ text: '12 tools', color: muted }}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  a server with a… 12 tools');
+    d.destroy();
+  });
+
+  test.each([
+    ['fits', 'a server with 25 columns.', 'a server with 25 columns.'],
+    ['is too long', 'a server with 26 columns..', 'a server with 26 columns…'],
+  ])('gives its full width to a name that %s when it has no detail', async (_case, text, drawn) => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => <ListRow mark="done" name={{ text, color: base }} />),
+    ]);
+    expect((await d.frame())[2]).toBe(`  \u{F0133}  ${drawn}`);
+    d.destroy();
+  });
+
+  // Each of these characters has 2 columns. The name has 16 columns, so 1 column stays empty before `…`.
+  test.each([
+    ['short', '設定サーバー', '設定サーバー     12 tools'],
+    ['long', '設定サーバーの長い名前', '設定サーバーの…  12 tools'],
+  ])('counts the columns of a %s name with wide characters', async (_case, text, drawn) => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text, color: base }}
+          detail={{ text: '12 tools', color: muted }}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe(`  \u{F0133}  ${drawn}`);
+    d.destroy();
+  });
+
+  test('keeps a name with a line break in 1 row', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow mark="done" name={{ text: 'bun test\n\tbun lint', color: base }} />
+      )),
+    ]);
+    expect((await d.frame()).slice(2)).toEqual(['  \u{F0133}  bun test bun lint']);
+    d.destroy();
+  });
+
+  test('draws a glyph and a color of the Sidebar plugin, and the new texts when a signal changes', async () => {
+    const [name, setName] = createSignal('build');
+    const [detail, setDetail] = createSignal('9s');
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark={{ glyph: '★', color: accent }}
+          name={{ text: name(), color: muted }}
+          detail={{ text: detail(), color: accent }}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  ★  build                  9s');
+    expect([d.fg(2, 2), d.fg(2, 5), d.fg(2, 28)]).toEqual([accent, muted, accent]);
+    setName('build the full package');
+    setDetail('10m 12s');
+    expect((await d.frame())[2]).toBe('  ★  build the full p… 10m 12s');
+    d.destroy();
+  });
+});
