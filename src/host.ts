@@ -79,6 +79,20 @@ export type Skill = Pick<HostSkill, 'id' | 'name' | 'description' | 'path'>;
 // An MCP server in the config of opencode, and the state of its connection.
 export type McpServer = Pick<HostMcpServer, 'name' | 'status'>;
 
+// The config of 1 MCP server. It can hold secrets, so the type gives the Plugin no field of it.
+type UnreadConfig = Readonly<Record<never, never>>;
+
+// An entry of the opencode config: a document, or a config folder with no `info`. A document also has secrets, so the type has
+// only the path and the server names. The path is absent when the text of the document does not come from a file.
+export type ConfigEntry = {
+  readonly path?: string | undefined;
+  readonly info?: {
+    readonly mcp?:
+      | { readonly servers?: Readonly<Record<string, UnreadConfig>> | undefined }
+      | undefined;
+  };
+};
+
 // A list that opencode holds for each location.
 export type LocationList<Item> = {
   // Gives undefined when opencode does not have the list of the location. `sync` then loads the list.
@@ -167,6 +181,12 @@ export type Host = {
   };
   readonly client: {
     readonly location: Pick<Context['client']['location'], 'get'>;
+    readonly config: {
+      // Gives the config of a location, from the lowest to the highest priority.
+      readonly get: (input: {
+        readonly location: { readonly directory: string };
+      }) => Promise<ReadonlyArray<ConfigEntry>>;
+    };
     readonly message: {
       // Reads the messages from the server. The result does not change the messages that opencode holds.
       readonly list: (input: MessageListInput) => Promise<{

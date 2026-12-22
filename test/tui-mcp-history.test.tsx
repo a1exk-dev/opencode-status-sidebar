@@ -34,7 +34,7 @@ type Opened = {
   readonly hold: (sessions: Sessions) => void;
   readonly setStatuses: (statuses: Statuses) => void;
   readonly setRevert: (messageID: string | undefined) => void;
-  // The rows below the title row and its blank row.
+  // The rows of the used servers and their tools, or the text that replaces them.
   readonly rows: () => Promise<ReadonlyArray<string>>;
   // Opens or folds the first server.
   readonly toggle: () => Promise<void>;
@@ -69,7 +69,11 @@ async function open(start: Sessions, startStatuses: Statuses = {}): Promise<Open
       setStatuses(value);
     },
     setRevert: revertWith(fake, setRevert),
-    rows: async () => (await screen.frame()).slice(2),
+    rows: async () => {
+      const rows = (await screen.frame()).slice(2);
+      const end = rows.indexOf('');
+      return end === -1 ? rows : rows.slice(0, end);
+    },
     toggle: async () => {
       await screen.frame();
       await screen.click(8, SERVER_ROW);

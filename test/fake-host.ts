@@ -1,6 +1,7 @@
 import { createSignal, untrack } from 'solid-js';
 import type {
   SlotClaim as Claim,
+  ConfigEntry,
   EventType,
   Host,
   HostEvents,
@@ -52,6 +53,8 @@ type FakeHostInput = {
   readonly mcpServers?: () => Readonly<Record<string, ReadonlyArray<McpServer> | undefined>>;
   // Loads the MCP servers of a location.
   readonly syncMcpServers?: Host['data']['location']['mcp']['server']['sync'];
+  // Answers a request for the config of a folder. The default is an empty config.
+  readonly readConfig?: (directory: string) => Promise<ReadonlyArray<ConfigEntry>>;
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
@@ -117,6 +120,7 @@ export function fakeHost({
   syncSkills = () => Promise.resolve(),
   mcpServers = () => ({}),
   syncMcpServers = () => Promise.resolve(),
+  readConfig = () => Promise.resolve([]),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
@@ -203,6 +207,7 @@ export function fakeHost({
           return { directory, project: { id: 'prj_1', ...(await locate(directory)) } };
         },
       },
+      config: { get: ({ location }) => readConfig(location.directory) },
       message: { list: loadMessages },
       rpc: () => ({
         todowrite: (_input, { location }) => askTodoTool(location.directory),

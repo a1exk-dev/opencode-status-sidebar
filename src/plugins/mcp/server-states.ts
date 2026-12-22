@@ -13,7 +13,7 @@ const STATE_MARKS: Readonly<Record<ServerState, (theme: SidebarTheme) => Glyph>>
 };
 
 // The text of each state. A connected server shows its count of calls.
-const STATE_TEXTS: Readonly<Record<Exclude<ServerState, 'connected'>, string>> = {
+export const STATE_TEXTS: Readonly<Record<Exclude<ServerState, 'connected'>, string>> = {
   needs_auth: 'sign in',
   pending: 'connecting',
   failed: 'failed',

@@ -3,6 +3,8 @@ import type { SessionData } from '../../session-data.ts';
 import type { CountedSession } from '../counted-sessions.ts';
 import type { ServerCalls } from './server-calls.ts';
 import { serverCalls } from './server-calls.ts';
+import type { ServerSource } from './server-source.ts';
+import { serverSource } from './server-source.ts';
 
 export type ServerState = McpServer['status']['status'];
 
@@ -15,9 +17,19 @@ export type UsedServer = {
   readonly calls: ServerCalls;
 };
 
+// A server that is not used. It is connected or disabled, because each other state makes a server a used server.
+export type OtherServer = {
+  readonly name: string;
+  readonly state: ServerState;
+  // It is undefined while the Plugin does not know the config document of the server.
+  readonly source: ServerSource | undefined;
+};
+
 export type ServerList = {
   // The servers with a problem, then the servers with a call that runs, then the others. Each group goes from A to Z.
   readonly used: ReadonlyArray<UsedServer>;
+  // The servers that are not used, from A to Z.
+  readonly others: ReadonlyArray<OtherServer>;
   // The number of connected servers.
   readonly connected: number;
   // The number of all servers. It is undefined while opencode does not have the server list.
@@ -49,17 +61,28 @@ export function readServerList(
 ): ServerList {
   const servers = session.mcpServers();
   const calls = serverCalls(servers ?? [], counted);
-  const used = (servers ?? [])
-    .map(({ name, status }): UsedServer => ({
-      name,
-      state: status.status,
-      error: errorOf(status),
-      calls: calls.get(name) ?? NO_CALLS,
-    }))
+  const all = (servers ?? []).map(({ name, status }): UsedServer => ({
+    name,
+    state: status.status,
+    error: errorOf(status),
+    calls: calls.get(name) ?? NO_CALLS,
+  }));
+  const used = all
     .filter(isUsed)
     .toSorted((a, b) => groupOf(a) - groupOf(b) || a.name.localeCompare(b.name));
+  const paths = session.mcpConfigPaths();
+  const folders = { config: session.folders().config, session: session.directory() };
+  const others = all
+    .filter((server) => !isUsed(server))
+    .map(({ name, state }): OtherServer => ({
+      name,
+      state,
+      source: serverSource(paths?.get(name), folders),
+    }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
   return {
     used,
+    others,
     connected: (servers ?? []).filter(({ status }) => status.status === 'connected').length,
     total: servers?.length,
   };

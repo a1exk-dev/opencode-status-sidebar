@@ -39,6 +39,10 @@ export const serverRow = (
 export const innerRow = (name: string, detail = ''): string =>
   `     ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`.trimEnd();
 
+// The row that opens the list of the servers that are not used, below a blank row.
+export const notUsedRow = (count: number, sign: '+' | '−' = '+'): string =>
+  `  ${`${count} not used`.padEnd(WIDTH - 3)}${sign}`;
+
 export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;
 export const NO_CALLS = '  no calls yet';

@@ -1,7 +1,8 @@
+import type { FolderAnswers } from './folder-answers.ts';
 import { isText } from './is-text.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import type { FoldersAnswer } from './rpc.ts';
-import type { AnswersHost, ServerAnswers } from './server-answers.ts';
+import type { AnswersHost } from './server-answers.ts';
 import { createServerAnswers } from './server-answers.ts';
 
 function readAnswer(answer: FoldersAnswer): OpencodeFolders | undefined {
@@ -21,7 +22,7 @@ function readAnswer(answer: FoldersAnswer): OpencodeFolders | undefined {
 export const createServerFolders = ({
   client,
   data,
-}: AnswersHost): ServerAnswers<OpencodeFolders> =>
+}: AnswersHost): FolderAnswers<OpencodeFolders> =>
   createServerAnswers({
     client,
     data,
