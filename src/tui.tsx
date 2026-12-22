@@ -10,6 +10,7 @@ import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
 import { VersionsFooter } from './sidebar/versions.tsx';
+import { countStreamedText } from './streamed-text.ts';
 import { TOAST_TITLE } from './toast.ts';
 
 const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
@@ -32,12 +33,16 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
   const releases: Array<() => void> = [];
   if (options.sidebar) {
     const fold = foldState(host.storage, host.ui.toast);
+    // The count continues while the Sidebar is hidden, so it is not a part of the Sidebar.
+    const streamed = countStreamedText(host.data);
     releases.push(
+      streamed.stop,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
           <SessionSidebar
             host={host}
             sessionID={input.sessionID}
+            streamed={streamed}
             fold={fold}
             provider={provider}
             git={git}

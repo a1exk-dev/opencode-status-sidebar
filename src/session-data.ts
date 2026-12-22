@@ -1,5 +1,6 @@
 import { createEffect, createMemo, on } from 'solid-js';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
+import type { StreamedText } from './streamed-text.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -10,6 +11,9 @@ export type SessionData = {
   readonly messages: () => ReadonlyArray<SessionMessage>;
   // The id of the first reverted message. It is undefined when no revert is active.
   readonly revertedFrom: () => string | undefined;
+  // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
+  // text can arrive many times each second. The reader thus reads the length again at its own rate.
+  readonly streamedLength: (messageID: string) => number;
   // The models that opencode offers in the session location. The list is empty until opencode loads it.
   readonly models: () => ReadonlyArray<Model>;
   // The model that the prompt has selected.
@@ -19,6 +23,7 @@ export type SessionData = {
 type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model'>;
+  readonly streamed: Pick<StreamedText, 'length'>;
 };
 
 type CurrentSession = {
@@ -28,7 +33,7 @@ type CurrentSession = {
 };
 
 export function createSessionData(
-  { data, ui }: SessionSource,
+  { data, ui, streamed }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
@@ -48,6 +53,7 @@ export function createSessionData(
   return {
     messages: () => data.session.message.list(sessionID()),
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
+    streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => {
       const current = location();
       return (current === undefined ? undefined : modelList.list(current)) ?? [];

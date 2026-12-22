@@ -34,6 +34,19 @@ export type Model = Pick<HostModel, 'id' | 'providerID'> & {
 
 type EventType = Parameters<Context['data']['on']>[0];
 
+// A new piece of the text or of the reasoning of a reply.
+export type StreamEvent = {
+  readonly type: 'session.text.delta' | 'session.reasoning.delta';
+  readonly data: {
+    readonly sessionID: string;
+    readonly assistantMessageID: string;
+    readonly delta: string;
+  };
+};
+
+// An event of opencode. The Plugin reads only the data of a `StreamEvent`.
+export type HostEvent = StreamEvent | { readonly type: Exclude<EventType, StreamEvent['type']> };
+
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
 // It gives each module only the members that the module uses.
 // Plugin.Context is assignable to Host, so a test can give a small fake with no type assertion.
@@ -48,7 +61,7 @@ export type Host = {
   readonly storage: Pick<Context['storage'], 'store'>;
   readonly data: {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
-    readonly on: (type: EventType, handler: () => void) => () => void;
+    readonly on: (type: EventType, handler: (event: HostEvent) => void) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
       readonly message: { readonly list: (sessionID: string) => ReadonlyArray<SessionMessage> };
