@@ -363,6 +363,9 @@ export function createLoadedMessages({
     setHistory(sessionID, { ...history, state: 'loading' });
     void (closesGap ? loadNewest(sessionID, request, NO_PAGE) : loadPage(sessionID, request));
   };
+  // Tells if a request for a different subagent runs. The Plugin sends the requests for the subagents one after the other.
+  const isOtherSubagentLoading = (sessionID: string): boolean =>
+    requests.keys().some((id) => id !== sessionID && followings.get(id)?.whenDropped === 'load');
   // Loads the newest messages again when there is a gap or when the newest reply is out of date. Else it keeps the id of the
   // message after the loaded messages.
   const closeGap = (sessionID: string): void => {
@@ -385,12 +388,21 @@ export function createLoadedMessages({
     // opencode loads the messages of the session on the screen again.
     const end = held.length === 0 && whenDropped === 'wait' ? undefined : replyEnd(sessionID, held);
     const isOutOfDate = end !== undefined && end !== readAfter.get(sessionID);
+    const mustLoad = isDropped || isOutOfDate || isApart(sessionID, held);
+    if (mustLoad && whenDropped === 'load' && isOtherSubagentLoading(sessionID)) {
+      if (!hasNext(sessionID)) {
+        // opencode can drop the messages again before the turn of this subagent.
+        nextIDs.set(sessionID, UNSEEN);
+      }
+      // The end of that request changes the histories, and the effect of `follow` then runs again.
+      return;
+    }
     if (end === undefined) {
       readAfter.delete(sessionID);
     } else {
       readAfter.set(sessionID, end);
     }
-    if (isDropped || isOutOfDate || isApart(sessionID, held)) {
+    if (mustLoad) {
       noteHeld(sessionID);
       startRequest(sessionID, history, true);
       return;

@@ -601,6 +601,64 @@ describe('a subagent that continued while a different tab was open', () => {
   });
 });
 
+describe('the requests for more than 1 dropped subagent', () => {
+  const IDS = ['ses_a', 'ses_b', 'ses_c'];
+  const AGENTS = ['review', 'explore', 'plan'];
+
+  test('sends the requests after a return one after the other', async () => {
+    const main = IDS.map((id, index) => start(id, AGENTS[index]));
+    const before: Sessions = { ses_1: main };
+    const live = Object.fromEntries(IDS.map((id, index) => [id, [load(`old-${id}`, index)]]));
+    const after: Sessions = Object.fromEntries(
+      IDS.map((id, index) => [id, [...live[id]!, load(`new-${id}`, 10 + index)]]),
+    );
+    const { screen, requests, hold, show, used, asked, answer } = await open(before);
+    for (const index of [0, 1, 2, 3]) {
+      await answer(index, before);
+    }
+    hold(live);
+    await screen.frame();
+    await show('ses_2');
+    await answer(4, {});
+    hold(Object.fromEntries(IDS.map((id) => [id, []])));
+    await show('ses_1');
+    expect(asked().slice(5)).toHaveLength(1);
+    await answer(5, after);
+    expect(asked().slice(5)).toHaveLength(2);
+    // A failed request does not stop the others.
+    requests.fail(6);
+    await screen.frame();
+    expect(asked().slice(5)).toHaveLength(3);
+    await answer(7, after);
+    await screen.frame();
+    expect(asked().slice(5).toSorted()).toEqual(IDS);
+    expect((await used()).filter((row) => row.startsWith('new-'))).toHaveLength(2);
+    screen.destroy();
+  });
+
+  test('sends no request for a gap during the request for the older page of a different subagent', async () => {
+    const all: Sessions = {
+      ses_1: [start('ses_a', 'review'), start('ses_b', 'explore')],
+      ses_a: [load('docs', 1), load('plan', 5)],
+      ses_b: history('ses_b', 250, load('commit', 2)),
+    };
+    const { screen, hold, used, asked, answer } = await open({ ses_1: all['ses_1']! });
+    await answer(0, all);
+    await answer(1, {});
+    hold({ ses_a: [load('docs', 1)] });
+    await answer(2, all);
+    expect(asked().slice(2)).toEqual(['ses_b', 'ses_b']);
+    hold({ ses_a: [] });
+    await screen.frame();
+    expect(asked()).toHaveLength(4);
+    await answer(3, all);
+    expect(asked().slice(4)).toEqual(['ses_a']);
+    await answer(4, all);
+    expect(await used()).toEqual(['plan @review', 'commit @explore', 'docs @review']);
+    screen.destroy();
+  });
+});
+
 // A reply that did not end when the server gave it.
 const unfinished = (id: string, ...content: Reply['content']): Reply => ({
   ...assistant(id, { created: 1 }),
