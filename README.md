@@ -83,7 +83,7 @@ While a revert is active, `Context` and `Speed` show the values from before the 
 { "experimental": { "todo": true } }
 ```
 
-While the tool is off and the session has no list, `Todo` shows `todowrite is off`. The text changes when you change `experimental.todo`, with no restart of opencode. A list from before you turned off the tool stays on the screen.
+While the tool is off and the session has no list, `Todo` shows `todowrite is off`. The text changes when you change `experimental.todo`, with no restart of opencode. A list from before you turned off the tool stays on the screen. While a revert hides the list of the session, `Todo` shows `no tasks yet`.
 
 `Todo` shows `no tasks yet` until the agent writes a list, and after the agent clears the list. The total does not count cancelled items. When no item is in progress, `Todo` shows the first pending item. The mark of the item in progress moves only while opencode works in the session.
 

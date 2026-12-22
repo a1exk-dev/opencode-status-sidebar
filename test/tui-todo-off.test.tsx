@@ -110,6 +110,34 @@ describe('Todo while the todowrite tool is off', () => {
     screen.destroy();
   });
 
+  test('shows no tasks yet while a revert hides the list, and todowrite is off after the revert is complete', async () => {
+    const all = [user('msg_0'), user('msg_1'), todoList(3)];
+    const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>(all);
+    const [revert, setRevert] = createSignal<string>();
+    const fake = fakeHost({
+      askTodoTool: answer(false),
+      messages: () => ({ ses_1: messages() }),
+      reverts: () => ({ ses_1: revert() }),
+    });
+    const screen = await open(fake);
+    await screen.frame();
+    setRevert('msg_1');
+    fake.stageRevert({ sessionID: 'ses_1', revert: { messageID: 'msg_1' } });
+    expect(await screen.frame()).toEqual(NO_LIST);
+    // The user cancels the revert, and then starts it again.
+    setRevert(undefined);
+    expect((await screen.frame())[0]).toMatch(/ 0\/3$/);
+    setRevert('msg_1');
+    fake.stageRevert({ sessionID: 'ses_1', revert: { messageID: 'msg_1' } });
+    expect(await screen.frame()).toEqual(NO_LIST);
+    // A new prompt completes the revert, and opencode removes the messages.
+    setRevert(undefined);
+    setMessages([user('msg_0'), user('msg_new')]);
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_1' });
+    expect(await screen.frame()).toEqual(TOOL_OFF);
+    screen.destroy();
+  });
+
   test('shows no tasks yet and no toast until the answer arrives', async () => {
     const calls = heldBackCalls();
     const fake = fakeHost({ askTodoTool: calls.askTodoTool });

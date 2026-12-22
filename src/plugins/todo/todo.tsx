@@ -4,6 +4,7 @@ import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
+import type { SessionMessage } from '../../host.ts';
 import { useParts } from '../../parts/context.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
@@ -19,15 +20,19 @@ import { newestTodoList } from './todo-list.ts';
 
 const NO_ITEMS: ReadonlyArray<TodoItem> = [];
 
+// All messages that the Plugin knows, from old to new, also the reverted messages.
+const knownMessages = (session: SessionData): ReadonlyArray<SessionMessage> => [
+  ...session.olderMessages(),
+  ...session.messages(),
+];
+
 // The current todo list. It is undefined when the messages have no list. A cleared list has no items. While the messages
 // have no list, it loads older messages.
 function createList(session: SessionData): () => ReadonlyArray<TodoItem> | undefined {
   const list = createMemo(
     () =>
       // The first reverted message can be in each of the 2 lists.
-      newestTodoList(
-        beforeRevert([...session.olderMessages(), ...session.messages()], session.revertedFrom()),
-      ),
+      newestTodoList(beforeRevert(knownMessages(session), session.revertedFrom())),
     undefined,
     // The messages change many times while a reply runs. The same list draws nothing again.
     { equals: isDeepStrictEqual },
@@ -75,11 +80,11 @@ export function todoPlugin(session: SessionData): SidebarPlugin {
     title: 'Todo',
     render: (): JSX.Element => {
       const list = createList(session);
-      // The user knows why no list shows only when the full history has none.
+      // A list that a revert hides tells that the tool was on. Thus the reverted messages also count here.
       const toolIsOff = (): boolean =>
-        list() === undefined &&
+        session.todoTool() === 'off' &&
         session.historyState() === 'complete' &&
-        session.todoTool() === 'off';
+        newestTodoList(knownMessages(session)) === undefined;
       return (
         <Body
           items={list() ?? NO_ITEMS}
