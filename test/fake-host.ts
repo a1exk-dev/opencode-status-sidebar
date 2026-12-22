@@ -15,14 +15,16 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The workspace of each session that has one.
+  readonly workspaces?: () => Readonly<Record<string, string>>;
   // The first reverted message of each session with an active revert.
   readonly reverts?: () => Readonly<Record<string, string | undefined>>;
   // The messages of each session. The default is a new session.
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
-  // The model list of each folder. A folder with no list is a folder that the host did not sync.
+  // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
   readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
-  // Loads the model list of a folder.
-  readonly syncModels?: (directory: string) => Promise<void>;
+  // Loads the model list of a location.
+  readonly syncModels?: Host['data']['location']['model']['sync'];
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Gives the project of a folder. The default is a main checkout.
@@ -31,6 +33,12 @@ type FakeHostInput = {
 
 // The root of the checkout, and the root of the main checkout.
 type ProjectFolders = { readonly directory: string; readonly canonical: string };
+
+type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
+
+// Like the host, a folder in a workspace and the same folder with no workspace are 2 locations.
+export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
+  workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
 type EventType = Parameters<Host['data']['on']>[0];
 // The host gives each event to the handler.
@@ -44,6 +52,7 @@ export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
   models = () => ({}),
@@ -86,7 +95,7 @@ export function fakeHost({
           return directory === undefined
             ? undefined
             : {
-                location: { directory },
+                location: { directory, workspaceID: workspaces()[sessionID] },
                 revert: messageID === undefined ? undefined : { messageID },
               };
         },
@@ -94,10 +103,8 @@ export function fakeHost({
       },
       location: {
         model: {
-          list: ({ directory }) => models()[directory],
-          sync: async ({ directory }) => {
-            await syncModels(directory);
-          },
+          list: (location) => models()[locationKey(location)],
+          sync: syncModels,
         },
       },
     },
