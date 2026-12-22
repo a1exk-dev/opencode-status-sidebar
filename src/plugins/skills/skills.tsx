@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createMemo, createSignal, Show } from 'solid-js';
+import { ClosedList } from '../../parts/closed-list.tsx';
 import { useParts } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import type { SidebarPlugin } from '../plugin.ts';
-import { AvailableSkills } from './available-skills.tsx';
 import { DescribedSkill } from './described-skill.tsx';
 import type { ListedSkill, ShownSkill, SkillList } from './skill-list.ts';
 import { readSkillList } from './skill-list.ts';
@@ -75,11 +75,11 @@ function Body(props: Pick<SkillList, 'used' | 'available'>): JSX.Element {
       ) : (
         <text fg={parts.theme.text.muted}>no skills used yet</text>
       )}
-      <AvailableSkills each={props.available}>
+      <ClosedList text={`${props.available.length} more available`} each={props.available}>
         {(skill): JSX.Element =>
           described(skill, (): JSX.Element => <AvailableSkillRow skill={skill} />)
         }
-      </AvailableSkills>
+      </ClosedList>
     </>
   );
 }

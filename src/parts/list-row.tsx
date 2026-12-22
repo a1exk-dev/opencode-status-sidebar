@@ -29,6 +29,8 @@ export function ListRow(props: {
   // Strikes through the name, for example for a cancelled item.
   readonly struck?: boolean;
   readonly detail?: Label | ReadonlyArray<Label>;
+  // The gap between 2 details. The default is the gap after a mark.
+  readonly detailGap?: string;
 }): JSX.Element {
   const renderer = useRenderer();
   // Before the first layout, the row draws the full name, and the box clips it.
@@ -54,7 +56,7 @@ export function ListRow(props: {
       </box>
       <Show when={details().length > 0}>
         <box flexDirection="row" flexShrink={0} marginLeft={1}>
-          <Labels labels={details()} gap={GAP} />
+          <Labels labels={details()} gap={props.detailGap ?? GAP} />
         </box>
       </Show>
     </box>

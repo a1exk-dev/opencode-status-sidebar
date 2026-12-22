@@ -28,6 +28,10 @@ export const title = (numbers = ''): string => `▼ MCP:${numbers.padStart(WIDTH
 export const serverRow = (glyph: string, name: string, detail: string): string =>
   `  ${glyph}  ${name.padEnd(WIDTH - 8 - detail.length)}${detail}`.trimEnd();
 
+// The row that opens the list of the servers that are not used, below a blank row.
+export const notUsedRow = (count: number, sign: '+' | '−' = '+'): string =>
+  `  ${`${count} not used`.padEnd(WIDTH - 3)}${sign}`;
+
 export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;
 export const NO_CALLS = '  no calls yet';

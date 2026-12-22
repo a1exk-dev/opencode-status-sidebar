@@ -129,10 +129,10 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 The server part registers an RPC, and the TUI part calls it with `client.rpc`. The RPC has 2 methods, and it gives no other data:
 
-| Method      | Answer                                                     | Without an answer                                              |
-| ----------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
-| `todowrite` | Tells if the tool list of opencode has `todowrite`         | `Todo` does not show `todowrite is off`                        |
-| `folders`   | The home, config, and cache folders of the opencode server | `Skills` finds the sources with the folders of the TUI process |
+| Method      | Answer                                                     | Without an answer                                                       |
+| ----------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `todowrite` | Tells if the tool list of opencode has `todowrite`         | `Todo` does not show `todowrite is off`                                 |
+| `folders`   | The home, config, and cache folders of the opencode server | `Skills` and `MCP` find the sources with the folders of the TUI process |
 
 The TUI part calls the 2 methods for the location of the session on the screen. It calls them again after `config.updated` and `plugin.updated`. With the Plugin only in `cli.json`, each call fails, and the TUI part shows no toast.
 
@@ -176,7 +176,7 @@ export { default } from '/absolute/path/to/opencode-status-sidebar/src/tui.tsx';
 export { default } from '/absolute/path/to/opencode-status-sidebar/src/server.ts';
 ```
 
-opencode finds the 2 files with no entry in a config file, compiles them, and draws the Sidebar. Without `server.ts`, `Todo` never shows `todowrite is off`, and `Skills` uses the folders of the TUI process. Do not commit these files.
+opencode finds the 2 files with no entry in a config file, compiles them, and draws the Sidebar. Without `server.ts`, `Todo` never shows `todowrite is off`, and `Skills` and `MCP` use the folders of the TUI process. Do not commit these files.
 
 ### Check the tarball
 

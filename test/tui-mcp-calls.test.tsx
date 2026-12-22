@@ -5,7 +5,7 @@ import { executeCall, ownCall, row } from './mcp-calls.ts';
 import { callReply } from './messages.ts';
 import { NO_CALLS, openMcp, serverRow, servers } from './open-mcp.tsx';
 
-// Draws the calls of 1 reply in a session that runs, and gives the rows of the servers.
+// Draws the calls of 1 reply in a session that runs, and gives the rows above the row of the servers that are not used.
 async function rowsOf(
   list: ReadonlyArray<McpServer>,
   ...calls: ReadonlyArray<ToolCall>
@@ -17,7 +17,8 @@ async function rowsOf(
   });
   const rows = await screen.frame();
   screen.destroy();
-  return rows.slice(2);
+  const end = rows.indexOf('', 2);
+  return rows.slice(2, end === -1 ? undefined : end);
 }
 
 describe('the server of a call', () => {

@@ -12,6 +12,7 @@ import {
   LESS,
   MORE,
   NO_CALLS,
+  notUsedRow,
   openMcp,
   server,
   serverRow,
@@ -171,12 +172,12 @@ test('cuts the end of a long name, and does nothing after a click on a server', 
 });
 
 test.each([
-  ['servers with no call', servers('github', 'linear'), '2/2', 'no calls yet'],
-  ['an empty server list', [], '', 'no MCP servers'],
-  ['no server list', undefined, '', 'no calls yet'],
-])('shows a text for %s', async (_case, list, numbers, text) => {
+  ['servers with no call', servers('github', 'linear'), '2/2', 'no calls yet', ['', notUsedRow(2)]],
+  ['an empty server list', [], '', 'no MCP servers', []],
+  ['no server list', undefined, '', 'no calls yet', []],
+])('shows a text for %s', async (_case, list, numbers, text, others) => {
   const screen = await openMcp({ list: () => list });
-  expect(await screen.frame()).toEqual([title(numbers), '', `  ${text}`]);
+  expect(await screen.frame()).toEqual([title(numbers), '', `  ${text}`, ...others]);
   expect(screen.fg(2, 2)).toEqual(theme.text.muted);
   await screen.click(0, 0);
   expect(await screen.frame()).toEqual(['▶\uFE0E MCP:']);
@@ -198,9 +199,17 @@ test('asks for an absent server list 1 time, and shows the list when it arrives 
     title('1/2'),
     '',
     serverRow(CONNECTING, 'github', 'connecting'),
+    '',
+    notUsedRow(1),
   ]);
   setList(servers('github', 'linear'));
-  expect(await screen.frame()).toEqual([title('2/2'), '', serverRow(CONNECTED, 'github', '×2')]);
+  expect(await screen.frame()).toEqual([
+    title('2/2'),
+    '',
+    serverRow(CONNECTED, 'github', '×2'),
+    '',
+    notUsedRow(1),
+  ]);
   expect(requests.inputs).toHaveLength(1);
   screen.destroy();
 });
@@ -237,7 +246,13 @@ test('hides the calls after a revert, and shows them again after the cancel', as
   ];
   expect(await screen.frame()).toEqual(all);
   setRevert('msg_2');
-  expect(await screen.frame()).toEqual([title('2/2'), '', serverRow(CONNECTED, 'github', '×1')]);
+  expect(await screen.frame()).toEqual([
+    title('2/2'),
+    '',
+    serverRow(CONNECTED, 'github', '×1'),
+    '',
+    notUsedRow(1),
+  ]);
   setRevert(undefined);
   expect(await screen.frame()).toEqual(all);
   screen.destroy();

@@ -12,6 +12,7 @@ import type {
   SessionMessage,
   Skill,
 } from './host.ts';
+import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
@@ -67,6 +68,9 @@ export type SessionData = SessionWork & {
   readonly skills: () => ReadonlyArray<Skill> | undefined;
   // The MCP servers of the session location. It is undefined until opencode loads the list, and after a failed request.
   readonly mcpServers: () => ReadonlyArray<McpServer> | undefined;
+  // The path of the config document of each MCP server, by server name. It is undefined until opencode gives the config, and
+  // after a failed request.
+  readonly mcpConfigPaths: () => McpConfigPaths | undefined;
   // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
   // of the TUI process.
   readonly folders: () => OpencodeFolders;
@@ -108,7 +112,7 @@ function createLocationList<Item>(
 }
 
 export function createSessionData(
-  { data, ui, background: { streamed, loaded, todoTool, serverFolders } }: SessionSource,
+  { data, ui, background: { streamed, loaded, todoTool, serverFolders, mcpConfig } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const models = createLocationList(data.location.model, location);
@@ -121,6 +125,7 @@ export function createSessionData(
     if (current !== undefined) {
       todoTool.load(current.directory);
       serverFolders.load(current.directory);
+      mcpConfig.load(current.directory);
     }
   });
   const workOf = (id: () => string): SessionWork => ({
@@ -154,6 +159,10 @@ export function createSessionData(
     directory: () => location()?.directory,
     skills,
     mcpServers,
+    mcpConfigPaths: () => {
+      const current = location();
+      return current && mcpConfig.value(current.directory);
+    },
     folders: () => {
       const current = location();
       return (current && serverFolders.value(current.directory)) ?? ownFolders;

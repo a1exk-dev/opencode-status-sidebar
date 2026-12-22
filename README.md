@@ -24,12 +24,12 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 2 answers:
 
 - If the `todowrite` tool is on. `Todo` uses this answer.
-- The home, config, and cache folders of the opencode server. `Skills` uses these folders to find the source of each skill.
+- The home, config, and cache folders of the opencode server. `Skills` and `MCP` use these folders to find the source of each skill and of each MCP server.
 
 opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 2 limits:
 
 - `Todo` cannot tell you that the tool is off.
-- `Skills` uses the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
+- `Skills` and `MCP` use the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
 
 ### Remote server
 
@@ -72,7 +72,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
 | `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
 | `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                    |
-| `MCP`          | The MCP servers that the session used, and the servers with a problem. The mark at the left shows the state of each server. The title row shows the connected servers and all servers, for example `3/8`.                                                                         |
+| `MCP`          | The MCP servers that the session used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the other servers. The title row shows the connected servers and all servers, for example `3/8`.                       |
 
 The title row of `Context` can also show these states:
 
@@ -184,13 +184,13 @@ After a resume, `Skills` first shows the skills in the messages that opencode ho
 
 This table shows the states of a server:
 
-| Icon | Text at the right                    | What it means                                                           |
-| ---- | ------------------------------------ | ----------------------------------------------------------------------- |
-| `󰗡`  | The count of calls, for example `×3` | The server is connected                                                 |
-| `󰀨`  | `sign in`                            | The server waits for you to sign in                                     |
-| `󰐾`  | `connecting`                         | The connection has no result yet                                        |
-| `󰅙`  | `failed`                             | The connection failed or dropped                                        |
-| `󰍷`  | `off`                                | The server is disabled. It shows only when it has a call in the session |
+| Icon | Text at the right                    | What it means                                                                               |
+| ---- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `󰗡`  | The count of calls, for example `×3` | The server is connected                                                                     |
+| `󰀨`  | `sign in`                            | The server waits for you to sign in                                                         |
+| `󰐾`  | `connecting`                         | The connection has no result yet                                                            |
+| `󰅙`  | `failed`                             | The connection failed or dropped                                                            |
+| `󰍷`  | `off`                                | The server is disabled. With no call in the session, it is in the list of the other servers |
 
 The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. `MCP` counts only the calls in the messages of your session that opencode holds. It does not count the calls of the subagents.
 
@@ -199,6 +199,28 @@ While a call of a server runs, the mark of the work in progress replaces the ico
 The servers with a problem are first. The servers with a call in progress follow, then the other servers. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
 `MCP` shows `no calls yet` until a server has a row, and `no MCP servers` when your config has no server. When opencode does not give the server list, `MCP` shows `no calls yet`, and the title row shows no numbers.
+
+The last row gives the number of the other servers. It does not show when each server has a row above it. A left click opens the list of these servers, from A to Z, and the next left click closes it:
+
+```text
+  3 not used                        −
+  󰗡  linear                   project
+  󰍷  sentry                user · off
+  󰍷  slack               config · off
+```
+
+The text at the right tells which config file has the server:
+
+| Text      | Where the config file is                                                                 |
+| --------- | ---------------------------------------------------------------------------------------- |
+| `user`    | In your opencode config folder                                                           |
+| `project` | In the session folder or in a parent folder, or in the `.opencode` folder of one of them |
+| `config`  | In a different folder                                                                    |
+| No text   | The Plugin does not know the file, for example for a server from an environment variable |
+
+When more than 1 config file has the server, the text is for the file that opencode uses last. `off` shows that the server is disabled. The list starts closed after a restart, after you fold `MCP`, and after you change the session tab.
+
+The Plugin reads the opencode config only for the server names and the file paths. It keeps no other value of the config, for example no secret in `environment` or `headers`.
 
 When 2 server names differ only in special characters, for example `my docs` and `my.docs`, opencode gives their tools the same names. The calls then count for the first server.
 
