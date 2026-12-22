@@ -6,6 +6,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { animationsOn } from './animations.ts';
 import { createGitState } from './header/git-state.ts';
 import { readGitState } from './header/read-git-state.ts';
+import { onRefreshEvent } from './header/refresh-events.ts';
 import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import { tildify } from './header/tildify.ts';
@@ -66,6 +67,7 @@ function SessionSidebar(props: {
         },
         cancel,
       ),
+    onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
   return (
     <Sidebar

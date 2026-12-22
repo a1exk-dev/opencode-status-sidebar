@@ -1,4 +1,5 @@
-import { createEffect, createSignal, on, onCleanup } from 'solid-js';
+import { isDeepStrictEqual } from 'node:util';
+import { createEffect, createSignal, on, onCleanup, untrack } from 'solid-js';
 import type { GitStatus } from './parse-git.ts';
 
 // What the Header shows of a repo.
@@ -12,30 +13,61 @@ type GitStateInput = {
   // The session folder. It is undefined when opencode does not have the session.
   readonly directory: () => string | undefined;
   readonly read: (directory: string, cancel: AbortSignal) => Promise<GitState | undefined>;
+  // Calls `refresh` after each event that can change the git state. Gives the function that stops the calls.
+  readonly onEvent: (refresh: () => void) => () => void;
 };
 
 type Result = { readonly directory: string; readonly state: GitState | undefined };
 
+const REFRESH_MS = 5000;
+
 // The git state of the session folder. It is undefined until the first result for that folder arrives. A refresh runs at
-// the start and after each change of the session tab or of its folder.
+// the start, every 5 seconds, after each event, and after each change of the session tab or of its folder. All of this
+// stops when the Solid owner ends.
 export function createGitState(input: GitStateInput): () => GitState | undefined {
-  const [result, setResult] = createSignal<Result>();
-  const refresh = async (directory: string, cancel: AbortSignal): Promise<void> => {
-    const state = await input.read(directory, cancel);
-    if (!cancel.aborted) {
+  const [result, setResult] = createSignal<Result | undefined>(undefined, {
+    // An equal result causes no redraw.
+    equals: isDeepStrictEqual,
+  });
+  // The refresh that runs now.
+  let running: AbortController | undefined;
+  // True when a request came while a refresh ran. 1 more refresh then runs after it.
+  let again = false;
+  const refresh = async (): Promise<void> => {
+    const directory = untrack(input.directory);
+    if (directory === undefined) {
+      return;
+    }
+    if (running !== undefined) {
+      again = true;
+      return;
+    }
+    const cancel = new AbortController();
+    running = cancel;
+    const state = await input.read(directory, cancel.signal);
+    running = undefined;
+    if (!cancel.signal.aborted) {
       setResult({ directory, state });
+    }
+    if (again) {
+      again = false;
+      await refresh();
     }
   };
   createEffect(
-    on([input.sessionID, input.directory], ([, directory]) => {
-      if (directory === undefined) {
-        return;
-      }
-      const cancel = new AbortController();
-      onCleanup(() => cancel.abort());
-      void refresh(directory, cancel.signal);
+    on([input.sessionID, input.directory], () => {
+      // The refresh for the previous session tab ends at once, and the refresh for the new one runs after it.
+      running?.abort();
+      void refresh();
     }),
   );
+  onCleanup(() => {
+    again = false;
+    running?.abort();
+  });
+  const timer = setInterval(() => void refresh(), REFRESH_MS);
+  onCleanup(() => clearInterval(timer));
+  onCleanup(input.onEvent(() => void refresh()));
   // A result for the previous folder does not show, also before the effect runs.
   return () => {
     const last = result();

@@ -1,3 +1,4 @@
+import { createSignal } from 'solid-js';
 import type { Host, SlotClaim as Claim } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin from '../src/tui.tsx';
@@ -21,6 +22,9 @@ type FakeHostInput = {
 // The root of the checkout, and the root of the main checkout.
 type ProjectFolders = { readonly directory: string; readonly canonical: string };
 
+type EventType = Parameters<Host['data']['on']>[0];
+type EventHandler = Parameters<Host['data']['on']>[1];
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
   options = {},
@@ -31,9 +35,15 @@ export function fakeHost({
   host: Host;
   claims: Array<Claim>;
   released: Array<Claim>;
+  // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
+  draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  // Sends an event of opencode from a folder to each handler of the Plugin.
+  emit: (type: EventType, directory: string) => void;
 } {
+  const handlers = new Map<EventType, Set<EventHandler>>();
   const claims: Array<Claim> = [];
+  const [drawn, setDrawn] = createSignal<ReadonlyArray<Claim>>([]);
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
   const storage = fakeStorage();
@@ -43,6 +53,13 @@ export function fakeHost({
     theme,
     keymap: { commands },
     data: {
+      on: (type, handler) => {
+        const listeners = handlers.get(type) ?? new Set();
+        handlers.set(type, listeners.add(handler));
+        return () => {
+          listeners.delete(handler);
+        };
+      },
       session: {
         get: (sessionID) => {
           const directory = sessions()[sessionID];
@@ -61,8 +78,10 @@ export function fakeHost({
     ui: {
       slot: (claim) => {
         claims.push(claim);
+        setDrawn((all) => [...all, claim]);
         return () => {
           released.push(claim);
+          setDrawn((all) => all.filter((other) => other !== claim));
         };
       },
       toast,
@@ -77,7 +96,12 @@ export function fakeHost({
       },
     },
   };
-  return { host, claims, released, toasts };
+  const emit = (type: EventType, directory: string): void => {
+    for (const handler of handlers.get(type) ?? []) {
+      handler({ type, location: { directory } });
+    }
+  };
+  return { host, claims, released, draws: (claim) => drawn().includes(claim), toasts, emit };
 }
 
 type ClaimOf<Path> = Extract<Claim, { append: Path } | { replace: Path }>;
