@@ -87,7 +87,7 @@ While the tool is off and the session has no list, `Todo` shows `todowrite is of
 
 `Todo` shows `no tasks yet` until the agent writes a list, and after the agent clears the list. The total does not count cancelled items. When no item is in progress, `Todo` shows the first pending item. The mark of the item in progress moves only while opencode works in the session.
 
-`↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart and after you fold `Todo`.
+`↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart, after you fold `Todo`, and after you change the session tab. A new list of the agent does not close it.
 
 After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message, and `Todo` continues to show `no tasks yet`.
 

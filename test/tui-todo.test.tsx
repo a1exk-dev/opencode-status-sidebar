@@ -461,6 +461,33 @@ describe('the open list of Todo', () => {
     screen.destroy();
   });
 
+  // The Plugin does not store the open state, so the list is also closed after a return to the first tab.
+  test('starts closed after each change of the session tab', async () => {
+    const [sessionID, setSessionID] = createSignal('ses_1');
+    const fake = fakeHost({
+      sessions: () => ({ ses_1: '/srv/app', ses_2: '/srv/app' }),
+      messages: () => ({
+        ses_1: listMessages(items(2, 'pending')),
+        ses_2: listMessages(items(3, 'pending')),
+      }),
+    });
+    const screen = onlyPlugin(
+      await openSidebar(fake, fakeGit().git, { sessionID, width: 37 }),
+      'Todo',
+    );
+    const closed = [`  ${WAITING}  pending 1`, MORE];
+    await screen.frame();
+    await screen.click(2, 2);
+    expect((await screen.frame()).at(-1)).toBe(LESS);
+    setSessionID('ses_2');
+    expect((await screen.frame()).slice(4)).toEqual(closed);
+    await screen.click(2, 2);
+    expect((await screen.frame()).at(-1)).toBe(LESS);
+    setSessionID('ses_1');
+    expect((await screen.frame()).slice(4)).toEqual(closed);
+    screen.destroy();
+  });
+
   test('stays closed on a right click, and on a click on no tasks yet before the first list', async () => {
     const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([]);
     const screen = await open({ messages });

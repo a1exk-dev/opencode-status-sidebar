@@ -86,11 +86,14 @@ export function todoPlugin(session: SessionData): SidebarPlugin {
         session.historyState() === 'complete' &&
         newestTodoList(knownMessages(session)) === undefined;
       return (
-        <Body
-          items={list() ?? NO_ITEMS}
-          markOf={(status) => markOf(session, status)}
-          emptyText={toolIsOff() ? 'todowrite is off' : 'no tasks yet'}
-        />
+        // Each session gets its own body, so its list starts closed.
+        <Show when={session.sessionID()} keyed>
+          <Body
+            items={list() ?? NO_ITEMS}
+            markOf={(status) => markOf(session, status)}
+            emptyText={toolIsOff() ? 'todowrite is off' : 'no tasks yet'}
+          />
+        </Show>
       );
     },
     count: (): JSX.Element => {
