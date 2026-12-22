@@ -7,7 +7,7 @@ import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import { createCountSubagents } from './counted-subagents.ts';
 import type { WorkList } from './work-list.ts';
-import { readWorkList } from './work-list.ts';
+import { readWorkList, runningCount } from './work-list.ts';
 
 function createWorkList(session: SessionData): () => WorkList {
   const counted = createCountedSessions(session);
@@ -24,7 +24,7 @@ function createWorkList(session: SessionData): () => WorkList {
   });
 }
 
-// The running and the ended subagents of the session.
+// The running subagents, the background shells, and the ended subagents of the session.
 export function agentsPlugin(session: SessionData): SidebarPlugin {
   // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
   // error in the list stays inside that boundary.
@@ -43,7 +43,7 @@ export function agentsPlugin(session: SessionData): SidebarPlugin {
     count: (): JSX.Element => {
       const list = createWorkList(session);
       return (
-        <Show when={list().subagents.length}>
+        <Show when={runningCount(list())}>
           {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
         </Show>
       );

@@ -9,7 +9,7 @@ import { heldBackRequests } from './held-back.ts';
 import { callReply, ended, subagentCall, user } from './messages.ts';
 import type { Tree } from './open-agents.tsx';
 import {
-  agentRow,
+  workRow,
   endedRow,
   endedSubagent,
   groupRow,
@@ -18,6 +18,8 @@ import {
   NOTHING,
   NOW,
   openAgents,
+  shell,
+  shellGroupRow,
   subagent,
   title,
 } from './open-agents.tsx';
@@ -135,10 +137,26 @@ describe('the ended subagents', () => {
       title('1 running'),
       '',
       groupRow(1),
-      agentRow('Works', 'explore  3s'),
+      workRow('Works', 'explore  3s'),
       '',
       endedRow('1 ended', '−'),
-      agentRow('Nested', 'explore · 10s', DONE),
+      workRow('Nested', 'explore · 10s', DONE),
+    ]);
+    screen.destroy();
+  });
+
+  test('is below the background shells after a blank row', async () => {
+    const screen = await openEnded({
+      tree: () => named('one'),
+      jobs: () => [shell('bun test', 5)],
+    });
+    expect(await screen.frame()).toEqual([
+      title('1 running'),
+      '',
+      shellGroupRow(1),
+      workRow('bun test', '5s'),
+      '',
+      endedRow('1 ended'),
     ]);
     screen.destroy();
   });
@@ -155,8 +173,8 @@ describe('the ended subagents', () => {
     await screen.click(6, ROW);
     expect((await screen.frame()).slice(5)).toEqual([
       `  ${DONE}  untitled`,
-      agentRow('Map', '10s', DONE),
-      agentRow('Read', 'security-…', DONE),
+      workRow('Map', '10s', DONE),
+      workRow('Read', 'security-…', DONE),
     ]);
     screen.destroy();
   });
@@ -237,7 +255,7 @@ describe('a subagent that ends', () => {
     setRunning([]);
     setMessages((all) => [...all, ended(NOW, 'failed')]);
     const detail = ['explore', time].filter((text) => text !== '').join(' · ');
-    const rows = [agentRow('Map', detail, FAILED), agentRow('Other', 'explore · 10s', DONE)];
+    const rows = [workRow('Map', detail, FAILED), workRow('Other', 'explore · 10s', DONE)];
     expect(await screen.frame()).toEqual([
       ...NOTHING,
       '',
@@ -273,7 +291,7 @@ describe('a subagent that ends', () => {
       ...NOTHING,
       '',
       endedRow('1 ended', '−'),
-      agentRow('Map', 'explore', DONE),
+      workRow('Map', 'explore', DONE),
     ]);
     screen.destroy();
   });
@@ -345,7 +363,7 @@ describe('a revert', () => {
     expect(await screen.row()).toBe('3 ended · 1 failed');
     screen.setRevert(second.id);
     expect(await screen.row()).toBe('1 ended');
-    expect((await screen.frame())[3]).toBe(agentRow('Works', 'explore  9s'));
+    expect((await screen.frame())[3]).toBe(workRow('Works', 'explore  9s'));
     screen.setRevert(undefined);
     expect(await screen.row()).toBe('3 ended · 1 failed');
     screen.destroy();
@@ -416,7 +434,7 @@ describe('a nested subagent that opencode does not have', () => {
     });
     await screen.frame();
     const frame = await screen.frame();
-    expect(frame[3]).toBe(agentRow('Deep', 'explore  3s'));
+    expect(frame[3]).toBe(workRow('Deep', 'explore  3s'));
     expect(frame[5]).toBe(endedRow('2 ended'));
     expect(asked).toEqual(['ses_b']);
     screen.destroy();

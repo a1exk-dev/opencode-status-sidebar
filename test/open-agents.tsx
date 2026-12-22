@@ -1,7 +1,7 @@
 import { fakeGit } from './fake-git.ts';
-import type { SessionFields } from './fake-host.ts';
+import type { FakeJob, SessionFields } from './fake-host.ts';
 import { fakeHost } from './fake-host.ts';
-import { FIRST, SUBAGENTS } from './glyphs.ts';
+import { FIRST, SHELLS, SUBAGENTS } from './glyphs.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 
@@ -46,14 +46,26 @@ export const endedSubagent = (
     ...fields,
   });
 
+// The job of a background shell that started `seconds` before `NOW`. Its owner is the main session `ses_1`.
+export const shell = (command: string, seconds: number, sessionID = 'ses_1'): FakeJob => ({
+  kind: 'shell',
+  sessionID,
+  shellID: `sh_${command}`,
+  command,
+  time: { started: NOW - seconds * 1000 },
+});
+
 export const title = (right = ''): string =>
   `▼ Agents & shells:${right.padStart(WIDTH - 18)}`.trimEnd();
 
 export const groupRow = (count: number): string =>
   `  ${SUBAGENTS}  subagents${String(count).padStart(WIDTH - 14)}`;
 
-// A row of a subagent on the first level.
-export const agentRow = (name: string, detail: string, glyph = FIRST): string =>
+export const shellGroupRow = (count: number): string =>
+  `  ${SHELLS}  shells${String(count).padStart(WIDTH - 11)}`;
+
+// A row of a shell, or of a subagent on the first level.
+export const workRow = (name: string, detail: string, glyph = FIRST): string =>
   `  ${glyph}  ${name.padEnd(WIDTH - 5 - detail.length)}${detail}`;
 
 // The row that opens and closes the list of the ended subagents.

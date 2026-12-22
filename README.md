@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the source icons of `Skills`, and the icon of the subagents look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the source icons of `Skills`, and the icons of the subagents and of the shells look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
 
 ## Install
 
@@ -68,14 +68,14 @@ This example for `cli.json` keeps the opencode sidebar items and the opencode di
 
 A left click on the title row of a Sidebar plugin folds or expands it.
 
-| Sidebar plugin    | What it shows                                                                                                                                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Context`         | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                                    |
-| `Speed`           | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                              |
-| `Todo`            | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.         |
-| `Skills`          | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                            |
-| `MCP`             | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`. |
-| `Agents & shells` | The subagents that run now, with the name, the agent type, and the elapsed time of each one. A click opens the session of a subagent. The last row opens the list of the ended subagents. The title row shows the number of the running subagents, for example `4 running`.               |
+| Sidebar plugin    | What it shows                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Context`         | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                                                                                           |
+| `Speed`           | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                                                                                     |
+| `Todo`            | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.                                                                |
+| `Skills`          | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                                                                                   |
+| `MCP`             | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`.                                                        |
+| `Agents & shells` | The subagents that run now, with the name, the agent type, and the elapsed time of each one. A click opens the session of a subagent. The background shells are in a group below the subagents. The last row opens the list of the ended subagents. The title row shows the number of the running subagents and shells, for example `6 running`. |
 
 The title row of `Context` can also show these states:
 
@@ -100,7 +100,7 @@ When a request fails, the Plugin loads no older page of that session and shows n
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, skills, and MCP calls stay on the screen. A skill whose load was in progress shows again only after a good request. An MCP call that was in progress also counts again only after a good request.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them. `Agents & shells` shows only the ended subagents from before them. It shows each running subagent, also when the revert hides the message that started it.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them. `Agents & shells` shows only the ended subagents from before them. It shows each running subagent, also when the revert hides the message that started it. It also shows each background shell that runs.
 
 #### Turn on the todo list
 
@@ -262,7 +262,7 @@ When 2 server names differ only in special characters, for example `my docs` and
 
 #### The running subagents
 
-`Agents & shells` shows 1 row for each subagent that runs. The number at the right of `subagents` also counts the rows that the closed list hides:
+`Agents & shells` shows 1 row for each subagent that runs. Below the subagents, it shows [the background shells](#the-background-shells). The number at the right of `subagents` also counts the rows that the closed list hides:
 
 ```text
 ▼ Agents & shells:          4 running
@@ -282,7 +282,27 @@ The first 4 subagents show. With more subagents, a left click on `↓ more` open
 
 A left click on a subagent opens its session. While the pointer is on the row, the name has the accent color. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc` or `up`.
 
-`Agents & shells` shows `nothing running` when no subagent runs.
+`Agents & shells` shows `nothing running` when no subagent and no background shell runs.
+
+#### The background shells
+
+`Agents & shells` shows 1 row for each background shell of your session and of its subagents. The group is below the subagents, and it does not show when no background shell runs:
+
+```text
+  󰆍  shells                         2
+  󰪟  bun test --watch          5m 12s
+  󰪟  bun run typecheck  @explore  18s
+```
+
+The oldest shell is first. The row shows the command and the elapsed time. `@` and the agent type show that a subagent started the shell. A line break in a command shows as a space. The group has its own limit of 4 rows, with `↓ more` and `↑ less`.
+
+| Shell                                            | Row |
+| ------------------------------------------------ | --- |
+| A shell that the agent started in the background | Yes |
+| A foreground shell that moved to the background  | Yes |
+| A foreground shell. The agent waits for its end  | No  |
+| A `!command` that you run in the prompt          | No  |
+| A shell that ended                               | No  |
 
 #### The ended subagents
 

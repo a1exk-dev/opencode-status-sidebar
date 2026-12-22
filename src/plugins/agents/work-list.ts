@@ -1,4 +1,5 @@
 import type { SessionData } from '../../session-data.ts';
+import type { BackgroundShell } from '../../shells.ts';
 import type { Subagent, SubagentEnd } from '../../subagents.ts';
 
 // A running subagent and its level. A subagent on level 0 has no running parent above it.
@@ -11,14 +12,18 @@ export type EndedSubagent = Subagent & { readonly end: SubagentEnd };
 export type WorkList = {
   // From the oldest to the newest, each with its nested subagents below it.
   readonly subagents: ReadonlyArray<RunningSubagent>;
+  // From the oldest to the newest.
+  readonly shells: ReadonlyArray<BackgroundShell>;
   // The newest end is first.
   readonly ended: ReadonlyArray<EndedSubagent>;
 };
 
-// A subagent with no start time is after the others.
-const startOf = ({ started }: Subagent): number => started ?? Number.POSITIVE_INFINITY;
+type Started = Pick<Subagent, 'started'>;
 
-const byStart = (a: Subagent, b: Subagent): number =>
+// An item with no start time is after the others.
+const startOf = ({ started }: Started): number => started ?? Number.POSITIVE_INFINITY;
+
+const byStart = (a: Started, b: Started): number =>
   startOf(a) === startOf(b) ? 0 : startOf(a) - startOf(b);
 
 function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningSubagent> {
@@ -36,6 +41,10 @@ function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningS
   return below(undefined, 0);
 }
 
+// The number of all running rows, also of the hidden rows.
+export const runningCount = ({ subagents, shells }: WorkList): number =>
+  subagents.length + shells.length;
+
 // A subagent with no end time is after the others.
 const endOf = ({ end }: EndedSubagent): number => end.at ?? 0;
 
@@ -52,9 +61,10 @@ const endedSubagents = (
 
 // `counted` has the IDs of the subagents that no revert hides. A revert hides no running work.
 export const readWorkList = (
-  session: Pick<SessionData, 'subagents'>,
+  session: Pick<SessionData, 'subagents' | 'shells'>,
   counted: ReadonlySet<string>,
 ): WorkList => ({
   subagents: runningTree(session.subagents()),
+  shells: session.shells().toSorted(byStart),
   ended: endedSubagents(session.subagents(), counted),
 });

@@ -15,8 +15,9 @@ export const SIGN_IN = '\u{F0028}';
 export const CONNECTING = '\u{F043E}';
 export const OFF = '\u{F0377}';
 
-// The group of the subagents in `Agents & shells`.
+// The groups in `Agents & shells`.
 export const SUBAGENTS = '\u{F06A9}';
+export const SHELLS = '\u{F018D}';
 
 // The marks of the ended subagents. `OFF` is the mark of a stopped one, and `FAILED` is the mark of a failed one.
 export const DONE = '\u{F0133}';

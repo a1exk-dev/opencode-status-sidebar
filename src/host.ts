@@ -79,6 +79,16 @@ type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome' | 'm
   readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
 };
 
+type HostJob = ReturnType<Context['data']['job']['list']>[number];
+type HostShellJob = Extract<HostJob, { kind: 'shell' }>;
+
+// A background job of a session. The Plugin reads only the jobs of the kind `shell`.
+export type Job =
+  | (Pick<HostShellJob, 'kind' | 'sessionID' | 'shellID' | 'command'> & {
+      readonly time: Pick<HostShellJob['time'], 'started'>;
+    })
+  | Pick<Exclude<HostJob, HostShellJob>, 'kind'>;
+
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
   readonly limit: Pick<HostModel['limit'], 'context'>;
@@ -189,6 +199,8 @@ export type Host = {
       // The inputs that wait for their delivery. A prompt has the id of its user message.
       readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
+    // The running background jobs of the session and of each session below it, in no sequence of time.
+    readonly job: { readonly list: (sessionID: string) => ReadonlyArray<Job> };
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;
