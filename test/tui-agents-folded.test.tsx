@@ -1,20 +1,22 @@
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { SessionMessage } from '../src/host.ts';
+import { expect, test, vi } from 'vitest';
 import { revertWith } from './fake-host.ts';
 import { FAILED, FIRST, SECOND, SHELLS, STILL, SUBAGENTS } from './glyphs.ts';
-import { callReply, subagentCall } from './messages.ts';
 import type { Tree } from './open-agents.tsx';
-import { endedSubagent, NOW, openAgents, shell, subagent, WIDTH } from './open-agents.tsx';
+import {
+  endedSubagent,
+  openAgents,
+  shell,
+  starts,
+  subagent,
+  fixClock,
+  WIDTH,
+} from './open-agents.tsx';
 import { theme } from './render.ts';
 
 // Gives the folded title row, with the items at the right edge. Each glyph has 1 column, and the title has 17 columns.
 const folded = (items = ''): string =>
   `▶\uFE0E Agents & shells:${' '.repeat(WIDTH - 18 - Array.from(items).length)}${items}`.trimEnd();
-
-// The message of a session that started the subagents.
-const starts = (...ids: ReadonlyArray<string>): SessionMessage =>
-  callReply(`msg_${ids.join('_')}`, ...ids.map((id) => subagentCall(id)));
 
 type Setup = NonNullable<Parameters<typeof openAgents>[0]>;
 
@@ -35,13 +37,7 @@ const RUNNING: Tree = {
 };
 const FAILURE: Tree = { ses_e: endedSubagent('Check', 20, { outcome: 'failed' }) };
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+fixClock();
 
 test('shows the example of the spec in the narrow form with its colors', async () => {
   const screen = await openFolded({

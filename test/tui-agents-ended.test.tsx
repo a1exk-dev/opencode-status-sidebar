@@ -1,12 +1,12 @@
 import { MouseButtons } from '@opentui/core/testing';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import type { SessionFields } from './fake-host.ts';
 import { revertWith } from './fake-host.ts';
 import { DONE, FAILED, OFF } from './glyphs.ts';
 import { heldBackRequests } from './held-back.ts';
-import { callReply, ended, subagentCall, user } from './messages.ts';
+import { ended, user } from './messages.ts';
 import type { Tree } from './open-agents.tsx';
 import {
   workRow,
@@ -19,15 +19,13 @@ import {
   NOW,
   openAgents,
   shell,
+  starts,
   shellGroupRow,
   subagent,
   title,
+  fixClock,
 } from './open-agents.tsx';
 import { theme } from './render.ts';
-
-// The message of a session that started the subagents.
-const starts = (...ids: ReadonlyArray<string>): SessionMessage =>
-  callReply(`msg_${ids.join('_')}`, ...ids.map((id) => subagentCall(id)));
 
 type Setup = NonNullable<Parameters<typeof openAgents>[0]> & { readonly tree: () => Tree };
 
@@ -55,13 +53,7 @@ const namesIn = (frame: ReadonlyArray<string>): ReadonlyArray<string> =>
 // The row that opens the list when nothing runs.
 const ROW = 4;
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+fixClock();
 
 describe('the ended subagents', () => {
   const example: Tree = {
@@ -161,7 +153,7 @@ describe('the ended subagents', () => {
     screen.destroy();
   });
 
-  test('shows no time and no agent type when opencode does not give them', async () => {
+  test('shows no time and no agent name when opencode does not give them', async () => {
     const screen = await openEnded({
       tree: () => ({
         ses_a: { parentID: 'ses_1', outcome: 'succeeded', time: { idle: NOW - 1000 } },

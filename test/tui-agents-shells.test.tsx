@@ -1,6 +1,6 @@
 // cspell:ignore codemode
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { FakeJob } from './fake-host.ts';
 import { FIRST, SECOND } from './glyphs.ts';
 import { user } from './messages.ts';
@@ -10,12 +10,12 @@ import {
   LESS,
   MORE,
   NOTHING,
-  NOW,
   openAgents,
   shell,
   shellGroupRow,
   subagent,
   title,
+  fixClock,
   workRow,
 } from './open-agents.tsx';
 import { theme } from './render.ts';
@@ -28,13 +28,7 @@ const named = (...commands: ReadonlyArray<string>): ReadonlyArray<FakeJob> =>
 const commandsIn = (frame: ReadonlyArray<string>): ReadonlyArray<string> =>
   frame.slice(3).map((row) => row.replace(/^ *\S+ +(\S+) +\d+s$/, '$1'));
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+fixClock();
 
 describe('the background shells', () => {
   test('shows the example of the spec below the subagents, with the oldest shell first', async () => {
@@ -73,7 +67,7 @@ describe('the background shells', () => {
     screen.destroy();
   });
 
-  test('shows `@` and the agent type of a nested subagent, also after that subagent ended', async () => {
+  test('shows `@` and the agent name of a nested subagent, also after that subagent ended', async () => {
     const screen = await openAgents({
       tree: () => ({
         ses_a: subagent('First', 'explore', 50),

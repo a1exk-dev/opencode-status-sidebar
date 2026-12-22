@@ -11,7 +11,7 @@ import { DEFAULT_LIMIT } from '../../parts/long-list.tsx';
 import type { State } from '../../parts/mark.tsx';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import type { SubagentEnd } from '../../subagents.ts';
-import { agentTypeText } from './agent-type.ts';
+import { agentNameText } from './agent-name.ts';
 import { keyedRows } from './keyed-rows.tsx';
 import type { EndedSubagent } from './work-list.ts';
 import { failedCount } from './work-list.ts';
@@ -55,7 +55,7 @@ export function EndedList(props: {
   );
 }
 
-// An ended subagent: the mark of its outcome, its name, its agent type, and the time of its last run. The reason of a failure is
+// An ended subagent: the mark of its outcome, its name, its agent name, and the time of its last run. The reason of a failure is
 // below the name. A left click on each of the 2 rows opens the session of the subagent.
 function EndedRow(props: {
   readonly subagent: EndedSubagent;
@@ -66,7 +66,7 @@ function EndedRow(props: {
   const detail = (): string => {
     const { duration } = props.subagent.end;
     return [
-      agentTypeText(props.subagent.agent, renderer.widthMethod),
+      agentNameText(props.subagent.agent, renderer.widthMethod),
       duration === undefined ? '' : durationText(duration),
     ]
       .filter((text) => text !== '')
@@ -74,13 +74,13 @@ function EndedRow(props: {
   };
   return (
     <ClickItem onClick={props.onOpen}>
-      {(hover): JSX.Element => (
+      {(nameColor): JSX.Element => (
         <>
           <ListRow
             mark={MARKS[props.subagent.end.outcome]}
             name={{
               text: props.subagent.name,
-              color: hover() ? parts.theme.hue.accent[500] : parts.theme.text.muted,
+              color: nameColor(parts.theme.text.muted),
             }}
             detail={{ text: detail(), color: parts.theme.text.muted }}
           />

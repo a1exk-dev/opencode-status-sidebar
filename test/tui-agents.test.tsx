@@ -1,7 +1,7 @@
 // cspell:ignore calle
 import { MouseButtons } from '@opentui/core/testing';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { FIRST, SECOND, STILL } from './glyphs.ts';
 import { user } from './messages.ts';
 import type { Tree } from './open-agents.tsx';
@@ -15,6 +15,7 @@ import {
   openAgents,
   subagent,
   title,
+  fixClock,
 } from './open-agents.tsx';
 import { theme } from './render.ts';
 
@@ -38,13 +39,7 @@ const pair = (): Tree => ({
 const namesIn = (frame: ReadonlyArray<string>): ReadonlyArray<string> =>
   frame.slice(3).map((row) => row.replace(/^ *\S+ +(\S+) +explore.*$/, '$1'));
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+fixClock();
 
 describe('the running subagents', () => {
   test('shows the example of the spec, with each nested subagent below its parent', async () => {
@@ -84,7 +79,7 @@ describe('the running subagents', () => {
     screen.destroy();
   });
 
-  test('shows no time and no agent type when opencode does not give them', async () => {
+  test('shows no time and no agent name when opencode does not give them', async () => {
     const screen = await openAgents({
       tree: () => ({
         ses_a: { parentID: 'ses_1', time: {} },
@@ -98,7 +93,7 @@ describe('the running subagents', () => {
     screen.destroy();
   });
 
-  test('cuts a long agent type and a long name, and keeps the time complete', async () => {
+  test('cuts a long agent name and a long name, and keeps the time complete', async () => {
     const screen = await openAgents({
       tree: () => ({
         ses_a: subagent('Check the login form for errors', 'security-reviewer', 3900),

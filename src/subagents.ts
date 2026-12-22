@@ -31,7 +31,7 @@ export type Subagent = {
   readonly parentID: string | undefined;
   // `untitled` when opencode gives no name.
   readonly name: string;
-  // The agent type, for example `explore`.
+  // The agent name, for example `explore`.
   readonly agent: string | undefined;
   // True for a subagent that a Code Mode script started, with no `subagent` call.
   readonly fromScript: boolean;

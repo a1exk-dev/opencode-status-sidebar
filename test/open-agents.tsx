@@ -1,7 +1,10 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import type { FakeJob, SessionFields } from './fake-host.ts';
 import { fakeHost } from './fake-host.ts';
 import { FIRST, SHELLS, SUBAGENTS } from './glyphs.ts';
+import { callReply, subagentCall } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 
@@ -9,6 +12,16 @@ export const WIDTH = 37;
 
 // The time of the tests.
 export const NOW = Date.UTC(2026, 0, 1);
+
+// Each test starts at `NOW`. The time moves only when the test moves it.
+export const fixClock = (): void => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+};
 
 export type Tree = Readonly<Record<string, SessionFields>>;
 
@@ -45,6 +58,10 @@ export const endedSubagent = (
     },
     ...fields,
   });
+
+// The message of a session that started the subagents.
+export const starts = (...ids: ReadonlyArray<string>): SessionMessage =>
+  callReply(`msg_${ids.join('_')}`, ...ids.map((id) => subagentCall(id)));
 
 // The job of a background shell that started `seconds` before `NOW`. Its owner is the main session `ses_1`.
 export const shell = (command: string, seconds: number, sessionID = 'ses_1'): FakeJob => ({
