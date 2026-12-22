@@ -59,6 +59,9 @@ type Removal = { readonly to: string; readonly held: Messages };
 // from before them. After a completed revert, a request that closes a gap starts again.
 type Request = { readonly closesGap: boolean; removals: ReadonlyArray<Removal> };
 
+// Why an unfinished reply can be complete on the server: opencode does not work in the session, or a newer message arrived.
+type ReplyEnd = 'idle' | 'newer-message';
+
 type Page = {
   readonly messages: Messages;
   // It is undefined for the last page.
@@ -215,6 +218,29 @@ export function createLoadedMessages({
     failedAt.set(sessionID, held[0]?.id);
     return true;
   };
+  // The reason for the last request for the newest messages of each session, when an unfinished reply can have that reason.
+  // A reply that a crash stopped never ends, so each reason starts only 1 request.
+  const readAfter = new Map<string, ReplyEnd>();
+  // Tells why the newest loaded reply can be out of date. opencode ignores the events of a reply that it does not hold, so the
+  // loaded copy of an unfinished reply stays as it was. It is undefined when the copy is correct.
+  const replyEnd = (sessionID: string, held: Messages): ReplyEnd | undefined => {
+    const { messages } = historyOf(sessionID);
+    const reply = messages.findLast((message) => message.type === 'assistant');
+    if (
+      reply === undefined ||
+      reply.time.completed !== undefined ||
+      held.some(({ id }) => id === reply.id)
+    ) {
+      return undefined;
+    }
+    if (data.session.status(sessionID) !== 'running') {
+      return 'idle';
+    }
+    const newest = held.at(-1);
+    return newest === undefined || messages.some(({ id }) => id === newest.id)
+      ? undefined
+      : 'newer-message';
+  };
   const read = async (sessionID: string, cursor: string | undefined): Promise<Page> => {
     // There is no filter for the message type, because the user messages separate the turns.
     const page = await client.message.list({
@@ -283,7 +309,12 @@ export function createLoadedMessages({
     const pages = { messages: [...page.messages, ...loaded.messages], cursor: page.cursor };
     const joined = historyWith(history, startOf(sessionID).next, pages);
     const held = deliveredMessages(data.session, sessionID);
-    if (joined === undefined && held.length > 0 && !isApart(sessionID, held)) {
+    if (
+      joined === undefined &&
+      held.length > 0 &&
+      !isApart(sessionID, held) &&
+      replyEnd(sessionID, held) === undefined
+    ) {
       // The user scrolled up to the loaded messages, so opencode holds the messages of the gap.
       requests.delete(sessionID);
       setHistory(sessionID, { ...history, state: stateAt(history), newer: NO_MESSAGES });
@@ -302,23 +333,42 @@ export function createLoadedMessages({
   };
   const startRequest = (sessionID: string, history: History, closesGap = false): void => {
     const request: Request = { closesGap, removals: [] };
+    const readsNewest = closesGap || history.cursor === undefined;
+    if (readsNewest && data.session.status(sessionID) !== 'running') {
+      readAfter.set(sessionID, 'idle');
+    }
     requests.set(sessionID, request);
     setHistory(sessionID, { ...history, state: 'loading' });
     void (closesGap ? loadNewest(sessionID, request, NO_PAGE) : loadPage(sessionID, request));
   };
-  // Starts to close a gap when there is one. Else it keeps the id of the message after the loaded messages.
-  const closeGap = (sessionID: string, whenDropped: WhenDropped): void => {
+  // What the Plugin does after a drop, from the last call of `follow` for each session.
+  const afterDrop = new Map<string, WhenDropped>();
+  // Loads the newest messages again when there is a gap or when the newest reply is out of date. Else it keeps the id of the
+  // message after the loaded messages.
+  const closeGap = (sessionID: string): void => {
+    const whenDropped = afterDrop.get(sessionID) ?? 'wait';
     const history = historyOf(sessionID);
     const canStart =
       history.state === 'complete' ||
       history.state === 'failed' ||
       (history.state === 'partial' && history.oldest !== undefined);
     const held = deliveredMessages(data.session, sessionID);
+    if (data.session.status(sessionID) === 'running' && readAfter.get(sessionID) === 'idle') {
+      readAfter.delete(sessionID);
+    }
     if (!canStart || mustWait(sessionID, held)) {
       return;
     }
     const isDropped = held.length === 0 && whenDropped === 'load' && hasNext(sessionID);
-    if (isDropped || isApart(sessionID, held)) {
+    // opencode loads the messages of the session on the screen again.
+    const end = held.length === 0 && whenDropped === 'wait' ? undefined : replyEnd(sessionID, held);
+    const isOutOfDate = end !== undefined && end !== readAfter.get(sessionID);
+    if (end === undefined) {
+      readAfter.delete(sessionID);
+    } else {
+      readAfter.set(sessionID, end);
+    }
+    if (isDropped || isOutOfDate || isApart(sessionID, held)) {
       noteHeld(sessionID);
       startRequest(sessionID, history, true);
       return;
@@ -392,6 +442,7 @@ export function createLoadedMessages({
   ]);
   return {
     follow: (sessionID, whenDropped) => {
+      afterDrop.set(sessionID, whenDropped);
       if (!histories().has(sessionID)) {
         noteHeld(sessionID);
         startRequest(sessionID, NOT_LOADED);
@@ -411,11 +462,12 @@ export function createLoadedMessages({
         // These reads start the effect again after each change.
         historyOf(sessionID);
         deliveredMessages(data.session, sessionID);
+        data.session.status(sessionID);
         // opencode can remove the messages of a completed revert before it tells the Plugin. The microtask runs after the 2
         // changes, so the revert does not look like a gap.
         queueMicrotask(() => {
           if (active) {
-            closeGap(sessionID, whenDropped);
+            closeGap(sessionID);
           }
         });
       });
@@ -427,7 +479,7 @@ export function createLoadedMessages({
           return;
         }
         // The requests of a long history follow each other directly, so a gap can wait only here.
-        closeGap(sessionID, 'wait');
+        closeGap(sessionID);
         const history = historyOf(sessionID);
         if (history.state === 'partial') {
           startRequest(sessionID, history);

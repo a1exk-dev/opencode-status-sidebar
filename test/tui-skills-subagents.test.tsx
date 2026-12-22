@@ -1,10 +1,10 @@
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
-import type { SessionMessage } from '../src/host.ts';
+import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
-import { callReply, skillCall, subagentCall, user } from './messages.ts';
+import { assistant, callReply, skillCall, subagentCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
@@ -525,6 +525,160 @@ describe('a subagent whose messages opencode dropped', () => {
     await screen.frame();
     expect(asked()).toHaveLength(4);
     expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+});
+
+// A reply that did not end when the server gave it.
+const unfinished = (id: string, ...content: Reply['content']): Reply => ({
+  ...assistant(id, { created: 1 }),
+  content,
+});
+
+describe('a subagent with an unfinished reply in its first page', () => {
+  const MAIN = [start('ses_a', 'review', 'running')];
+  const RUNNING: Statuses = { ses_1: 'running', ses_a: 'running' };
+  const DONE: Messages = [callReply('msg_step', skillCall('docs', { created: 2 }))];
+  const PAGES: ReadonlyArray<readonly [string, Reply]> = [
+    ['has no call', unfinished('msg_step')],
+    ['has a call that runs', unfinished('msg_step', skillCall('docs', { status: 'running' }))],
+  ];
+
+  test.each(PAGES)(
+    'shows a good load after the next reply when the page %s',
+    async (_case, step) => {
+      const { screen, hold, setStatuses, used, mark, asked, answer } = await open(
+        { ses_1: MAIN },
+        RUNNING,
+      );
+      await answer(0, { ses_1: MAIN });
+      await answer(1, { ses_a: [step] });
+      expect(asked()).toEqual(['ses_1', 'ses_a']);
+      // opencode adds no message for the events of a reply that it does not hold.
+      hold({ ses_a: [callReply('msg_next')] });
+      await screen.frame();
+      expect(asked()).toEqual(['ses_1', 'ses_a', 'ses_a']);
+      await answer(2, { ses_a: [...DONE, callReply('msg_next')] });
+      expect(await used()).toEqual(['docs @review']);
+      expect(await mark()).toBe(PROJECT);
+      setStatuses({});
+      await screen.frame();
+      expect(asked()).toHaveLength(3);
+      screen.destroy();
+    },
+  );
+
+  test.each(PAGES)(
+    'shows a good load after the end of the work when the page %s',
+    async (_case, step) => {
+      const { screen, setStatuses, used, mark, asked, answer } = await open(
+        { ses_1: MAIN },
+        RUNNING,
+      );
+      await answer(0, { ses_1: MAIN });
+      await answer(1, { ses_a: [step] });
+      setStatuses({});
+      await screen.frame();
+      expect(asked()).toEqual(['ses_1', 'ses_a', 'ses_a']);
+      await answer(2, { ses_a: DONE });
+      expect(await used()).toEqual(['docs @review']);
+      expect(await mark()).toBe(PROJECT);
+      await screen.frame();
+      expect(asked()).toHaveLength(3);
+      screen.destroy();
+    },
+  );
+
+  test('asks again after the end of the work when the reply runs at the next message', async () => {
+    const { screen, hold, setStatuses, used, asked, answer } = await open({ ses_1: MAIN }, RUNNING);
+    await answer(0, { ses_1: MAIN });
+    await answer(1, { ses_a: [unfinished('msg_step')] });
+    hold({ ses_a: [user('msg_next')] });
+    await screen.frame();
+    await answer(2, { ses_a: [unfinished('msg_step')] });
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    setStatuses({});
+    await screen.frame();
+    expect(asked()).toHaveLength(4);
+    await answer(3, { ses_a: [...DONE, user('msg_next')] });
+    expect(await used()).toEqual(['docs @review']);
+    screen.destroy();
+  });
+
+  test('asks again before the next older page when the work ends during a request', async () => {
+    const older = history('ses_a', 450, load('plan', 1));
+    const page = { ses_a: [...older, unfinished('msg_step')] };
+    const all = { ses_a: [...older, ...DONE] };
+    const { screen, setStatuses, requests, used, asked, answer } = await open(
+      { ses_1: MAIN },
+      RUNNING,
+    );
+    await answer(0, { ses_1: MAIN });
+    await answer(1, page);
+    setStatuses({});
+    await answer(2, page);
+    expect(requests.inputs[3]).toEqual({ sessionID: 'ses_a', limit: 200, order: 'desc' });
+    await answer(3, all);
+    await answer(4, all);
+    expect(await used()).toEqual(['docs @review', 'plan @review']);
+    expect(asked()).toHaveLength(5);
+    screen.destroy();
+  });
+
+  // A crash of opencode can leave such a reply.
+  test('sends no other request for a reply that never ends', async () => {
+    const { screen, setStatuses, asked, answer } = await open({ ses_1: MAIN });
+    const page = { ses_a: [unfinished('msg_step')] };
+    await answer(0, { ses_1: MAIN });
+    await answer(1, page);
+    await screen.frame();
+    expect(asked()).toHaveLength(2);
+    // The next work of the subagent ends with no new message.
+    setStatuses(RUNNING);
+    await screen.frame();
+    setStatuses({});
+    await screen.frame();
+    await answer(2, page);
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    screen.destroy();
+  });
+
+  test('sends no other request after a failed request', async () => {
+    const { screen, fake, requests, hold, setStatuses, asked, answer } = await open(
+      { ses_1: MAIN },
+      RUNNING,
+    );
+    await answer(0, { ses_1: MAIN });
+    await answer(1, { ses_a: [unfinished('msg_step')] });
+    hold({ ses_a: [user('msg_next')] });
+    await screen.frame();
+    requests.fail(2);
+    await screen.frame();
+    setStatuses({});
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  test('keeps the skill of a reply that ended before opencode dropped the messages', async () => {
+    const { screen, hold, setStatuses, used, asked, answer } = await open(
+      { ses_1: MAIN, ses_a: [unfinished('msg_step')] },
+      RUNNING,
+    );
+    await answer(0, { ses_1: MAIN });
+    await answer(1, { ses_a: [unfinished('msg_step')] });
+    hold({ ses_a: DONE });
+    setStatuses({});
+    expect(await used()).toEqual(['docs @review']);
+    expect(asked()).toHaveLength(2);
+    hold({ ses_a: [] });
+    await screen.frame();
+    await answer(2, { ses_a: DONE });
+    expect(await used()).toEqual(['docs @review']);
+    expect(asked()).toHaveLength(3);
     screen.destroy();
   });
 });
