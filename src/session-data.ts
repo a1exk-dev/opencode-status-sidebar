@@ -16,6 +16,8 @@ import type {
 import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
+import type { BackgroundShell } from './shells.ts';
+import { readShells } from './shells.ts';
 import type { Subagent } from './subagents.ts';
 import { readSubagents } from './subagents.ts';
 import type { TodoToolState } from './todo-tool.ts';
@@ -58,6 +60,8 @@ export type SessionData = SessionWork & {
   readonly subagent: (sessionID: string) => SubagentWork;
   // The subagents that opencode has in the session tree, of each level and in no sequence.
   readonly subagents: () => ReadonlyArray<Subagent>;
+  // The background shells of the session and of its subagents, in no sequence.
+  readonly shells: () => ReadonlyArray<BackgroundShell>;
   // Shows a different session on the screen.
   readonly openSession: (sessionID: string) => void;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
@@ -90,7 +94,7 @@ export type SessionData = SessionWork & {
 };
 
 type SessionSource = {
-  readonly data: Pick<Host['data'], 'session' | 'location'>;
+  readonly data: Pick<Host['data'], 'session' | 'job' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   readonly background: BackgroundData;
 };
@@ -173,6 +177,7 @@ export function createSessionData(
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
     subagents: () => readSubagents(data.session, sessionID()),
+    shells: () => readShells(data, sessionID()),
     openSession: (id) => {
       ui.router.navigate({ type: 'session', sessionID: id });
     },

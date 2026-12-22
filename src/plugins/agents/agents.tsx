@@ -5,13 +5,13 @@ import type { SessionData } from '../../session-data.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import type { WorkList } from './work-list.ts';
-import { readWorkList } from './work-list.ts';
+import { readWorkList, runningCount } from './work-list.ts';
 
 // An equal list draws nothing again.
 const createWorkList = (session: SessionData): (() => WorkList) =>
   createMemo(() => readWorkList(session), undefined, { equals: isDeepStrictEqual });
 
-// The running subagents of the session.
+// The running subagents and the background shells of the session.
 export function agentsPlugin(session: SessionData): SidebarPlugin {
   // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
   // error in the list stays inside that boundary.
@@ -30,7 +30,7 @@ export function agentsPlugin(session: SessionData): SidebarPlugin {
     count: (): JSX.Element => {
       const list = createWorkList(session);
       return (
-        <Show when={list().subagents.length}>
+        <Show when={runningCount(list())}>
           {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
         </Show>
       );

@@ -6,7 +6,7 @@ import { FIRST, SECOND, STILL } from './glyphs.ts';
 import { user } from './messages.ts';
 import type { Tree } from './open-agents.tsx';
 import {
-  agentRow,
+  workRow,
   groupRow,
   LESS,
   MORE,
@@ -92,7 +92,7 @@ describe('the running subagents', () => {
       }),
     });
     expect((await screen.frame()).slice(3)).toEqual([
-      agentRow('Map the auth flow', 'explore  5s'),
+      workRow('Map the auth flow', 'explore  5s'),
       `  ${FIRST}  untitled`,
     ]);
     screen.destroy();
@@ -107,7 +107,7 @@ describe('the running subagents', () => {
     });
     expect((await screen.frame()).slice(3)).toEqual([
       `  ${FIRST}  Check the lo… security-…  1h 05m`,
-      agentRow('Map', 'ten-column  1s'),
+      workRow('Map', 'ten-column  1s'),
     ]);
     screen.destroy();
   });
@@ -145,7 +145,7 @@ describe('the running subagents', () => {
         }),
       }),
     });
-    expect((await screen.frame())[3]).toBe(agentRow('Again', 'explore  7s'));
+    expect((await screen.frame())[3]).toBe(workRow('Again', 'explore  7s'));
     screen.destroy();
   });
 
@@ -163,7 +163,7 @@ describe('the running subagents', () => {
       running,
     });
     setRunning([]);
-    expect((await screen.frame())[3]).toBe(agentRow('Again', 'explore  7s'));
+    expect((await screen.frame())[3]).toBe(workRow('Again', 'explore  7s'));
     setIdle(NOW);
     expect(await screen.frame()).toEqual(NOTHING);
     screen.destroy();
@@ -181,7 +181,7 @@ describe('the running subagents', () => {
       title('1 running'),
       '',
       groupRow(1),
-      agentRow('Works', 'explore  3s'),
+      workRow('Works', 'explore  3s'),
     ]);
     screen.destroy();
   });
@@ -192,7 +192,7 @@ describe('the running subagents', () => {
       messages: () => ({ ses_1: [user('msg_1')] }),
       reverts: () => ({ ses_1: 'msg_1' }),
     });
-    expect((await screen.frame())[3]).toBe(agentRow('one', 'explore  1m 00s'));
+    expect((await screen.frame())[3]).toBe(workRow('one', 'explore  1m 00s'));
     screen.destroy();
   });
 
@@ -224,9 +224,9 @@ describe('the elapsed time of a running subagent', () => {
     const screen = await openAgents({
       tree: () => ({ ses_a: subagent('Map', 'explore', seconds) }),
     });
-    expect((await screen.frame())[3]).toBe(agentRow('Map', `explore  ${before}`));
+    expect((await screen.frame())[3]).toBe(workRow('Map', `explore  ${before}`));
     vi.advanceTimersByTime(1000);
-    expect((await screen.frame())[3]).toBe(agentRow('Map', `explore  ${after}`));
+    expect((await screen.frame())[3]).toBe(workRow('Map', `explore  ${after}`));
     screen.destroy();
   });
 
@@ -234,7 +234,7 @@ describe('the elapsed time of a running subagent', () => {
     const screen = await openAgents({
       tree: () => ({ ses_a: subagent('Map', 'explore', 0, { time: { created: NOW - 8000 } }) }),
     });
-    expect((await screen.frame())[3]).toBe(agentRow('Map', 'explore  8s'));
+    expect((await screen.frame())[3]).toBe(workRow('Map', 'explore  8s'));
     screen.destroy();
   });
 
@@ -259,7 +259,7 @@ describe('the elapsed time of a running subagent', () => {
     // The time is correct immediately after a pause of the timer.
     vi.advanceTimersByTime(3000);
     await screen.click(3, 0);
-    expect((await screen.frame())[3]).toBe(agentRow('one', 'explore  1m 03s'));
+    expect((await screen.frame())[3]).toBe(workRow('one', 'explore  1m 03s'));
     setTree({});
     expect(await timers()).toBe(0);
     screen.destroy();
@@ -271,7 +271,7 @@ describe('the mark of a running subagent', () => {
     const screen = await openAgents({ tree: () => named('one'), running: () => ['ses_one'] });
     await screen.frame();
     await screen.advance(100);
-    expect((await screen.frame())[3]).toBe(agentRow('one', 'explore  1m 00s', SECOND));
+    expect((await screen.frame())[3]).toBe(workRow('one', 'explore  1m 00s', SECOND));
     screen.destroy();
   });
 
@@ -279,7 +279,7 @@ describe('the mark of a running subagent', () => {
     const screen = await openAgents({ tree: () => named('one'), commands: () => ANIMATIONS_OFF });
     await screen.frame();
     expect(await screen.advance(500)).toBe(0);
-    expect((await screen.frame())[3]).toBe(agentRow('one', 'explore  1m 00s', STILL));
+    expect((await screen.frame())[3]).toBe(workRow('one', 'explore  1m 00s', STILL));
     screen.destroy();
   });
 });

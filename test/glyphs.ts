@@ -15,8 +15,9 @@ export const SIGN_IN = '\u{F0028}';
 export const CONNECTING = '\u{F043E}';
 export const OFF = '\u{F0377}';
 
-// The group of the subagents in `Agents & shells`.
+// The groups in `Agents & shells`.
 export const SUBAGENTS = '\u{F06A9}';
+export const SHELLS = '\u{F018D}';
 
 // The states of the work. `FIRST` and `SECOND` are the first 2 frames of the moving mark, and `STILL` is the still mark.
 export const FAILED = '\u{F0159}';

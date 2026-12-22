@@ -5,6 +5,7 @@ import type {
   EventType,
   Host,
   HostEvents,
+  Job,
   McpServer,
   Model,
   RevertEvent,
@@ -29,6 +30,9 @@ export type SessionFields = Omit<
   'location' | 'revert'
 >;
 
+// A job of each kind has the session that owns it.
+export type FakeJob = Job & { readonly sessionID: string };
+
 type FakeHostInput = {
   readonly options?: RawOptions;
   // The reachable commands of opencode.
@@ -46,6 +50,8 @@ type FakeHostInput = {
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
   // The status of each session. Like the host, a session with no known status is idle.
   readonly statuses?: () => Readonly<Record<string, 'idle' | 'running'>>;
+  // The running background jobs of all sessions.
+  readonly jobs?: () => ReadonlyArray<FakeJob>;
   // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
   readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
@@ -123,6 +129,7 @@ export function fakeHost({
   reverts = () => ({}),
   messages = () => ({}),
   statuses = () => ({}),
+  jobs = () => [],
   pending = () => ({}),
   loadMessages = (input) =>
     Promise.resolve(readPage(untrack(messages)[input.sessionID] ?? [], input)),
@@ -169,6 +176,10 @@ export function fakeHost({
     const parentID = tree()[sessionID]?.parentID;
     return parentID === undefined ? sessionID : rootOf(parentID);
   };
+  const isBelow = (sessionID: string, topID: string): boolean => {
+    const parentID = tree()[sessionID]?.parentID;
+    return sessionID === topID || (parentID !== undefined && isBelow(parentID, topID));
+  };
   const host: Host = {
     options,
     app: { version: '2.5.1' },
@@ -211,6 +222,8 @@ export function fakeHost({
           list: (sessionID) => (pending()[sessionID] ?? []).map((id) => ({ id })),
         },
       },
+      // Like the host, it gives no job of a session above the session or in a different tree.
+      job: { list: (sessionID) => jobs().filter((job) => isBelow(job.sessionID, sessionID)) },
       location: {
         model: {
           list: (location) => models()[locationKey(location)],
