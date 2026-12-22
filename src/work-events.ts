@@ -1,3 +1,4 @@
+import { createEffect, createRoot } from 'solid-js';
 import type { ExecutionEvent, Host, Job, ShellExitedEvent } from './host.ts';
 import { isText } from './is-text.ts';
 import { releaseAll } from './release-all.ts';
@@ -27,7 +28,12 @@ type WorkResult = WorkEvent extends infer Event
     : never
   : never;
 
-type Shell = { readonly ownerID: string; readonly command: string; readonly started: number };
+type Shell = {
+  readonly ownerID: string;
+  readonly command: string;
+  // The time of the start event. For a shell that ran before the Plugin started, it is the start of the command.
+  readonly started: number;
+};
 type ShellJob = Extract<Job, { kind: 'shell' }>;
 
 const fromJob = ({ sessionID, command, time }: ShellJob): Shell => ({
@@ -124,33 +130,41 @@ const watchShells: Watch = (data, subagents, onEvent) => {
       send(id, shell, { type: 'start' });
     }
   };
-  // A shell that ran before the Plugin started has only its job.
-  const listed = (id: string): Shell | undefined => {
-    const job = subagents
-      .shownJobs()
-      .find((entry): entry is ShellJob => entry.kind === 'shell' && entry.shellID === id);
-    return job && fromJob(job);
-  };
+  // The shells of the job list. A shell that ran before the Plugin started has no start event. opencode can remove its job
+  // before the end event, so the Plugin keeps a copy.
+  const listed = new Map<string, Shell>();
+  const stopCopies = createRoot((dispose) => {
+    createEffect(() => {
+      for (const job of subagents.shownJobs()) {
+        if (job.kind === 'shell' && !listed.has(job.shellID)) {
+          listed.set(job.shellID, fromJob(job));
+        }
+      }
+    });
+    return dispose;
+  });
   return releaseAll([
+    stopCopies,
     // A very short background shell ends before its job is `running`, so only this event gives its command.
-    data.on('shell.created', ({ data: { info } }) => {
+    data.on('shell.created', ({ created, data: { info } }) => {
       const { sessionID, background } = info.metadata;
       if (background === true && isText(sessionID)) {
-        add(info.id, { ownerID: sessionID, command: info.command, started: info.time.started });
+        add(info.id, { ownerID: sessionID, command: info.command, started: created });
       }
     }),
     // A foreground shell has a `running` job only after it moves to the background.
-    data.on('experimental.job.updated', ({ data: { info } }) => {
+    data.on('experimental.job.updated', ({ created, data: { info } }) => {
       if (info.kind === 'shell' && info.status === 'running') {
-        add(info.shellID, fromJob(info));
+        add(info.shellID, { ...fromJob(info), started: created });
       }
     }),
     data.on('shell.exited', (event) => {
       const { id, status } = event.data;
-      const shell = shells.get(id) ?? listed(id);
+      const shell = shells.get(id) ?? listed.get(id);
       if (shell !== undefined && status !== 'running') {
         send(id, shell, shellResult(event, shell.started));
         shells.delete(id);
+        listed.delete(id);
       }
     }),
   ]);

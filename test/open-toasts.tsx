@@ -40,11 +40,12 @@ export function events({ work }: Pick<ReturnType<typeof fakeHost>, 'work'>): {
       work({ type: full, created: Date.now(), data });
     },
     job: (info, status = 'running') => {
-      work({ type: 'experimental.job.updated', data: { info: { ...info, status } } });
+      const data = { info: { ...info, status } };
+      work({ type: 'experimental.job.updated', created: Date.now(), data });
     },
     shellCreated: (command, metadata) => {
-      const info = { id: `sh_${command}`, command, metadata, time: { started: Date.now() } };
-      work({ type: 'shell.created', data: { info } });
+      const info = { id: `sh_${command}`, command, metadata };
+      work({ type: 'shell.created', created: Date.now(), data: { info } });
     },
     exited: (command, end) => {
       work({ type: 'shell.exited', created: Date.now(), data: { id: `sh_${command}`, ...end } });

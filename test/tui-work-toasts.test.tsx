@@ -1,8 +1,10 @@
+import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ShellExitedEvent } from '../src/host.ts';
 import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
 import { fakeGit } from './fake-git.ts';
+import type { FakeJob } from './fake-host.ts';
 import { fakeHost } from './fake-host.ts';
 import type { ToastOptions } from './fakes.ts';
 import { shell, subagent } from './open-agents.tsx';
@@ -119,6 +121,15 @@ describe('the toasts of the subagents', () => {
     ]);
   });
 
+  test('show the start and the end when opencode has no job list', () => {
+    const { created, run, titles } = openToasts({ jobs: 'absent' });
+    created('ses_a');
+    run('started', 'ses_a');
+    wait(2);
+    run('succeeded', 'ses_a');
+    expect(titles()).toEqual(['General started', 'General done']);
+  });
+
   test('have no time when opencode has only the job of a subagent that ran before', () => {
     // After a resume, opencode loads the job of a nested subagent, but not its session and not the session above it.
     const nested = subagentJob('ses_c', 'General', 'ses_b');
@@ -213,10 +224,10 @@ describe('the toasts of the background shells', () => {
     job(shell('npm test', 0));
     wait(5);
     exited('npm test', { status: 'exited', exit: 0 });
-    // The time is that of the command, as in its row.
+    // The start event is the move. The row in the Sidebar shows the time of the command.
     expect(toasts).toEqual([
       { title: 'Shell started', message: 'npm test', variant: 'info' },
-      { title: 'Shell done', message: 'npm test · 2m 05s', variant: 'success' },
+      { title: 'Shell done', message: 'npm test · 5s', variant: 'success' },
     ]);
   });
 
@@ -234,6 +245,28 @@ describe('the toasts of the background shells', () => {
     expect(toasts).toEqual([
       { title: 'Shell done', message: 'npm test · 42s', variant: 'success' },
     ]);
+  });
+
+  test('show the end of such a shell when opencode removes its job before the end event', () => {
+    const [jobs, setJobs] = createSignal<ReadonlyArray<FakeJob>>([]);
+    const { job, exited, toasts } = openToasts({ jobs });
+    // opencode loads the job list some time after the start.
+    setJobs([shell('npm test', 30)]);
+    wait(12);
+    setJobs([]);
+    job(shell('npm test', 30), 'completed');
+    exited('npm test', { status: 'exited', exit: 0 });
+    expect(toasts).toEqual([
+      { title: 'Shell done', message: 'npm test · 42s', variant: 'success' },
+    ]);
+  });
+
+  test('show the start of a shell that is in the job list before its event', () => {
+    const [jobs, setJobs] = createSignal<ReadonlyArray<FakeJob>>([]);
+    const { job, titles } = openToasts({ jobs });
+    setJobs([shell('npm test', 0)]);
+    job(shell('npm test', 0));
+    expect(titles()).toEqual(['Shell started']);
   });
 
   test('show a line break in a command as a space', () => {

@@ -195,19 +195,20 @@ export type AgentSelectedEvent = {
 // A background job starts, continues, or ends. A foreground shell gives this event only at its end.
 export type JobEvent = {
   readonly type: 'experimental.job.updated';
+  readonly created: number;
   readonly data: { readonly info: Job & Pick<HostJob, 'status'> };
 };
 
 // A new shell of any kind.
 export type ShellCreatedEvent = {
   readonly type: 'shell.created';
+  readonly created: number;
   readonly data: {
     readonly info: {
       readonly id: string;
       readonly command: string;
       // A shell of a tool call has the `sessionID` of the call, and `background` when the agent started it in the background.
       readonly metadata: { readonly sessionID?: unknown; readonly background?: unknown };
-      readonly time: { readonly started: number };
     };
   };
 };
