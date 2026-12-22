@@ -17,9 +17,17 @@ export function Body(props: {
   const parts = useParts();
   // The names of the open servers. Each server starts folded, and the Plugin does not store this state.
   const [openNames, setOpenNames] = createSignal<ReadonlySet<string>>(new Set());
+  // The names of the servers with the full list of the tools. A row goes away while its server is below the row limit, so the
+  // row cannot keep this state.
+  const [fullNames, setFullNames] = createSignal<ReadonlySet<string>>(new Set());
+  // `symmetricDifference` adds an absent name and removes a present name.
   const toggle = (name: string): void => {
-    // `symmetricDifference` adds an absent name and removes a present name.
     setOpenNames(openNames().symmetricDifference(new Set([name])));
+    // The list of the tools starts closed each time the user opens the server.
+    setFullNames(fullNames().difference(new Set([name])));
+  };
+  const toggleTools = (name: string): void => {
+    setFullNames(fullNames().symmetricDifference(new Set([name])));
   };
   // Each change of the calls gives new server objects. The names are the keys of the rows, so a row and its list of tools stay.
   const names = (): ReadonlyArray<string> => props.list.used.map(({ name }) => name);
@@ -37,6 +45,12 @@ export function Body(props: {
                   open={openNames().has(name)}
                   onToggle={() => {
                     toggle(name);
+                  }}
+                  toolList={{
+                    open: fullNames().has(name),
+                    onToggle: () => {
+                      toggleTools(name);
+                    },
                   }}
                 />
               )}

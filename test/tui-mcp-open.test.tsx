@@ -261,6 +261,34 @@ test('shows the first 4 tools, and opens and closes the full list', async () => 
   screen.destroy();
 });
 
+test('keeps the full list of the tools open while more servers with a call hide the server', async () => {
+  const [status, setStatus] = createSignal<'running' | 'completed'>('completed');
+  const others = ['a', 'b', 'c', 'd'];
+  const screen = await openMcp({
+    messages: () => [
+      executed('msg_1', '0.v', '0.w', '0.x', '0.y', '0.z'),
+      callReply('msg_2', ...others.map((name) => ownCall(`${name}_read`, status()))),
+    ],
+    list: () => servers('0', ...others),
+  });
+  await screen.frame();
+  await screen.click(8, 2);
+  await screen.frame();
+  await screen.click(33, 7);
+  const full = [serverRow(CONNECTED, '0', '×5', '−'), ...calledRows('z', 'y', 'x', 'w', 'v'), LESS];
+  expect((await body(screen)).slice(0, 7)).toEqual(full);
+  setStatus('running');
+  expect((await body(screen)).some((text) => text.includes('−'))).toBe(false);
+  setStatus('completed');
+  expect((await body(screen)).slice(0, 7)).toEqual(full);
+  // The list starts closed again after the user folds the server.
+  await screen.click(8, 2);
+  await screen.frame();
+  await screen.click(8, 2);
+  expect((await body(screen)).slice(1, 6)).toEqual([...calledRows('z', 'y', 'x', 'w'), MORE]);
+  screen.destroy();
+});
+
 test('folds each server after a change of the session tab', async () => {
   const [sessionID, setSessionID] = createSignal('ses_1');
   const fake = fakeHost({

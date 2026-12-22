@@ -1,6 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
+import type { OpenState } from '../../parts/long-list.tsx';
 import { LongList } from '../../parts/long-list.tsx';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
@@ -14,6 +15,8 @@ export function ServerItem(props: {
   readonly server: UsedServer;
   readonly open: boolean;
   readonly onToggle: () => void;
+  // The state of the full list of the tools.
+  readonly toolList: OpenState;
 }): JSX.Element {
   const parts = useParts();
   const canOpen = (): boolean =>
@@ -37,7 +40,7 @@ export function ServerItem(props: {
               </text>
             )}
           </Show>
-          <LongList each={props.server.calls.tools}>
+          <LongList each={props.server.calls.tools} state={props.toolList}>
             {(tool): JSX.Element => <ToolRow tool={tool} />}
           </LongList>
         </box>
