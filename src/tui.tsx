@@ -16,7 +16,7 @@ import { VersionsFooter } from './sidebar/versions.tsx';
 import { TOAST_TITLE } from './toast.ts';
 import { trackSubagents } from './tracked-subagents.ts';
 import { watchWork } from './work-events.ts';
-import { showWorkToasts } from './work-toasts.ts';
+import { createWorkToasts } from './work-toasts.ts';
 
 type SidebarPath = 'sidebar.content' | 'sidebar.footer';
 type SidebarRender = Extract<SlotClaim, { append: SidebarPath }>['render'];
@@ -39,10 +39,12 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
     const subagents = trackSubagents(host);
+    const toasts = createWorkToasts(host, subagents);
     releases.push(
       background.stop,
       subagents.stop,
-      watchWork(host.data, subagents, showWorkToasts(host.ui.toast, subagents)),
+      watchWork(host.data, subagents, toasts.add),
+      toasts.stop,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
           <SessionSidebar

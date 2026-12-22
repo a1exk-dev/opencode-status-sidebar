@@ -345,6 +345,11 @@ The Plugin shows a toast when a subagent starts or finishes, and when a backgrou
 | `Shell done`      | `npm test · 12s`         | A background shell ends with the exit code 0, or with no exit code.                               |
 | `Shell failed`    | `npm test · exit code 3` | A background shell ends with a different exit code. After a timeout, the message has `· timeout`. |
 
+- The Plugin shows a maximum of 1 toast in 2 seconds, so that you can read each toast. It also waits 2 seconds after the opencode toast `Session failed`.
+- The toasts that wait merge when they have the same event. For example, `4 subagents started` has the message `Review the tests, Find the callers, …`. Subagents and shells do not merge with each other.
+- The failures show first, then the finishes, then the starts. When a subagent or a shell ends before its start toast shows, that start toast does not show.
+- A name or a command in a toast has a maximum of 60 columns. A longer one ends with `…`.
+- When you open a different session or a page with no session, the toasts that wait go away.
 - opencode shows the failure of a subagent with its own toast `Session failed`, so the Plugin shows no toast for it.
 - A subagent or a shell that you or the agent stops gives no toast.
 - The toasts are only for the session on the screen, its subagents, and their shells. They also show in the session of a subagent and while opencode hides the sidebar.

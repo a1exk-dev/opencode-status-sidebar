@@ -159,7 +159,8 @@ type ExecutionType =
 export type ExecutionEvent<Type extends ExecutionType = ExecutionType> = {
   readonly type: Type;
   readonly created: number;
-  readonly data: { readonly sessionID: string };
+  // Only a failed run has an error.
+  readonly data: { readonly sessionID: string; readonly error?: { readonly type: string } };
 };
 
 // A new session. opencode can load the session some time after this event.
@@ -250,6 +251,7 @@ export type Host = {
     readonly router: Pick<Context['ui']['router'], 'navigate' | 'current'>;
     readonly model: Pick<Context['ui']['model'], 'current'>;
   };
+  readonly renderer: Pick<Context['renderer'], 'widthMethod'>;
   readonly theme: SidebarTheme;
   readonly keymap: Pick<Context['keymap'], 'commands'>;
   readonly storage: Pick<Context['storage'], 'store'>;

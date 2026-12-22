@@ -197,6 +197,7 @@ export function fakeHost({
   const host: Host = {
     options,
     app: { version: '2.5.1' },
+    renderer: { widthMethod: 'unicode' },
     theme,
     keymap: { commands },
     data: {
