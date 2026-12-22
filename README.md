@@ -58,7 +58,7 @@ The title row of `Context` can also show these states:
 | `compacted`          | opencode compacted the session. The next reply gives the new values.                                                                        |
 | `~124k / 200k  ~62%` | An interruption or an error stopped a later reply, so the values are from an older reply. The next complete reply gives the correct values. |
 
-`Speed` shows `–` for a value that is not there, for example before the first reply or after an interrupted reply. While a reply runs, TG shows `–`.
+`Speed` shows `–` for a value that is not there, for example before the first reply or after an interrupted reply. While a reply runs, TG is an estimate with `~`, for example `~45 t/s`. The estimate comes from the streamed text and changes 2 times each second. When the turn ends, the final value replaces the estimate.
 
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages.
 

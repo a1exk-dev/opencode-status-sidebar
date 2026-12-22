@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
@@ -232,12 +232,14 @@ describe('the Sidebar plugin Speed', () => {
     ]);
     const screen = await open({ messages });
     expect(await values(screen)).toEqual(['0.5s', '–', '–']);
+    // Between 2 steps, TG is the estimate from the ended step: 100 tokens in 2 s.
     setMessages([user(), ended, step({ created: 3000 })]);
-    expect(await values(screen)).toEqual(['0.5s', '2k t/s', '–']);
+    expect(await values(screen)).toEqual(['0.5s', '2k t/s', '~50 t/s']);
+    // A step with no text yet does not change the estimate.
     setMessages([user(), ended, step({ created: 3000, firstToken: 3500 })]);
-    expect(await values(screen)).toEqual(['0.5s', '2k t/s', '–']);
+    expect(await values(screen)).toEqual(['0.5s', '2k t/s', '~50 t/s']);
     await screen.click(0, 0);
-    expect((await screen.frame())[0]?.endsWith(' –')).toBe(true);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                      ~50 t/s']);
     await screen.click(0, 0);
     setMessages([
       user(),
@@ -338,4 +340,239 @@ describe('the Sidebar plugin Speed', () => {
       screen.destroy();
     },
   );
+});
+
+// The clock and the timers that a test moves. The test renderer uses `setTimeout` and `setImmediate`, so they stay real.
+const CLOCK: Array<'Date' | 'setInterval' | 'clearInterval'> = [
+  'Date',
+  'setInterval',
+  'clearInterval',
+];
+
+// A new piece of the text of a reply.
+const text = (
+  length: number,
+  assistantMessageID = 'msg_step_0',
+  sessionID = 'ses_1',
+): Parameters<ReturnType<typeof fakeHost>['stream']>[1] => ({
+  sessionID,
+  assistantMessageID,
+  delta: 'x'.repeat(length),
+});
+
+const REFRESH_MS = 500;
+
+// A reply that got its first token at 1 s, which is the start time of the tests.
+const RUNNING: ReadonlyArray<SessionMessage> = [user(), step({ created: 0, firstToken: 1000 })];
+
+const DONE: ReadonlyArray<SessionMessage> = [
+  user(),
+  step({ created: 0, firstToken: 1000, streamed: 2000, completed: 2100 }, tokens(500, 70)),
+  idle,
+];
+
+type Live = {
+  readonly screen: Screen;
+  readonly fake: ReturnType<typeof fakeHost>;
+  readonly setMessages: (messages: ReadonlyArray<SessionMessage>) => void;
+};
+
+// Draws the Sidebar with a running reply in the session `ses_1`.
+async function openRunning(start = RUNNING): Promise<Live> {
+  const [messages, setMessages] = createSignal(start);
+  const fake = fakeHost({ messages: () => ({ ses_1: messages() }) });
+  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: 37 }), 'Speed');
+  await screen.frame();
+  return {
+    screen,
+    fake,
+    setMessages: (next) => {
+      setMessages(next);
+    },
+  };
+}
+
+describe('the live estimate of TG', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: CLOCK, now: 1000 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('counts 4 characters of text and of reasoning as 1 token', async () => {
+    const { screen, fake } = await openRunning();
+    fake.stream('session.reasoning.delta', text(60));
+    fake.stream('session.text.delta', text(30));
+    vi.advanceTimersByTime(REFRESH_MS);
+    // 22.5 tokens in 0.5 s.
+    expect(await values(screen)).toEqual(['1.0s', '–', '~45 t/s']);
+    await screen.click(0, 0);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                      ~45 t/s']);
+    expect(screen.fg(0, 30)).toEqual(theme.text.muted);
+    screen.destroy();
+  });
+
+  test.each([
+    ['expanded', false],
+    ['folded', true],
+  ])('changes each 500 ms with no new event when %s', async (_case, folded) => {
+    const { screen, fake } = await openRunning();
+    if (folded) {
+      await screen.click(0, 0);
+      await screen.frame();
+    }
+    const shown = async (): Promise<string | undefined> =>
+      (await screen.frame())[folded ? 0 : 2]?.split(/ {2,}/).at(-1);
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await shown()).toBe('~200 t/s');
+    vi.advanceTimersByTime(REFRESH_MS - 1);
+    expect(await shown()).toBe('~200 t/s');
+    vi.advanceTimersByTime(1);
+    expect(await shown()).toBe('~100 t/s');
+    screen.destroy();
+  });
+
+  test('does not draw again for each event', async () => {
+    const { screen, fake } = await openRunning();
+    const before = screen.redraws();
+    fake.stream('session.text.delta', text(40));
+    fake.stream('session.text.delta', text(40));
+    await screen.frame();
+    expect(screen.redraws()).toBe(before);
+    screen.destroy();
+  });
+
+  test('uses the ended steps and the running step', async () => {
+    vi.setSystemTime(2300);
+    const { screen, fake } = await openRunning([
+      user(),
+      step(
+        { created: 0, firstToken: 800, streamed: 1800, completed: 1900 },
+        tokens(1000, 40, { reasoning: 10, cacheWrite: 200 }),
+      ),
+      step({ created: 2000, firstToken: 2300 }),
+    ]);
+    fake.stream('session.text.delta', text(800, 'msg_step_2000'));
+    vi.advanceTimersByTime(2000);
+    // 50 tokens in 1 s, and 200 tokens in 2 s.
+    expect(await values(screen)).toEqual(['0.8s', '1.5k t/s', '~83 t/s']);
+    screen.destroy();
+  });
+
+  // opencode ends the stream of a step before its tools run, and the step has no token counts until they stop.
+  test('does not count the time of the tools of the running step', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(1000);
+    setMessages([user(), step({ created: 0, firstToken: 1000, streamed: 2000 })]);
+    vi.advanceTimersByTime(60_000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~100 t/s']);
+    screen.destroy();
+  });
+
+  test('does not count a failed step before the running step', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    fake.stream('session.text.delta', text(400));
+    setMessages([
+      user(),
+      step({ created: 0, firstToken: 1000, completed: 1100 }),
+      step({ created: 1200, firstToken: 1500 }),
+    ]);
+    vi.advanceTimersByTime(500);
+    fake.stream('session.text.delta', text(200, 'msg_step_1200'));
+    vi.advanceTimersByTime(1000);
+    // 50 tokens in 1 s.
+    expect(await values(screen)).toEqual(['1.0s', '–', '~50 t/s']);
+    screen.destroy();
+  });
+
+  test('shows the final value with no ~ and stops the timer when the turn ends', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    // Only the timer of the Header runs after the turn.
+    const running = vi.getTimerCount();
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(REFRESH_MS);
+    setMessages(DONE);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '70 t/s']);
+    expect(vi.getTimerCount()).toBe(running - 1);
+    await screen.click(0, 0);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       70 t/s']);
+    expect(vi.getTimerCount()).toBe(running - 1);
+    screen.destroy();
+  });
+
+  test('shows no estimate and stops the timer after an interruption', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    const running = vi.getTimerCount();
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(REFRESH_MS);
+    setMessages([...RUNNING, idle]);
+    expect(await values(screen)).toEqual(['1.0s', '–', '–']);
+    expect(vi.getTimerCount()).toBe(running - 1);
+    screen.destroy();
+  });
+
+  test('runs 1 timer after a fold and after an unfold', async () => {
+    const { screen } = await openRunning();
+    const running = vi.getTimerCount();
+    await screen.click(0, 0);
+    await screen.frame();
+    expect(vi.getTimerCount()).toBe(running);
+    await screen.click(0, 0);
+    await screen.frame();
+    expect(vi.getTimerCount()).toBe(running);
+    screen.destroy();
+  });
+
+  test.each<[string, (screen: Screen) => void]>([
+    ['while the Sidebar is hidden', (screen) => screen.show(false)],
+    ['after the Plugin stops', (screen) => screen.release()],
+  ])('runs no timer %s', async (_case, stop) => {
+    const { screen } = await openRunning();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    stop(screen);
+    expect(vi.getTimerCount()).toBe(0);
+    screen.destroy();
+  });
+
+  test('counts the text that arrives while the Sidebar is hidden', async () => {
+    const { screen, fake } = await openRunning();
+    fake.stream('session.text.delta', text(40));
+    screen.show(false);
+    fake.stream('session.text.delta', text(160));
+    vi.advanceTimersByTime(1000);
+    screen.show(true);
+    // 50 tokens in 1 s.
+    expect(await values(screen)).toEqual(['1.0s', '–', '~50 t/s']);
+    screen.destroy();
+  });
+
+  test('keeps the text of each session when the session tab changes', async () => {
+    const [sessionID, setSessionID] = createSignal('ses_1');
+    const fake = fakeHost({
+      sessions: () => ({ ses_1: '/srv/app', ses_2: '/srv/site' }),
+      messages: () => ({
+        ses_1: RUNNING,
+        ses_2: [user(), step({ created: 500, firstToken: 1000 })],
+      }),
+    });
+    const sidebar = await openSidebar(fake, fakeGit().git, { sessionID, width: 37 });
+    const screen = onlyPlugin(sidebar, 'Speed');
+    await screen.frame();
+    fake.stream('session.text.delta', text(200));
+    fake.stream('session.text.delta', text(400, 'msg_step_500', 'ses_2'));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~50 t/s']);
+    setSessionID('ses_2');
+    expect(await values(screen)).toEqual(['0.5s', '–', '~100 t/s']);
+    fake.stream('session.text.delta', text(600));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['0.5s', '–', '~50 t/s']);
+    setSessionID('ses_1');
+    // 200 tokens in 2 s.
+    expect(await values(screen)).toEqual(['1.0s', '–', '~100 t/s']);
+    screen.destroy();
+  });
 });

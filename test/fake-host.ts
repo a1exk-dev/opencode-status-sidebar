@@ -1,5 +1,12 @@
 import { createSignal } from 'solid-js';
-import type { SlotClaim as Claim, Host, Model, SessionMessage } from '../src/host.ts';
+import type {
+  SlotClaim as Claim,
+  Host,
+  HostEvent,
+  Model,
+  SessionMessage,
+  StreamEvent,
+} from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
@@ -41,11 +48,7 @@ export const locationKey = ({ directory, workspaceID }: SessionLocation): string
   workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
 type EventType = Parameters<Host['data']['on']>[0];
-// The host gives each event to the handler.
-type EventHandler = (event: {
-  readonly type: EventType;
-  readonly location: { readonly directory: string };
-}) => void;
+type EventHandler = Parameters<Host['data']['on']>[1];
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
@@ -67,7 +70,9 @@ export function fakeHost({
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
   // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: EventType, directory: string) => void;
+  emit: (type: Exclude<EventType, StreamEvent['type']>, directory: string) => void;
+  // Sends a new piece of the text or of the reasoning of a reply.
+  stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
 } {
   const handlers = new Map<EventType, Set<EventHandler>>();
   const claims: Array<Claim> = [];
@@ -138,12 +143,26 @@ export function fakeHost({
       },
     },
   };
-  const emit = (type: EventType, directory: string): void => {
-    for (const handler of handlers.get(type) ?? []) {
-      handler({ type, location: { directory } });
+  const send = (event: HostEvent): void => {
+    for (const handler of handlers.get(event.type) ?? []) {
+      handler(event);
     }
   };
-  return { host, claims, released, draws: (claim) => drawn().includes(claim), toasts, emit };
+  return {
+    host,
+    claims,
+    released,
+    draws: (claim) => drawn().includes(claim),
+    toasts,
+    emit: (type, directory) => {
+      // The host also gives the folder of the event.
+      const event = { type, location: { directory } };
+      send(event);
+    },
+    stream: (type, data) => {
+      send({ type, data });
+    },
+  };
 }
 
 type ClaimOf<Path> = Extract<Claim, { append: Path } | { replace: Path }>;

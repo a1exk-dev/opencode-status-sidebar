@@ -4,17 +4,18 @@ import type { Step, Turn } from './turn.ts';
 const CHARS_PER_TOKEN = 4;
 
 // ttft in ms, pp and tg in tokens per second. A value is not there when the turn has no data for it.
-// `estimate` is true while the reply runs, because TG then uses the streamed text length.
+// While the turn runs, `tg` is an estimate.
 export type Stats = {
   readonly ttft?: number;
   readonly pp?: number;
   readonly tg?: number;
-  readonly estimate: boolean;
+  readonly running: boolean;
 };
 
 type Output = { readonly tokens: number; readonly ms: number };
 
-function stepOutput(step: Step, running: boolean, now: number): Output | undefined {
+// `streaming` is true for the one step that can still get text.
+function stepOutput(step: Step, streaming: boolean, now: number): Output | undefined {
   if (step.firstToken === undefined) {
     return undefined;
   }
@@ -24,8 +25,10 @@ function stepOutput(step: Step, running: boolean, now: number): Output | undefin
       ms: step.streamed - step.firstToken,
     };
   }
-  if (running && step.tokens === undefined) {
-    return { tokens: step.chars / CHARS_PER_TOKEN, ms: now - step.firstToken };
+  // The first token arrives before its text. With no text, an estimate would be 0.
+  if (streaming && step.tokens === undefined && step.chars > 0) {
+    // The tools of the step run after the end of its stream and before its token counts arrive.
+    return { tokens: step.chars / CHARS_PER_TOKEN, ms: (step.streamed ?? now) - step.firstToken };
   }
   return undefined;
 }
@@ -39,12 +42,13 @@ export function turnStats(turn: Turn, now: number): Stats {
       : undefined;
   let tokens = 0;
   let ms = 0;
+  const last = turn.steps.at(-1);
   for (const step of turn.steps) {
-    const output = stepOutput(step, turn.running, now);
+    const output = stepOutput(step, turn.running && step === last, now);
     if (output !== undefined) {
       tokens += output.tokens;
       ms += output.ms;
     }
   }
-  return { ttft, pp, tg: ms > 0 ? tokens / (ms / 1000) : undefined, estimate: turn.running };
+  return { ttft, pp, tg: ms > 0 ? tokens / (ms / 1000) : undefined, running: turn.running };
 }

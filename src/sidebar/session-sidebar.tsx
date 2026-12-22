@@ -12,6 +12,7 @@ import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
+import type { StreamedText } from '../streamed-text.ts';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -22,6 +23,7 @@ export function SessionSidebar(props: {
     readonly ui: Pick<Host['ui'], 'model'>;
   };
   readonly sessionID: string;
+  readonly streamed: Pick<StreamedText, 'length'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -61,7 +63,10 @@ export function SessionSidebar(props: {
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
   const plugins = builtinPlugins(
-    createSessionData(props.host, { sessionID: () => props.sessionID, location }),
+    createSessionData(
+      { data: props.host.data, ui: props.host.ui, streamed: props.streamed },
+      { sessionID: () => props.sessionID, location },
+    ),
   );
   return (
     <Sidebar
