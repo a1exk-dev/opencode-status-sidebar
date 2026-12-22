@@ -1,9 +1,7 @@
 import type { McpServer, SessionMessage, ToolCall } from '../../host.ts';
-import { isText } from '../../is-text.ts';
+import { executeRows } from '../../tool-calls.ts';
 import type { CountedSession } from '../counted-sessions.ts';
-
-// The tool that runs a script of the model. By default, the model calls the MCP tools only in such a script.
-const EXECUTE_TOOL = 'execute';
+import { agentAt } from '../counted-sessions.ts';
 
 // The mark of a server with a call that runs. `in-progress-still` is a call that runs while opencode does not work in the session
 // of the call.
@@ -17,6 +15,8 @@ export type ToolCalls = {
   // The number of failed calls. An interrupted call is not a failed call.
   readonly failed: number;
   readonly running: boolean;
+  // The agent name of the subagent with the first call. It is undefined when the current session also called the tool.
+  readonly agent: string | undefined;
 };
 
 // The calls of one MCP server.
@@ -37,6 +37,14 @@ type McpTool = { readonly server: string; readonly tool: string };
 
 // One call of a tool of an MCP server.
 type McpCall = McpTool & { readonly state: CallState; readonly created: number };
+
+// A call with the session that it is from.
+type SessionCall = McpCall & {
+  // The agent name of the subagent that has the call. It is undefined for a call of the current session.
+  readonly agent: string | undefined;
+  // True while opencode works in the session of the call.
+  readonly works: boolean;
+};
 
 type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
 
@@ -83,21 +91,9 @@ function toolOfName(name: string, servers: Servers): McpTool | undefined {
     : toolIn(longest, name.slice(longest.length + 1), servers);
 }
 
-// The rows of an `execute` call. The server gives the metadata, so each value can have any type.
-function rowsOf(
-  toolCalls: unknown,
-): ReadonlyArray<{ readonly tool: string; readonly status: unknown }> {
-  const rows: ReadonlyArray<unknown> = Array.isArray(toolCalls) ? toolCalls : [];
-  return rows.flatMap((row) =>
-    typeof row === 'object' && row !== null && 'tool' in row && isText(row.tool)
-      ? [{ tool: row.tool, status: 'status' in row ? row.status : undefined }]
-      : [],
-  );
-}
-
 // The state of a row in an `execute` call. A failed or interrupted `execute` call keeps its last rows, so a row can stay
 // `running` after the call ends. opencode interrupted the call of such a row.
-function rowState(status: unknown, executeRuns: boolean): CallState {
+function rowState(status: string, executeRuns: boolean): CallState {
   if (status === 'error') {
     return 'failed';
   }
@@ -112,16 +108,18 @@ function ownState(state: StartedState): CallState {
   return state.status === 'running' ? 'running' : 'ended';
 }
 
-function callsInPart({ name, time, state }: ToolCall, servers: Servers): ReadonlyArray<McpCall> {
+function callsInPart(part: ToolCall, servers: Servers): ReadonlyArray<McpCall> {
+  const { name, time, state } = part;
   if (state.status === 'streaming') {
     return [];
   }
   const { created } = time;
-  if (name !== EXECUTE_TOOL) {
+  const rows = executeRows(part);
+  if (rows === undefined) {
     const tool = toolOfName(name, servers);
     return tool === undefined ? [] : [{ ...tool, state: ownState(state), created }];
   }
-  return rowsOf(state.metadata?.['toolCalls']).flatMap((row) => {
+  return rows.flatMap((row) => {
     const tool = toolOfRow(row.tool, servers);
     return tool === undefined
       ? []
@@ -134,9 +132,15 @@ const callsInMessage = (message: SessionMessage, servers: Servers): ReadonlyArra
     ? message.content.flatMap((part) => (part.type === 'tool' ? callsInPart(part, servers) : []))
     : [];
 
-function progressOf(
-  calls: ReadonlyArray<McpCall & { readonly works: boolean }>,
-): Progress | undefined {
+const callsInSession = (
+  { calls, messages, running }: CountedSession,
+  servers: Servers,
+): ReadonlyArray<SessionCall> =>
+  messages
+    .flatMap((message) => callsInMessage(message, servers))
+    .map((call) => ({ ...call, agent: agentAt(calls, call.created), works: running }));
+
+function progressOf(calls: ReadonlyArray<SessionCall>): Progress | undefined {
   const running = calls.filter(({ state }) => state === 'running');
   if (running.length === 0) {
     return undefined;
@@ -144,8 +148,12 @@ function progressOf(
   return running.some(({ works }) => works) ? 'in-progress' : 'in-progress-still';
 }
 
+// The agent of the oldest call, or undefined when the current session has 1 or more of the calls. A failed call is also a call.
+const agentOf = (newestFirst: ReadonlyArray<SessionCall>): string | undefined =>
+  newestFirst.some(({ agent }) => agent === undefined) ? undefined : newestFirst.at(-1)?.agent;
+
 // The tools of the calls of one server. In one `execute` call, a later row is a newer call.
-function toolsOf(calls: ReadonlyArray<McpCall>): ReadonlyArray<ToolCalls> {
+function toolsOf(calls: ReadonlyArray<SessionCall>): ReadonlyArray<ToolCalls> {
   const newestFirst = calls.toReversed().toSorted((a, b) => b.created - a.created);
   return Array.from(
     Map.groupBy(newestFirst, ({ tool }) => tool),
@@ -154,6 +162,7 @@ function toolsOf(calls: ReadonlyArray<McpCall>): ReadonlyArray<ToolCalls> {
       count: own.length,
       failed: own.filter(({ state }) => state === 'failed').length,
       running: own.some(({ state }) => state === 'running'),
+      agent: agentOf(own),
     }),
   );
 }
@@ -162,14 +171,10 @@ function toolsOf(calls: ReadonlyArray<McpCall>): ReadonlyArray<ToolCalls> {
 // matches no server does not count, for example a call of a built-in tool.
 export function serverCalls(
   servers: ReadonlyArray<McpServer>,
-  sessions: ReadonlyArray<Pick<CountedSession, 'messages' | 'running'>>,
+  sessions: ReadonlyArray<CountedSession>,
 ): ReadonlyMap<string, ServerCalls> {
   const names = byNamespace(servers);
-  const calls = sessions.flatMap(({ messages, running }) =>
-    messages
-      .flatMap((message) => callsInMessage(message, names))
-      .map((call) => ({ ...call, works: running })),
-  );
+  const calls = sessions.flatMap((session) => callsInSession(session, names));
   return new Map(
     Array.from(
       Map.groupBy(calls, ({ server }) => server),
