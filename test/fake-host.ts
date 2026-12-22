@@ -23,7 +23,11 @@ type FakeHostInput = {
 type ProjectFolders = { readonly directory: string; readonly canonical: string };
 
 type EventType = Parameters<Host['data']['on']>[0];
-type EventHandler = Parameters<Host['data']['on']>[1];
+// The host gives each event to the handler.
+type EventHandler = (event: {
+  readonly type: EventType;
+  readonly location: { readonly directory: string };
+}) => void;
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({

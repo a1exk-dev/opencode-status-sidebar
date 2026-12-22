@@ -1,8 +1,8 @@
 import type { Host } from '../host.ts';
 
-// The events of opencode after which the git state can be different: a checkout, the work of the agent, a shell command
-// of the user, and a move of the session. opencode sends no event for the other changes, for example a commit in a
-// different terminal.
+// The events of opencode after which the git state can be different. They come from a checkout, the work of the agent, a
+// shell command of the user, and a move of the session. opencode sends no event for the other changes, for example a
+// commit in a different terminal.
 const REFRESH_EVENTS = [
   'vcs.branch.updated',
   'filesystem.changed',
