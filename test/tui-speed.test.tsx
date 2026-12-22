@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
-import { heldBackRequests } from './held-back-requests.ts';
+import { heldBackRequests } from './held-back.ts';
 import type { Tokens } from './messages.ts';
 import { assistant, idle, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';

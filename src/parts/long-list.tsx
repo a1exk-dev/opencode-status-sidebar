@@ -1,7 +1,6 @@
-import type { MouseEvent } from '@opentui/core';
-import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createSignal, For, Show } from 'solid-js';
+import { onLeftClick } from './left-click.ts';
 import { MoreRow } from './more-row.tsx';
 
 const DEFAULT_LIMIT = 4;
@@ -24,11 +23,9 @@ export function LongList<Item>(props: {
       <Show when={props.each.length > limit()}>
         <box
           width="100%"
-          onMouseDown={(event: MouseEvent): void => {
-            if (event.button === MouseButton.LEFT) {
-              setOpen(!open());
-            }
-          }}
+          onMouseDown={onLeftClick(() => {
+            setOpen(!open());
+          })}
         >
           <MoreRow open={open()} />
         </box>

@@ -1,8 +1,5 @@
 import { Plugin } from '@opencode/plugin';
-import { StatusRpc } from './rpc.ts';
-
-// The id of the TUI part is the same, so one entry `-<id>` in a config file turns off the 2 parts.
-const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
+import { PLUGIN_ID, StatusRpc, TODO_TOOL } from './rpc.ts';
 
 // The members of the server context that the Plugin uses. Plugin.Context is assignable to ServerHost, so a test can
 // give a small fake.
@@ -22,7 +19,7 @@ export async function start({ tool, rpc }: ServerHost): Promise<void> {
     // opencode builds the tool list again after a change of the config, so each call reads it.
     todowrite: async () => {
       const tools = await tool.list();
-      return { on: tools.some(({ id }) => id === 'todowrite') };
+      return { on: tools.some(({ id }) => id === TODO_TOOL) };
     },
   });
 }

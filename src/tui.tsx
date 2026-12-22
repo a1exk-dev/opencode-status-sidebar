@@ -8,13 +8,12 @@ import type { Host, SlotClaim } from './host.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { releaseAll } from './release-all.ts';
+import { PLUGIN_ID } from './rpc.ts';
 import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
 import { VersionsFooter } from './sidebar/versions.tsx';
 import { TOAST_TITLE } from './toast.ts';
-
-const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
 
 type SidebarPath = 'sidebar.content' | 'sidebar.footer';
 type SidebarRender = Extract<SlotClaim, { append: SidebarPath }>['render'];

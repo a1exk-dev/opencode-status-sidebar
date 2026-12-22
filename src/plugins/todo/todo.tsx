@@ -1,11 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { MouseEvent } from '@opentui/core';
-import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import type { SessionMessage } from '../../host.ts';
 import { useParts } from '../../parts/context.ts';
+import { onLeftClick } from '../../parts/left-click.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
@@ -26,8 +25,8 @@ const knownMessages = (session: SessionData): ReadonlyArray<SessionMessage> => [
   ...session.messages(),
 ];
 
-// The current todo list. It is undefined when the messages have no list. A cleared list has no items. While the messages
-// have no list, it loads older messages.
+// Gives the current todo list, or undefined when the messages have no list. A cleared list has no items. While the
+// messages have no list, `createList` loads older messages.
 function createList(session: SessionData): () => ReadonlyArray<TodoItem> | undefined {
   const list = createMemo(
     () =>
@@ -130,13 +129,11 @@ function Body(props: {
       {props.items.length > 0 ? (
         <box
           width="100%"
-          onMouseDown={(event: MouseEvent): void => {
-            if (event.button === MouseButton.LEFT) {
-              setOpen(!open());
-              // A second fast click at the same position selects a word of the body.
-              renderer.clearSelection();
-            }
-          }}
+          onMouseDown={onLeftClick(() => {
+            setOpen(!open());
+            // A second fast click at the same position selects a word of the body.
+            renderer.clearSelection();
+          })}
         >
           <Strip statuses={props.items.map(({ status }) => status)} />
           <box width="100%" marginTop={1}>
