@@ -1,6 +1,6 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import type { SidebarTheme } from '../sidebar/theme.ts';
+import type { SidebarTheme } from '../theme.ts';
 import { useParts } from './context.ts';
 
 const WARNING_FROM = 50;
@@ -14,7 +14,8 @@ function levelColor(percent: number, theme: SidebarTheme): RGBA {
   return percent >= WARNING_FROM ? warning.base : success.base;
 }
 
-// A percentage in the color of its level. The caller rounds the value, so the text and the color always agree.
+// A percentage in the color of its level. The text and the color use the same value, so they always agree. The caller
+// rounds the value to keep the text short.
 export function Percentage(props: { readonly value: number }): JSX.Element {
   const parts = useParts();
   return (

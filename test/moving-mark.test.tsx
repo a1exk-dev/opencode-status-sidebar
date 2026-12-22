@@ -60,7 +60,7 @@ describe('the moving mark', () => {
       ...working,
       summary: (): JSX.Element => <Mark mark="in-progress" />,
     };
-    const d = await drawSidebar([folded, agents], () => ({ todo: true }));
+    const d = await drawSidebar([folded, agents], { folded: () => ({ todo: true }) });
     await d.frame();
     await d.advance(3 * FRAME_MS);
     setStarted(true);
@@ -75,7 +75,7 @@ describe('the moving mark', () => {
   });
 
   test('shows U+F0AA3 and does not change with the animations off', async () => {
-    const d = await drawSidebar([working], undefined, undefined, animationsOff);
+    const d = await drawSidebar([working], { animations: animationsOff });
     expect((await d.frame())[2]).toBe(`  ${STILL}  name`);
     await d.advance(3 * FRAME_MS);
     expect((await d.frame())[2]).toBe(`  ${STILL}  name`);
@@ -85,7 +85,7 @@ describe('the moving mark', () => {
 
   test('stops and starts when the animation setting changes', async () => {
     const [animations, setAnimations] = createSignal(true);
-    const d = await drawSidebar([working], undefined, undefined, animations);
+    const d = await drawSidebar([working], { animations });
     await d.frame();
     await d.advance(FRAME_MS);
     expect((await d.frame())[2]).toBe(`  ${FRAMES[1]}  name`);
@@ -104,7 +104,7 @@ describe('the moving mark', () => {
     const [folded, setFolded] = createSignal<Folded>({});
     const d = await drawSidebar(
       [{ ...working, render: (): JSX.Element => <Mark mark={state()} /> }],
-      folded,
+      { folded },
     );
     // Draws the change, then gives the number of frames in 5 frame times.
     const frames = async (): Promise<number> => {
@@ -124,7 +124,7 @@ describe('the moving mark', () => {
   });
 
   test('requests no frames with the animations off', async () => {
-    const d = await drawSidebar([working], undefined, undefined, animationsOff);
+    const d = await drawSidebar([working], { animations: animationsOff });
     await d.frame();
     expect(await d.advance(5 * FRAME_MS)).toBe(0);
     d.destroy();

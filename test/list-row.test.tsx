@@ -80,6 +80,34 @@ describe('ListRow', () => {
     d.destroy();
   });
 
+  test('draws a line break in the detail as a space', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'github', color: base }}
+          detail={{ text: '12\ntools', color: muted }}
+        />
+      )),
+    ]);
+    expect((await d.frame()).slice(2)).toEqual(['  \u{F0133}  github           12 tools']);
+    d.destroy();
+  });
+
+  test('gives its full width to the name when the text of the detail is empty', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <ListRow
+          mark="done"
+          name={{ text: 'a server with 25 columns.', color: base }}
+          detail={{ text: '', color: muted }}
+        />
+      )),
+    ]);
+    expect((await d.frame())[2]).toBe('  \u{F0133}  a server with 25 columns.');
+    d.destroy();
+  });
+
   test('draws a glyph and a color of the Sidebar plugin, and the new texts when a signal changes', async () => {
     const [name, setName] = createSignal('build');
     const [detail, setDetail] = createSignal('9s');

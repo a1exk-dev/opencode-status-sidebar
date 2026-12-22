@@ -21,7 +21,7 @@ const withTally = (items: () => ReadonlyArray<TallyItem>): SidebarPlugin => ({
 
 // Draws a folded Sidebar plugin with a tally. The title `▶ Todo:` has 7 columns.
 const drawTally = async (items: () => ReadonlyArray<TallyItem>, width = 30): Promise<Draw> =>
-  await drawSidebar([withTally(items)], () => ({ todo: true }), undefined, undefined, width);
+  await drawSidebar([withTally(items)], { folded: () => ({ todo: true }), width });
 
 describe('Tally', () => {
   test('draws each mark, 2 spaces, and its count in the color of the mark, with 2 spaces between items', async () => {
@@ -67,10 +67,9 @@ describe('Tally', () => {
       title: 'Agents',
       render: (): JSX.Element => <Mark mark="in-progress" />,
     };
-    const d = await drawSidebar(
-      [withTally(() => [{ mark: 'in-progress', count: 3 }]), agents],
-      () => ({ todo: true }),
-    );
+    const d = await drawSidebar([withTally(() => [{ mark: 'in-progress', count: 3 }]), agents], {
+      folded: () => ({ todo: true }),
+    });
     await d.frame();
     await d.advance(300);
     const rows = await d.frame();

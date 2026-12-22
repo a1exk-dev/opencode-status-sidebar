@@ -6,7 +6,10 @@ const TitleRoomContext = createContext<() => number>();
 // A title row puts its right side into this provider.
 export const TitleRoomProvider = TitleRoomContext.Provider;
 
-// Outside a title row, there is no limit.
 export function useTitleRoom(): () => number {
-  return useContext(TitleRoomContext) ?? ((): number => Number.POSITIVE_INFINITY);
+  const room = useContext(TitleRoomContext);
+  if (room === undefined) {
+    throw new Error('A tally must be inside a title row.');
+  }
+  return room;
 }

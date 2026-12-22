@@ -41,13 +41,23 @@ export type Draw = {
   readonly destroy: () => void;
 };
 
+type DrawOptions = {
+  readonly folded?: () => Folded;
+  readonly onToggle?: (id: string, next: boolean) => void;
+  // Tells if the animations of opencode are on.
+  readonly animations?: () => boolean;
+  readonly width?: number;
+};
+
 // Draws the Sidebar with stub Sidebar plugins.
 export async function drawSidebar(
   plugins: ReadonlyArray<SidebarPlugin>,
-  folded: () => Folded = () => ({}),
-  onToggle: (id: string, next: boolean) => void = () => undefined,
-  animations: () => boolean = () => true,
-  width = 30,
+  {
+    folded = () => ({}),
+    onToggle = () => undefined,
+    animations = () => true,
+    width = 30,
+  }: DrawOptions = {},
 ): Promise<Draw> {
   const clock = new ManualClock();
   const t = await testRender(

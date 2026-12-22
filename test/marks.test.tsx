@@ -54,7 +54,7 @@ describe('Mark', () => {
           ),
         },
       ],
-      () => ({ todo: true }),
+      { folded: () => ({ todo: true }) },
     );
     expect((await d.frame())[0]).toBe('▶\uFE0E Todo:                   \u{F0159}  2');
     expect(d.fg(0, 26)).toEqual(feedback.error.base);
