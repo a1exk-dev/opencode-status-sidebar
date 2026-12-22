@@ -1,43 +1,17 @@
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { SessionMessage } from '../src/host.ts';
+import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import type { Tokens } from './messages.ts';
+import { assistant, idle, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
-type Tokens = NonNullable<Reply['tokens']>;
-
-const tokens = (
-  input: number,
-  output: number,
-  rest: {
-    readonly reasoning?: number;
-    readonly cacheRead?: number;
-    readonly cacheWrite?: number;
-  } = {},
-): Tokens => ({
-  input,
-  output,
-  reasoning: rest.reasoning ?? 0,
-  cache: { read: rest.cacheRead ?? 0, write: rest.cacheWrite ?? 0 },
-});
-
-// One step of a turn. The times are in milliseconds.
-const step = (time: Reply['time'], used?: Tokens): Reply => ({
-  id: `msg_step_${time.created}`,
-  type: 'assistant',
-  model: { id: 'opus', providerID: 'anthropic' },
-  time,
-  ...(used === undefined ? null : { tokens: used }),
-});
-
-const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
-
-// opencode adds it when a turn ends.
-const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+// One step of a turn.
+const step = (time: Reply['time'], used?: Tokens): Reply =>
+  assistant(`msg_step_${time.created}`, time, used);
 
 // The example of the spec: TTFT 1.2 s, 11,280 prompt tokens, and 480 tokens in 10 s.
 const EXAMPLE: ReadonlyArray<SessionMessage> = [

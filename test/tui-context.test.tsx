@@ -1,46 +1,34 @@
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
-import type { Model, SessionMessage } from '../src/host.ts';
+import type { Model, Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost, locationKey } from './fake-host.ts';
+import type { Tokens } from './messages.ts';
+import { assistant, idle, MODEL, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
 const APP = '/srv/app';
 
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
-type Tokens = NonNullable<Reply['tokens']>;
-
-const tokens = (
+// The tokens in the sequence of the bar: from the cache, new input, and last reply.
+const parts = (
   cacheRead: number,
   input: number,
   output: number,
   rest: { readonly cacheWrite?: number; readonly reasoning?: number } = {},
-): Tokens => ({
-  input,
-  output,
-  reasoning: rest.reasoning ?? 0,
-  cache: { read: cacheRead, write: rest.cacheWrite ?? 0 },
-});
+): Tokens => tokens(input, output, { cacheRead, ...rest });
 
 // A reply with tokens ended. A reply with no tokens still runs.
-const reply = (used?: Tokens, id = 'opus', providerID = 'anthropic'): Reply => ({
-  id: 'msg_reply',
-  type: 'assistant',
-  model: { id, providerID },
-  time: used === undefined ? { created: 0 } : { created: 0, completed: 1 },
-  ...(used === undefined ? null : { tokens: used }),
-});
-
-// opencode adds it when a turn ends.
-const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+const reply = (used?: Tokens, id = MODEL.id, providerID = MODEL.providerID): Reply =>
+  assistant('msg_reply', used === undefined ? { created: 0 } : { created: 0, completed: 1 }, used, {
+    id,
+    providerID,
+  });
 
 // A reply that ended with no tokens. An interrupted step can have no completed time.
 const failedReply: Reply = { ...reply(), time: { created: 0, completed: 1 } };
 const interrupted: ReadonlyArray<SessionMessage> = [reply(), idle];
-
-const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
 
 const compaction = (status: 'running' | 'completed' | 'failed'): SessionMessage => ({
   id: 'msg_compaction',
@@ -61,7 +49,7 @@ const selectedModel = (): { providerID: string; modelID: string } => ({
 });
 
 // The example of the spec.
-const EXAMPLE = tokens(109_300, 11_250, 3481);
+const EXAMPLE = parts(109_300, 11_250, 3481);
 
 type Setup = Omit<
   NonNullable<Parameters<typeof fakeHost>[0]>,
@@ -142,7 +130,7 @@ describe('the Sidebar plugin Context', () => {
 
   test('counts cache.write as new input and reasoning as the last reply', async () => {
     const screen = await open({
-      messages: () => [reply(tokens(100, 20, 3, { cacheWrite: 400, reasoning: 50 }))],
+      messages: () => [reply(parts(100, 20, 3, { cacheWrite: 400, reasoning: 50 }))],
       models: () => [model(1000)],
     });
     const rows = await screen.frame();
@@ -162,7 +150,7 @@ describe('the Sidebar plugin Context', () => {
     [85, theme.text.feedback.error.base],
   ])('draws %i%% in the color of its level', async (percent, color) => {
     const screen = await open({
-      messages: () => [reply(tokens(percent, 0, 0))],
+      messages: () => [reply(parts(percent, 0, 0))],
       models: () => [model(100)],
     });
     expect((await screen.frame())[0]?.endsWith(`${percent} / 100  ${percent}%`)).toBe(true);
@@ -174,47 +162,42 @@ describe('the Sidebar plugin Context', () => {
   test.each<[string, Tokens, number, string]>([
     ['the full width of a narrow body', EXAMPLE, 30, `${'█'.repeat(15)}▓▓▒${'░'.repeat(10)}`],
     ['the full width of a wide body', EXAMPLE, 52, `${'█'.repeat(27)}▓▓▓▒${'░'.repeat(19)}`],
-    ['1 cell for each part with few tokens', tokens(1, 1, 1), 37, `█▓▒${'░'.repeat(32)}`],
-    [
-      'no cell for a part with 0 tokens',
-      tokens(0, 100_000, 0),
-      22,
-      '▓'.repeat(10) + '░'.repeat(10),
-    ],
+    ['1 cell for each part with few tokens', parts(1, 1, 1), 37, `█▓▒${'░'.repeat(32)}`],
+    ['no cell for a part with 0 tokens', parts(0, 100_000, 0), 22, '▓'.repeat(10) + '░'.repeat(10)],
     [
       'a full bar at the limit',
-      tokens(100_000, 60_000, 40_000),
+      parts(100_000, 60_000, 40_000),
       22,
       '█'.repeat(10) + '▓'.repeat(6) + '▒'.repeat(4),
     ],
     // The parts have 6.67 cells each, so 3 rounded parts have 21 cells.
     [
       'a full bar when the rounding gives too many cells',
-      tokens(66_668, 66_666, 66_666),
+      parts(66_668, 66_666, 66_666),
       22,
       '█'.repeat(6) + '▓'.repeat(7) + '▒'.repeat(7),
     ],
     // The parts have 7.4, 7.4, and 6.2 cells, so 3 rounded parts have 20 cells.
     [
       'a full bar when the rounding gives too few cells',
-      tokens(70_600, 70_400, 59_000),
+      parts(70_600, 70_400, 59_000),
       23,
       '█'.repeat(8) + '▓'.repeat(7) + '▒'.repeat(6),
     ],
     [
       'fewer cells for the new input when it is the largest part',
-      tokens(100, 199_800, 100),
+      parts(100, 199_800, 100),
       22,
       `█${'▓'.repeat(18)}▒`,
     ],
     // 1 cell for each small part and 20 rounded cells for the largest part have 22 cells.
     [
       'no more cells than the body has below the limit',
-      tokens(100, 199_700, 100),
+      parts(100, 199_700, 100),
       22,
       `█${'▓'.repeat(18)}▒`,
     ],
-    ['a full bar above the limit', tokens(300_000, 100_000, 0), 22, '█'.repeat(15) + '▓'.repeat(5)],
+    ['a full bar above the limit', parts(300_000, 100_000, 0), 22, '█'.repeat(15) + '▓'.repeat(5)],
   ])('draws %s', async (_case, used, width, bar) => {
     const screen = await open({ messages: () => [reply(used)], width });
     expect((await screen.frame())[2]).toBe(`  ${bar}`);
@@ -222,7 +205,7 @@ describe('the Sidebar plugin Context', () => {
   });
 
   test('shows a row for a part with 0 tokens', async () => {
-    const screen = await open({ messages: () => [reply(tokens(0, 100_000, 0))] });
+    const screen = await open({ messages: () => [reply(parts(0, 100_000, 0))] });
     expect((await screen.frame()).slice(3)).toEqual([
       '  █ from the cache                  0',
       '  ▓ new input                    100k',
@@ -232,7 +215,7 @@ describe('the Sidebar plugin Context', () => {
   });
 
   test('continues the percentage above 100', async () => {
-    const screen = await open({ messages: () => [reply(tokens(214_000, 0, 0))] });
+    const screen = await open({ messages: () => [reply(parts(214_000, 0, 0))] });
     expect((await screen.frame())[0]).toBe('▼ Context:          214k / 200k  107%');
     screen.destroy();
   });
@@ -251,7 +234,7 @@ describe('the Sidebar plugin Context', () => {
     [1_200_000, '1.2M'],
     [123_400_000, '123M'],
   ])('shows %i tokens as %s', async (used, text) => {
-    const screen = await open({ messages: () => [reply(tokens(0, used, 0))] });
+    const screen = await open({ messages: () => [reply(parts(0, used, 0))] });
     expect((await screen.frame())[4]).toBe(`  ▓ new input${text.padStart(24)}`);
     screen.destroy();
   });
@@ -412,7 +395,7 @@ describe('the Sidebar plugin Context', () => {
     const before = await screen.frame();
     setMessages([reply(EXAMPLE), reply(undefined, 'sonnet')]);
     expect(await screen.frame()).toEqual(before);
-    setMessages([reply(EXAMPLE), reply(tokens(180_000, 0, 0))]);
+    setMessages([reply(EXAMPLE), reply(parts(180_000, 0, 0))]);
     expect((await screen.frame())[0]).toBe('▼ Context:           180k / 200k  90%');
     screen.destroy();
   });
@@ -444,7 +427,7 @@ describe('the Sidebar plugin Context', () => {
     expect([screen.fg(0, 28), screen.fg(2, 2)]).toEqual([theme.text.muted, theme.text.faint]);
     setMessages((all) => [...all, user(), reply()]);
     expect(await screen.frame()).toEqual(compacted);
-    setMessages((all) => [...all.slice(0, -1), reply(tokens(0, 20_000, 0))]);
+    setMessages((all) => [...all.slice(0, -1), reply(parts(0, 20_000, 0))]);
     expect((await screen.frame())[0]).toBe('▼ Context:            20k / 200k  10%');
     screen.destroy();
   });
@@ -498,7 +481,7 @@ describe('the Sidebar plugin Context', () => {
 
   test('shows the values of a failed reply with tokens as correct values', async () => {
     const screen = await open({
-      messages: () => [reply(EXAMPLE), reply(tokens(180_000, 0, 0)), idle],
+      messages: () => [reply(EXAMPLE), reply(parts(180_000, 0, 0)), idle],
     });
     expect((await screen.frame())[0]).toBe('▼ Context:           180k / 200k  90%');
     screen.destroy();
@@ -522,7 +505,7 @@ describe('the Sidebar plugin Context', () => {
 
   test('marks the total as old after an interrupted reply with no known limit', async () => {
     const screen = await open({
-      messages: () => [reply(tokens(0, 18_400, 0)), ...interrupted],
+      messages: () => [reply(parts(0, 18_400, 0)), ...interrupted],
       models: () => [],
     });
     expect((await screen.frame())[0]).toBe('▼ Context:                     ~18.4k');
@@ -530,7 +513,7 @@ describe('the Sidebar plugin Context', () => {
   });
 
   test.each<[string, ReadonlyArray<SessionMessage>, string]>([
-    ['a reply', [reply(tokens(180_000, 0, 0))], '180k / 200k  90%'],
+    ['a reply', [reply(parts(180_000, 0, 0))], '180k / 200k  90%'],
     ['an interrupted reply', interrupted, '~124k / 200k  ~62%'],
     ['a compaction', [compaction('completed')], 'compacted'],
   ])(
@@ -570,7 +553,7 @@ describe('the Sidebar plugin Context', () => {
     const [sessionID, setSessionID] = createSignal('ses_1');
     const fake = fakeHost({
       sessions: () => ({ ses_1: APP, ses_2: '/srv/site' }),
-      messages: () => ({ ses_1: [reply(EXAMPLE)], ses_2: [reply(tokens(500, 0, 0))] }),
+      messages: () => ({ ses_1: [reply(EXAMPLE)], ses_2: [reply(parts(500, 0, 0))] }),
       models: () => ({ [APP]: [model(200_000)], '/srv/site': [model(1000)] }),
     });
     const screen = onlyPlugin(
