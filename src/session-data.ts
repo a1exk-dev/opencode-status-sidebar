@@ -4,6 +4,7 @@ import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
 import type { HistoryState } from './loaded-messages.ts';
 import { olderThanHeld } from './loaded-messages.ts';
+import type { TodoToolState } from './todo-tool.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -33,6 +34,8 @@ export type SessionData = {
   readonly models: () => ReadonlyArray<Model>;
   // The model that the prompt has selected.
   readonly selectedModel: () => ModelRef | undefined;
+  // The state of the `todowrite` tool in the session location.
+  readonly todoTool: () => TodoToolState;
 };
 
 type SessionSource = {
@@ -48,7 +51,7 @@ type CurrentSession = {
 };
 
 export function createSessionData(
-  { data, ui, background: { streamed, loaded } }: SessionSource,
+  { data, ui, background: { streamed, loaded, todoTool } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
@@ -66,6 +69,12 @@ export function createSessionData(
     }),
   );
   createEffect(on(sessionID, loaded.load));
+  createEffect(() => {
+    const current = location();
+    if (current !== undefined) {
+      todoTool.load(current.directory);
+    }
+  });
   const messages = (): ReadonlyArray<SessionMessage> =>
     deliveredMessages(data.session, sessionID());
   const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
@@ -85,6 +94,10 @@ export function createSessionData(
       const selected = ui.model.current();
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
       return selected && { id: selected.modelID, providerID: selected.providerID };
+    },
+    todoTool: () => {
+      const current = location();
+      return current === undefined ? 'unknown' : todoTool.state(current.directory);
     },
   };
 }

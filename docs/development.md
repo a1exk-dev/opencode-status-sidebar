@@ -34,7 +34,7 @@ bun run check
 | Script                   | What it does                                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file. |
-| `bun run build`          | Writes `dist/tui.js` from `src/`. See [Build](#build).                                         |
+| `bun run build`          | Writes `dist/` from `src/`. See [Build](#build).                                               |
 | `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.         |
 | `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                        |
 | `bun run format`         | Runs oxfmt in check mode. Reports only.                                                        |
@@ -113,16 +113,27 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry, and only the entry reads the Plugin Context. |
-| `dist/`    | The output of `bun run build`. The package ships this folder, and `./tui` in `exports` points to `dist/tui.js`. Git ignores it.       |
-| `test/`    | The vitest tests.                                                                                                                     |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                        |
+| Path       | Contents                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context. `src/server.ts` is the entry of the server part. |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js` and `./server` to `dist/server.js`. Git ignores it.                                         |
+| `test/`    | The vitest tests.                                                                                                                                                                                       |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                          |
+
+### The 2 parts of the Plugin
+
+| Part            | Entry           | Where it runs                           | Config file that loads it       |
+| --------------- | --------------- | --------------------------------------- | ------------------------------- |
+| The TUI part    | `src/tui.tsx`   | In the terminal UI of opencode          | `opencode.json` or `cli.json`   |
+| The server part | `src/server.ts` | In the opencode server, for each folder | `opencode.json`, not `cli.json` |
+
+The server part registers an RPC, and the TUI part calls it with `client.rpc`. The RPC tells only if the tool list of opencode has `todowrite`. The 2 parts share only the RPC definition in `src/rpc.ts`. The server part must not import OpenTUI, Solid, or a module of the Sidebar, because the server does not draw.
+
+The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state.
 
 ## Build
 
-opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` from `src/`.
+opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`.
 
 ```sh
 bun run build
@@ -133,7 +144,7 @@ The build does these steps:
 1. It deletes the old `dist/`.
 2. It runs the Solid transform of `@opentui/solid` on each `.ts` and `.tsx` file in `src/`.
 3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-status-sidebar version as text.
-4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are.
+4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are. For example, `@opencode/plugin` and `@opencode/plugin/rpc` stay, because opencode gives these modules to the 2 parts.
 5. It writes the result to `dist/`, with the `.js` extension.
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
@@ -142,13 +153,21 @@ CI does not build. The release job that the release milestone (M7) adds will bui
 
 ### Local Plugin file
 
-The tests import from `src/`, so they need no build. To see a change in opencode with no build, make the local Plugin file `.opencode/plugins/<name>/tui.tsx` in a test project. Let the file re-export the source:
+The tests import from `src/`, so they need no build. To see a change in opencode with no build, make 2 local Plugin files in a test project. Let each file re-export the source of one part.
+
+`.opencode/plugins/<name>/tui.tsx` starts the TUI part:
 
 ```tsx
 export { default } from '/absolute/path/to/opencode-status-sidebar/src/tui.tsx';
 ```
 
-opencode compiles local source and draws it. Do not commit this file.
+`.opencode/plugins/<name>/server.ts` starts the server part:
+
+```ts
+export { default } from '/absolute/path/to/opencode-status-sidebar/src/server.ts';
+```
+
+opencode finds the 2 files with no entry in a config file, compiles them, and draws the Sidebar. Without `server.ts`, `Todo` never shows `todowrite is off`. Do not commit these files.
 
 ### Check the tarball
 
@@ -157,10 +176,14 @@ Before each release on a new opencode version, install the packed tarball. This 
 ```sh
 bun run build
 npm pack
-OPENCODE_CLI_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"]}' opencode
+OPENCODE_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"]}' opencode --standalone
 ```
 
-Open a session. The Plugin must draw in the sidebar.
+`OPENCODE_CONFIG_CONTENT` has the form of `opencode.json`, so the command starts the 2 parts. `--standalone` starts a new server, which reads this variable. A background server that already runs does not read it.
+
+Open a session, and send a prompt that makes no todo list. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
+
+To start only the TUI part, as for a user who has the Plugin only in `cli.json`, use `OPENCODE_CLI_CONFIG_CONTENT` with the same value. `Todo` then shows `no tasks yet`.
 
 ## Render tests
 

@@ -19,9 +19,9 @@ import { newestTodoList } from './todo-list.ts';
 
 const NO_ITEMS: ReadonlyArray<TodoItem> = [];
 
-// The items of the current todo list. A session with no list and a cleared list have no items. While the messages have no
-// list, it loads older messages.
-function createItems(session: SessionData): () => ReadonlyArray<TodoItem> {
+// The current todo list. It is undefined when the messages have no list. A cleared list has no items. While the messages
+// have no list, it loads older messages.
+function createList(session: SessionData): () => ReadonlyArray<TodoItem> | undefined {
   const list = createMemo(
     () =>
       // The first reverted message can be in each of the 2 lists.
@@ -37,6 +37,12 @@ function createItems(session: SessionData): () => ReadonlyArray<TodoItem> {
       session.loadOlderMessages();
     }
   });
+  return list;
+}
+
+// The items of the current todo list. A session with no list and a cleared list have no items.
+function createItems(session: SessionData): () => ReadonlyArray<TodoItem> {
+  const list = createList(session);
   return () => list() ?? NO_ITEMS;
 }
 
@@ -68,8 +74,19 @@ export function todoPlugin(session: SessionData): SidebarPlugin {
     id: 'todo',
     title: 'Todo',
     render: (): JSX.Element => {
-      const items = createItems(session);
-      return <Body items={items()} markOf={(status) => markOf(session, status)} />;
+      const list = createList(session);
+      // The user knows why no list shows only when the full history has none.
+      const toolIsOff = (): boolean =>
+        list() === undefined &&
+        session.historyState() === 'complete' &&
+        session.todoTool() === 'off';
+      return (
+        <Body
+          items={list() ?? NO_ITEMS}
+          markOf={(status) => markOf(session, status)}
+          emptyText={toolIsOff() ? 'todowrite is off' : 'no tasks yet'}
+        />
+      );
     },
     count: (): JSX.Element => {
       const items = createItems(session);
@@ -93,6 +110,8 @@ export function todoPlugin(session: SessionData): SidebarPlugin {
 function Body(props: {
   readonly items: ReadonlyArray<TodoItem>;
   readonly markOf: (status: Status) => ItemMark;
+  // The text of a body with no items.
+  readonly emptyText: string;
 }): JSX.Element {
   const parts = useParts();
   const renderer = useRenderer();
@@ -122,7 +141,7 @@ function Body(props: {
           <MoreRow open={open()} />
         </box>
       ) : (
-        <text fg={parts.theme.text.muted}>no tasks yet</text>
+        <text fg={parts.theme.text.muted}>{props.emptyText}</text>
       )}
     </>
   );
