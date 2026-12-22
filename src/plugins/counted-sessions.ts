@@ -1,7 +1,8 @@
 import { createMemo } from 'solid-js';
 import type { SessionMessage, ToolCall } from '../host.ts';
+import { isText } from '../is-text.ts';
 import type { SessionData, SessionWork } from '../session-data.ts';
-import { SUBAGENT_TOOL } from '../subagent-tool.ts';
+import { readCall } from '../tool-calls.ts';
 import { loadFullHistory, loadSubagentHistories } from './full-history.ts';
 import { countedMessages } from './known-messages.ts';
 
@@ -23,16 +24,13 @@ export type CountedSession = {
   readonly running: boolean;
 };
 
-// The model and the server give the values, so each value can have any type.
-const isName = (value: unknown): value is string => typeof value === 'string' && value !== '';
-
-function subagentCall({ name, time, state }: ToolCall): ReadonlyArray<SubagentCall> {
-  if (name !== SUBAGENT_TOOL || state.status === 'streaming') {
-    return [];
-  }
-  const sessionID = state.metadata?.['sessionID'];
-  const agent = state.input['agent'];
-  return isName(sessionID) && isName(agent) ? [{ sessionID, agent, created: time.created }] : [];
+function subagentCall(part: ToolCall): ReadonlyArray<SubagentCall> {
+  const call = readCall('subagent', part);
+  const sessionID = call?.metadata('sessionID');
+  const agent = call?.input('agent');
+  return isText(sessionID) && isText(agent)
+    ? [{ sessionID, agent, created: part.time.created }]
+    : [];
 }
 
 const callsIn = (messages: ReadonlyArray<SessionMessage>): ReadonlyArray<SubagentCall> =>

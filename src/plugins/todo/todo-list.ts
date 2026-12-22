@@ -1,5 +1,5 @@
 import type { SessionMessage, ToolCall } from '../../host.ts';
-import { TODO_TOOL } from '../../rpc.ts';
+import { readCall } from '../../tool-calls.ts';
 
 const STATUSES = ['pending', 'in_progress', 'completed', 'cancelled'] as const;
 
@@ -26,11 +26,9 @@ export function newestTodoList(
 }
 
 // The raw items of a completed call.
-function completedTodos({ name, state }: ToolCall): ReadonlyArray<unknown> | undefined {
-  if (name !== TODO_TOOL || state.status !== 'completed') {
-    return undefined;
-  }
-  const { todos } = state.input;
+function completedTodos(part: ToolCall): ReadonlyArray<unknown> | undefined {
+  const call = readCall('todo', part);
+  const todos = call?.status === 'completed' ? call.input('todos') : undefined;
   return Array.isArray(todos) ? todos : undefined;
 }
 

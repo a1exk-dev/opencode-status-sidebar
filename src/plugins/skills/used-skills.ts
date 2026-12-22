@@ -1,5 +1,7 @@
 import type { SessionMessage, ToolCall } from '../../host.ts';
-import { folderIn, SKILL_TOOL } from '../../skill-text.ts';
+import { isText } from '../../is-text.ts';
+import { folderIn } from '../../skill-text.ts';
+import { readCall } from '../../tool-calls.ts';
 import type { CountedSession } from '../counted-sessions.ts';
 import { idsOfAddress } from './mcp-address.ts';
 import { idOfAddress } from './skill-source.ts';
@@ -39,7 +41,7 @@ export type UsedSkill = {
 
 // The model and the server give the values, so each value can have any type.
 const textOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.trim() !== '' ? value : undefined;
+  isText(value) && value.trim() !== '' ? value : undefined;
 
 // Gives no load when there is no correct ID. The folder of an MCP skill or a built-in skill is its address, which has the
 // correct ID. A call can name an MCP skill by its address on the server, and then the given ID is a different one.
@@ -68,18 +70,17 @@ function callState(status: 'running' | 'completed' | 'error', running: boolean):
   }
 }
 
-// While a call streams, the model writes its input, so the call has no ID.
-function callLoads({ name, time, state }: ToolCall, running: boolean): ReadonlyArray<FoundLoad> {
-  if (name !== SKILL_TOOL || state.status === 'streaming') {
-    return [];
-  }
-  return loadOf({
-    id: state.input['id'],
-    name: state.metadata?.['name'],
-    folder: state.metadata?.['directory'],
-    state: callState(state.status, running),
-    created: time.created,
-  });
+function callLoads(part: ToolCall, running: boolean): ReadonlyArray<FoundLoad> {
+  const call = readCall('skill', part);
+  return call === undefined
+    ? []
+    : loadOf({
+        id: call.input('id'),
+        name: call.metadata('name'),
+        folder: call.metadata('directory'),
+        state: callState(call.status, running),
+        created: part.time.created,
+      });
 }
 
 // A message has a skill in 3 places: a call of the agent, a prompt of the user, and a message with the type `skill`.

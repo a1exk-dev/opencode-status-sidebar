@@ -1,6 +1,3 @@
-// The tool of opencode that loads a skill.
-export const SKILL_TOOL = 'skill';
-
 // The line that opencode writes after the instructions of a skill.
 const FOLDER_LINE = /^Base directory for this skill: (.+)$/gm;
 
