@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the state marks of the Sidebar plugins and of the MCP servers, and the source icons of `Skills` look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
 
 ## Install
 
@@ -223,7 +223,7 @@ While a call of a server runs, the mark of the work in progress replaces the ico
 
 The servers with a problem are first. The servers with a call in progress follow, then the other servers with a call. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
-When folded, the title row shows the servers with a call in progress, the servers with a problem or a connection in progress, and the count of all calls:
+When folded, the title row shows the servers with a call in progress and the servers with a problem or a connection in progress. It also shows the count of all calls:
 
 ```text
 ▶ MCP:    󰪣  1  󰅙  1  󰀨  1  󰐾  1  ×22
