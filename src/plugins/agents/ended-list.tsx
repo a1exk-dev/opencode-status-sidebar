@@ -15,6 +15,7 @@ import { agentTypeText } from './agent-type.ts';
 import { keyedRows } from './keyed-rows.tsx';
 import { nameOf } from './subagent-text.ts';
 import type { EndedSubagent } from './work-list.ts';
+import { failedCount } from './work-list.ts';
 
 const MARKS: Readonly<Record<SubagentEnd['outcome'], State>> = {
   succeeded: 'done',
@@ -30,7 +31,7 @@ export function EndedList(props: {
   const parts = useParts();
   const text = (): ReadonlyArray<Label> => {
     const { muted, feedback } = parts.theme.text;
-    const failed = props.each.filter(({ end }) => end.outcome === 'failed').length;
+    const failed = failedCount(props.each);
     return [
       { text: `${props.each.length} ended`, color: muted },
       ...(failed === 0 ? [] : [{ text: ` · ${failed} failed`, color: feedback.error.base }]),

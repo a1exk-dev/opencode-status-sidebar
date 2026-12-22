@@ -1,0 +1,161 @@
+import type { ExecutionEvent, Host, Job, ShellExitedEvent } from './host.ts';
+import { isText } from './is-text.ts';
+import { releaseAll } from './release-all.ts';
+import type { TrackedSubagents } from './tracked-subagents.ts';
+
+// A start or an end of a subagent or of a background shell, from each session family.
+export type WorkEvent = {
+  readonly kind: 'subagent' | 'shell';
+  // The session of the subagent, or the shell.
+  readonly id: string;
+  readonly familyID: string;
+  // The agent of the subagent, or `Shell`.
+  readonly label: string;
+  // The name of the subagent, or the command.
+  readonly name: string;
+} & (
+  | { readonly type: 'start' | 'stop' }
+  // The time of the run in milliseconds. It is undefined when the start is not known.
+  | { readonly type: 'finish'; readonly duration: number | undefined }
+  // The cause of a failed shell. opencode shows the error of a failed subagent.
+  | { readonly type: 'failure'; readonly cause?: string }
+);
+
+type WorkResult = WorkEvent extends infer Event
+  ? Event extends WorkEvent
+    ? Omit<Event, 'kind' | 'id' | 'familyID' | 'label' | 'name'>
+    : never
+  : never;
+
+type Shell = { readonly ownerID: string; readonly command: string; readonly started: number };
+type ShellJob = Extract<Job, { kind: 'shell' }>;
+
+const fromJob = ({ sessionID, command, time }: ShellJob): Shell => ({
+  ownerID: sessionID,
+  command,
+  started: time.started,
+});
+
+function shellResult({ created, data }: ShellExitedEvent, started: number): WorkResult {
+  if (data.status === 'killed') {
+    return { type: 'stop' };
+  }
+  if (data.status === 'timeout') {
+    return { type: 'failure', cause: 'timeout' };
+  }
+  return data.exit === undefined || data.exit === 0
+    ? { type: 'finish', duration: created - started }
+    : { type: 'failure', cause: `exit code ${data.exit}` };
+}
+
+type Watch = (
+  data: Pick<Host['data'], 'on'> & { readonly session: Pick<Host['data']['session'], 'get'> },
+  subagents: Omit<TrackedSubagents, 'stop'>,
+  onEvent: (event: WorkEvent) => void,
+) => () => void;
+
+const watchSubagents: Watch = (data, subagents, onEvent) => {
+  // The start of each run that the Plugin saw.
+  const starts = new Map<string, number>();
+  const send = (sessionID: string, result: WorkResult): void => {
+    const subagent = subagents.find(sessionID);
+    if (subagent !== undefined) {
+      onEvent({
+        kind: 'subagent',
+        id: sessionID,
+        familyID: subagents.familyOf(sessionID),
+        label: subagent.agent,
+        name: subagent.name,
+        ...result,
+      });
+    }
+  };
+  const startOf = (sessionID: string): number | undefined => {
+    const time = data.session.get(sessionID)?.time;
+    return starts.get(sessionID) ?? time?.busy ?? time?.created;
+  };
+  const onEnd =
+    (toResult: (event: ExecutionEvent) => WorkResult) =>
+    (event: ExecutionEvent): void => {
+      const { sessionID } = event.data;
+      send(sessionID, toResult(event));
+      starts.delete(sessionID);
+    };
+  return releaseAll([
+    data.on('session.execution.started', ({ created, data: { sessionID } }) => {
+      starts.set(sessionID, created);
+      send(sessionID, { type: 'start' });
+    }),
+    data.on(
+      'session.execution.succeeded',
+      onEnd(({ created, data: { sessionID } }) => {
+        const start = startOf(sessionID);
+        return { type: 'finish', duration: start === undefined ? undefined : created - start };
+      }),
+    ),
+    data.on(
+      'session.execution.failed',
+      onEnd(() => ({ type: 'failure' })),
+    ),
+    data.on(
+      'session.execution.interrupted',
+      onEnd(() => ({ type: 'stop' })),
+    ),
+  ]);
+};
+
+const watchShells: Watch = (data, subagents, onEvent) => {
+  // The background shells that the Plugin saw start. The end event of a shell has no command and no start.
+  const shells = new Map<string, Shell>();
+  const send = (id: string, { ownerID, command }: Shell, result: WorkResult): void => {
+    onEvent({
+      kind: 'shell',
+      id,
+      familyID: subagents.familyOf(ownerID),
+      label: 'Shell',
+      name: command,
+      ...result,
+    });
+  };
+  const add = (id: string, shell: Shell): void => {
+    // opencode can send 2 or more `running` events for 1 job.
+    if (!shells.has(id)) {
+      shells.set(id, shell);
+      send(id, shell, { type: 'start' });
+    }
+  };
+  // A shell that ran before the Plugin started has only its job.
+  const listed = (id: string): Shell | undefined => {
+    const job = subagents
+      .shownJobs()
+      .find((entry): entry is ShellJob => entry.kind === 'shell' && entry.shellID === id);
+    return job && fromJob(job);
+  };
+  return releaseAll([
+    // A very short background shell ends before its job is `running`, so only this event gives its command.
+    data.on('shell.created', ({ data: { info } }) => {
+      const { sessionID, background } = info.metadata;
+      if (background === true && isText(sessionID)) {
+        add(info.id, { ownerID: sessionID, command: info.command, started: info.time.started });
+      }
+    }),
+    // A foreground shell has a `running` job only after it moves to the background.
+    data.on('experimental.job.updated', ({ data: { info } }) => {
+      if (info.kind === 'shell' && info.status === 'running') {
+        add(info.shellID, fromJob(info));
+      }
+    }),
+    data.on('shell.exited', (event) => {
+      const { id, status } = event.data;
+      const shell = shells.get(id) ?? listed(id);
+      if (shell !== undefined && status !== 'running') {
+        send(id, shell, shellResult(event, shell.started));
+        shells.delete(id);
+      }
+    }),
+  ]);
+};
+
+// Calls `onEvent` for each start and each end until the Plugin calls the result.
+export const watchWork: Watch = (data, subagents, onEvent) =>
+  releaseAll([watchSubagents(data, subagents, onEvent), watchShells(data, subagents, onEvent)]);
