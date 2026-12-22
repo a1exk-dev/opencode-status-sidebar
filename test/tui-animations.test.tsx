@@ -8,9 +8,9 @@ import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim } from './fake-host.ts';
 import { drawColors } from './render.ts';
 
-// The registry of Built-in Sidebar plugins is empty, so this file gives the entry a stub with a moving mark.
+// No Built-in Sidebar plugin has a moving mark, so this file gives the entry a stub with a moving mark.
 vi.mock('../src/plugins/registry.ts', () => ({
-  builtinPlugins: [
+  builtinPlugins: () => [
     { id: 'todo', title: 'Todo', render: (): JSX.Element => <Mark mark="in-progress" /> },
   ],
 }));

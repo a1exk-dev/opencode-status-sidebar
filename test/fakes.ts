@@ -1,3 +1,4 @@
+import { createStore, produce, unwrap } from 'solid-js/store';
 import type { Host } from '../src/host.ts';
 
 export type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
@@ -15,12 +16,14 @@ export function fakeStorage(
 ): Host['storage'] {
   return {
     store: (key, { initial }) => {
-      const value = Object.assign(structuredClone(initial), stored.get(key));
+      const [value, setValue] = createStore(
+        Object.assign(structuredClone(initial), stored.get(key)),
+      );
       return [
         value,
         (mutation) => {
-          mutation(value);
-          stored.set(key, structuredClone(value));
+          setValue(produce(mutation));
+          stored.set(key, structuredClone(unwrap(value)));
           return write === 'resolves' ? Promise.resolve() : Promise.reject(new Error('EACCES'));
         },
       ];
