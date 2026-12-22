@@ -166,4 +166,4 @@ Open a session. The Plugin must draw in the sidebar.
 
 `vitest.config.ts` compiles TSX with vite-plugin-solid for `@opentui/solid`. Thus a test can render a component with `testRender` from `@opentui/solid`. The render tests need Node 26.4 or newer.
 
-`@opentui/solid` imports `solid-js/dist/solid.js`. `vitest.config.ts` sets the alias `solid-js` to the same file. Without the alias, the test code and `@opentui/solid` use 2 copies of Solid, and a signal change does not draw again.
+`@opentui/solid` imports `solid-js/dist/solid.js`. `vitest.config.ts` sets the alias `solid-js` to the same file. Without the alias, the test code and `@opentui/solid` use 2 copies of Solid, and a signal change does not draw again. A second alias gives `solid-js/store` the build that agrees with `solid-js/dist/solid.js`.

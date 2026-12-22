@@ -1,11 +1,11 @@
-import type { JSX } from '@opentui/solid';
-import { testRender } from '@opentui/solid';
-import { createSignal, Show } from 'solid-js';
+import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
 import { fakeGit } from './fake-git.ts';
-import { fakeHost, findClaim } from './fake-host.ts';
+import { fakeHost } from './fake-host.ts';
+import type { Screen } from './open-sidebar.tsx';
+import { openSidebar } from './open-sidebar.tsx';
 
 const APP = '/home/al/app';
 const SITE = '/srv/site';
@@ -30,53 +30,19 @@ const TIMERS: Array<'setTimeout' | 'clearTimeout' | 'setInterval' | 'clearInterv
   'clearInterval',
 ];
 
-type Screen = {
-  // Lets each result that is ready arrive, draws the Sidebar, and gives its rows.
-  readonly frame: () => Promise<Array<string>>;
-  // The number of redraws that the Plugin asked for.
-  readonly redraws: () => number;
-  // Hides the Sidebar or shows it again, as opencode does on a narrow screen.
-  readonly show: (shown: boolean) => void;
-  // Stops the Plugin.
-  readonly release: () => void;
-  readonly destroy: () => void;
-};
-
-// Starts the Plugin and draws its claim on `sidebar.content` for the session.
+// Starts the Plugin and draws its claim on `sidebar.content`. `frame` gives only the rows of the Header, with its rule.
 async function open(
-  { host, claims, draws }: ReturnType<typeof fakeHost>,
-  git: Parameters<typeof start>[2],
+  fake: ReturnType<typeof fakeHost>,
+  git: Parameters<typeof openSidebar>[1],
   sessionID: () => string = () => 'ses_1',
 ): Promise<Screen> {
-  const release = start(host, Pass, git);
-  const [shown, setShown] = createSignal(true);
-  const content = findClaim(claims, 'sidebar.content');
-  const input = {
-    get sessionID(): string {
-      return sessionID();
-    },
-  };
-  const t = await testRender(
-    (): JSX.Element => <Show when={shown() && draws(content)}>{content.render(input)}</Show>,
-    { width: 30, height: 10 },
-  );
-  const redraw = vi.spyOn(t.renderer, 'requestRender');
+  const screen = await openSidebar(fake, git, { sessionID });
   return {
+    ...screen,
     frame: async () => {
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-      await t.renderOnce();
-      await t.renderOnce();
-      const rows = t.captureCharFrame().trimEnd().split('\n');
-      return rows.map((row) => row.trimEnd());
+      const rows = await screen.frame();
+      return rows.slice(0, rows.indexOf(RULE) + 1);
     },
-    redraws: () => redraw.mock.calls.length,
-    show: (value) => {
-      setShown(value);
-    },
-    release,
-    destroy: () => t.renderer.destroy(),
   };
 }
 

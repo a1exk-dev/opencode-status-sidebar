@@ -1,0 +1,61 @@
+import { createEffect, createMemo, on } from 'solid-js';
+import type { Host, Location, Model, SessionMessage } from './host.ts';
+
+// Names a model. 2 providers can offer a model with the same `id`.
+export type ModelRef = { readonly id: string; readonly providerID: string };
+
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
+// changes the values, so a Sidebar plugin stays the same.
+export type SessionData = {
+  readonly messages: () => ReadonlyArray<SessionMessage>;
+  // The id of the first reverted message. It is undefined when no revert is active.
+  readonly revertedFrom: () => string | undefined;
+  // The models that opencode offers in the session location. The list is empty until opencode loads it.
+  readonly models: () => ReadonlyArray<Model>;
+  // The model that the prompt has selected.
+  readonly selectedModel: () => ModelRef | undefined;
+};
+
+type SessionSource = {
+  readonly data: Pick<Host['data'], 'session' | 'location'>;
+  readonly ui: Pick<Host['ui'], 'model'>;
+};
+
+type CurrentSession = {
+  readonly sessionID: () => string;
+  // It is undefined when opencode does not have the session.
+  readonly location: () => Location | undefined;
+};
+
+export function createSessionData(
+  { data, ui }: SessionSource,
+  { sessionID, location }: CurrentSession,
+): SessionData {
+  const modelList = data.location.model;
+  // opencode loads the list only for the locations that it uses. This is the session location while it has no list.
+  const locationWithNoList = createMemo(() => {
+    const current = location();
+    return current !== undefined && modelList.list(current) === undefined ? current : undefined;
+  });
+  createEffect(
+    on(locationWithNoList, (missing) => {
+      if (missing !== undefined) {
+        // After a failed request, the list stays empty.
+        modelList.sync(missing).catch(() => undefined);
+      }
+    }),
+  );
+  return {
+    messages: () => data.session.message.list(sessionID()),
+    revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
+    models: () => {
+      const current = location();
+      return (current === undefined ? undefined : modelList.list(current)) ?? [];
+    },
+    selectedModel: () => {
+      const selected = ui.model.current();
+      // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
+      return selected && { id: selected.modelID, providerID: selected.providerID };
+    },
+  };
+}

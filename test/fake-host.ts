@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js';
-import type { Host, SlotClaim as Claim } from '../src/host.ts';
+import type { SlotClaim as Claim, Host, Model, SessionMessage } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
@@ -15,12 +15,30 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The workspace of each session that has one.
+  readonly workspaces?: () => Readonly<Record<string, string>>;
+  // The first reverted message of each session with an active revert.
+  readonly reverts?: () => Readonly<Record<string, string | undefined>>;
+  // The messages of each session. The default is a new session.
+  readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
+  // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
+  readonly models?: () => Readonly<Record<string, ReadonlyArray<Model> | undefined>>;
+  // Loads the model list of a location.
+  readonly syncModels?: Host['data']['location']['model']['sync'];
+  // The model that the prompt has selected.
+  readonly selectedModel?: Host['ui']['model']['current'];
   // Gives the project of a folder. The default is a main checkout.
   readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
 
 // The root of the checkout, and the root of the main checkout.
 type ProjectFolders = { readonly directory: string; readonly canonical: string };
+
+type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
+
+// Like the host, a folder in a workspace and the same folder with no workspace are 2 locations.
+export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
+  workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
 type EventType = Parameters<Host['data']['on']>[0];
 // The host gives each event to the handler.
@@ -34,6 +52,12 @@ export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  workspaces = () => ({}),
+  reverts = () => ({}),
+  messages = () => ({}),
+  models = () => ({}),
+  syncModels = () => Promise.resolve(),
+  selectedModel = () => undefined,
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
 }: FakeHostInput = {}): {
   host: Host;
@@ -67,7 +91,20 @@ export function fakeHost({
       session: {
         get: (sessionID) => {
           const directory = sessions()[sessionID];
-          return directory === undefined ? undefined : { location: { directory } };
+          const messageID = reverts()[sessionID];
+          return directory === undefined
+            ? undefined
+            : {
+                location: { directory, workspaceID: workspaces()[sessionID] },
+                revert: messageID === undefined ? undefined : { messageID },
+              };
+        },
+        message: { list: (sessionID) => messages()[sessionID] ?? [] },
+      },
+      location: {
+        model: {
+          list: (location) => models()[locationKey(location)],
+          sync: syncModels,
         },
       },
     },
@@ -89,6 +126,7 @@ export function fakeHost({
         };
       },
       toast,
+      model: { current: selectedModel },
     },
     storage: {
       store: (key, input) => {

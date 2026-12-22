@@ -4,6 +4,34 @@ import type { SidebarTheme } from './theme.ts';
 type Context = Plugin.Context;
 type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
+type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
+type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
+type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
+
+// A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
+export type SessionMessage =
+  | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
+      readonly time: Pick<HostReply['time'], 'completed'>;
+    })
+  | Pick<HostCompaction, 'id' | 'type' | 'status'>
+  | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
+
+// A folder, and its workspace when it has one. Each location has its own list of models. The host type of a session does not
+// name `workspaceID`, but the events `session.created` and `session.moved` give it.
+export type Location = { readonly directory: string; readonly workspaceID?: string | undefined };
+
+// A session. While a revert is active, `revert.messageID` is its first reverted message.
+type SessionInfo = {
+  readonly location: Location;
+  readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
+};
+
+// A model that opencode offers.
+export type Model = Pick<HostModel, 'id' | 'providerID'> & {
+  readonly limit: Pick<HostModel['limit'], 'context'>;
+};
+
 type EventType = Parameters<Context['data']['on']>[0];
 
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
@@ -12,7 +40,9 @@ type EventType = Parameters<Context['data']['on']>[0];
 export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
-  readonly ui: Pick<Context['ui'], 'slot' | 'toast'>;
+  readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
+    readonly model: Pick<Context['ui']['model'], 'current'>;
+  };
   readonly theme: SidebarTheme;
   readonly keymap: Pick<Context['keymap'], 'commands'>;
   readonly storage: Pick<Context['storage'], 'store'>;
@@ -20,7 +50,15 @@ export type Host = {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
     readonly on: (type: EventType, handler: () => void) => () => void;
     readonly session: {
-      readonly get: (sessionID: string) => Pick<Session, 'location'> | undefined;
+      readonly get: (sessionID: string) => SessionInfo | undefined;
+      readonly message: { readonly list: (sessionID: string) => ReadonlyArray<SessionMessage> };
+    };
+    readonly location: {
+      readonly model: {
+        // Gives undefined when opencode does not have the list of the location. `sync` then loads the list.
+        readonly list: (location: Location) => ReadonlyArray<Model> | undefined;
+        readonly sync: (location: Location) => Promise<void>;
+      };
     };
   };
   readonly client: { readonly location: Pick<Context['client']['location'], 'get'> };
