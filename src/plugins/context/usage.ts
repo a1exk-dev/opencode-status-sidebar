@@ -1,8 +1,7 @@
-import type { Model, SessionMessage } from '../../host.ts';
+import type { Model, Reply, SessionMessage } from '../../host.ts';
 import type { ModelRef, SessionData } from '../../session-data.ts';
 import { beforeRevert } from '../before-revert.ts';
 
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 type ReplyWithTokens = Reply & { readonly tokens: NonNullable<Reply['tokens']> };
 
 // The tokens of each part of the context window.

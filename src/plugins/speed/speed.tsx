@@ -51,8 +51,8 @@ function createValues(session: SessionData): () => SpeedValues {
 
 // TTFT, PP, and TG of the last turn, and a chart of TG for the last turns.
 export function speedPlugin(session: SessionData): SidebarPlugin {
-  // The Sidebar calls `render` and `summary` inside the error boundary of the Sidebar plugin. Each of them makes
-  // its own values, so an error in the values stays inside that boundary, and no timer runs for a part that is hidden.
+  // The Sidebar calls `render` and `summary` inside the error boundary of the Sidebar plugin. Each of them makes its own
+  // values, so an error in the values stays inside that boundary. No timer runs for a part that is hidden.
   return {
     id: 'speed',
     title: 'Speed',

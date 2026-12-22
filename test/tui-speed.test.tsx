@@ -1,43 +1,17 @@
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { SessionMessage } from '../src/host.ts';
+import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import type { Tokens } from './messages.ts';
+import { assistant, idle, tokens, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
-type Tokens = NonNullable<Reply['tokens']>;
-
-const tokens = (
-  input: number,
-  output: number,
-  rest: {
-    readonly reasoning?: number;
-    readonly cacheRead?: number;
-    readonly cacheWrite?: number;
-  } = {},
-): Tokens => ({
-  input,
-  output,
-  reasoning: rest.reasoning ?? 0,
-  cache: { read: rest.cacheRead ?? 0, write: rest.cacheWrite ?? 0 },
-});
-
-// One step of a turn. The times are in milliseconds.
-const step = (time: Reply['time'], used?: Tokens): Reply => ({
-  id: `msg_step_${time.created}`,
-  type: 'assistant',
-  model: { id: 'opus', providerID: 'anthropic' },
-  time,
-  ...(used === undefined ? null : { tokens: used }),
-});
-
-const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
-
-// opencode adds it when a turn ends.
-const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+// One step of a turn.
+const step = (time: Reply['time'], used?: Tokens): Reply =>
+  assistant(`msg_step_${time.created}`, time, used);
 
 // The example of the spec: TTFT 1.2 s, 11,280 prompt tokens, and 480 tokens in 10 s.
 const EXAMPLE: ReadonlyArray<SessionMessage> = [
@@ -375,12 +349,24 @@ type Live = {
   readonly screen: Screen;
   readonly fake: ReturnType<typeof fakeHost>;
   readonly setMessages: (messages: ReadonlyArray<SessionMessage>) => void;
+  readonly setStatus: (status: 'idle' | 'running') => void;
+  // The ids of the prompts that wait.
+  readonly setPending: (ids: ReadonlyArray<string>) => void;
+  readonly setRevert: (messageID: string | undefined) => void;
 };
 
 // Draws the Sidebar with a running reply in the session `ses_1`.
 async function openRunning(start = RUNNING): Promise<Live> {
   const [messages, setMessages] = createSignal(start);
-  const fake = fakeHost({ messages: () => ({ ses_1: messages() }) });
+  const [status, setStatus] = createSignal<'idle' | 'running'>('running');
+  const [pending, setPending] = createSignal<ReadonlyArray<string>>([]);
+  const [revert, setRevert] = createSignal<string>();
+  const fake = fakeHost({
+    messages: () => ({ ses_1: messages() }),
+    statuses: () => ({ ses_1: status() }),
+    pending: () => ({ ses_1: pending() }),
+    reverts: () => ({ ses_1: revert() }),
+  });
   const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: 37 }), 'Speed');
   await screen.frame();
   return {
@@ -388,6 +374,15 @@ async function openRunning(start = RUNNING): Promise<Live> {
     fake,
     setMessages: (next) => {
       setMessages(next);
+    },
+    setStatus: (next) => {
+      setStatus(next);
+    },
+    setPending: (ids) => {
+      setPending(ids);
+    },
+    setRevert: (messageID) => {
+      setRevert(messageID);
     },
   };
 }
@@ -636,6 +631,9 @@ async function openResumed(start: ReadonlyArray<SessionMessage>): Promise<Resume
     },
     setRevert: (messageID) => {
       setRevert(messageID);
+      if (messageID !== undefined) {
+        fake.stageRevert({ sessionID: 'ses_1', revert: { messageID } });
+      }
     },
   };
 }
@@ -800,14 +798,80 @@ describe('the older turns after a resume', () => {
   });
 
   test('keeps the older turns after a revert to a message that is newer than the result', async () => {
-    const { screen, fake, requests, setHeld } = await openResumed(turn(20, 1));
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(turn(20, 1));
     await screen.frame();
     requests.answer(0, turns([10, 20]));
     await screen.frame();
     setHeld([...turn(20, 1), ...turn(90, 2)]);
     await screen.frame();
+    setRevert('msg_user_2');
+    setRevert(undefined);
     fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_2' });
     setHeld(turn(20, 1));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    screen.destroy();
+  });
+
+  // The ids of the user messages in these tests do not follow the sequence of the messages.
+  test.each([
+    ['newer than the result has a lower id', 'msg_aut_1', true],
+    ['older than the result has a higher id', 'msg_z', false],
+  ])('applies a completed revert when the message that is %s', async (_case, to, newer) => {
+    const loaded = turns([10, 20]);
+    const last = [user(to), ...turn(90, 2).slice(1)];
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(loaded);
+    await screen.frame();
+    requests.answer(0, loaded);
+    await screen.frame();
+    setHeld(newer ? [...loaded, ...last] : loaded);
+    setRevert(to);
+    await screen.frame();
+    setRevert(undefined);
+    fake.completeRevert({ sessionID: 'ses_1', to });
+    setHeld(turn(5, 9));
+    expect(await chart(screen)).toEqual(
+      newer ? [chartRow(' █', '20'), chartRow('▁█'), chartRow('██▁', '5')] : [],
+    );
+    screen.destroy();
+  });
+
+  test('keeps the older turns after a second revert that removes only the new turn', async () => {
+    const all = turns([10, 20, 30]);
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(all);
+    await screen.frame();
+    requests.answer(0, all);
+    for (const [to, next] of [
+      ['msg_user_2', turn(40, 3)],
+      ['msg_user_3', turn(20, 4)],
+    ] as const) {
+      setRevert(to);
+      await screen.frame();
+      setRevert(undefined);
+      fake.completeRevert({ sessionID: 'ses_1', to });
+      setHeld(next);
+      await screen.frame();
+    }
+    expect(await chart(screen)).toEqual([
+      chartRow(' ██', '20'),
+      chartRow(' ██'),
+      chartRow('▁██', '10'),
+    ]);
+    screen.destroy();
+  });
+
+  // opencode loads more messages when the user scrolls up.
+  test('shows no removed turn when opencode holds the reverted message and the result does not', async () => {
+    const all = turns([10, 20, 30, 40]);
+    const { screen, fake, requests, setHeld, setRevert } = await openResumed(all.slice(6));
+    await screen.frame();
+    requests.answer(0, all.slice(6));
+    await screen.frame();
+    setHeld(all);
+    setRevert('msg_user_1');
+    await screen.frame();
+    setRevert(undefined);
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_1' });
+    setHeld([...turn(10, 0), ...turn(20, 9)]);
     expect(await chart(screen)).toEqual(rising(10, 20));
     screen.destroy();
   });
@@ -954,6 +1018,94 @@ describe('the live estimate of TG', () => {
     screen.destroy();
   });
 
+  // opencode adds the next step only when its first token arrives.
+  test('keeps the estimate and the timer between 2 steps', async () => {
+    const { screen, setMessages, setStatus } = await openRunning();
+    const running = vi.getTimerCount();
+    const ended = DONE.slice(0, -1);
+    setMessages(ended);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '~70 t/s']);
+    expect(vi.getTimerCount()).toBe(running);
+    await screen.click(0, 0);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                      ~70 t/s']);
+    setMessages(DONE);
+    // The status can change after the idle message arrives.
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       70 t/s']);
+    setMessages(ended);
+    setStatus('idle');
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       70 t/s']);
+    expect(vi.getTimerCount()).toBe(running - 1);
+    screen.destroy();
+  });
+
+  test('gives no estimate for a failed step while the session still runs', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    fake.stream('session.text.delta', text(400));
+    setMessages([user(), step({ created: 0, firstToken: 1000, completed: 1100 })]);
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await values(screen)).toEqual(['1.0s', '–', '–']);
+    screen.destroy();
+  });
+
+  // opencode reads the status from the server after it connects.
+  test('shows the estimate of a running step before opencode knows the status', async () => {
+    const { screen, fake, setStatus } = await openRunning();
+    setStatus('idle');
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~100 t/s']);
+    screen.destroy();
+  });
+
+  test('shows no estimate for the last turn before a revert while the session runs', async () => {
+    const { screen, setMessages, setRevert } = await openRunning();
+    // The user sent the second prompt during the reply, so no idle message separates the 2 turns.
+    setMessages([...DONE.slice(0, -1), user('msg_2'), step({ created: 3000, firstToken: 3500 })]);
+    setRevert('msg_2');
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '70 t/s']);
+    screen.destroy();
+  });
+
+  test('starts no turn at a prompt that waits until the reply ends', async () => {
+    vi.setSystemTime(21_000);
+    const older = turns([20, 40]);
+    const start = user('msg_new');
+    const waiting = user('msg_waiting');
+    const running = step({ created: 20_000, firstToken: 21_000 });
+    const { screen, fake, setMessages, setPending } = await openRunning([...older, start, running]);
+    const timers = vi.getTimerCount();
+    setPending(['msg_waiting']);
+    setMessages([...older, start, running, waiting]);
+    fake.stream('session.text.delta', text(120, 'msg_step_20000'));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~30 t/s']);
+    expect(screen.fg(7, 4)).toEqual(accent);
+    expect(vi.getTimerCount()).toBe(timers);
+    // opencode adds the next step after the prompt that waits.
+    const first = step(
+      { created: 20_000, firstToken: 21_000, streamed: 22_000, completed: 22_000 },
+      tokens(500, 30),
+    );
+    const second = step(
+      { created: 22_000, firstToken: 23_000, streamed: 24_000, completed: 24_000 },
+      tokens(500, 50),
+    );
+    setMessages([...older, start, first, waiting, second]);
+    // 80 tokens in 2 s.
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '~40 t/s']);
+    // The delivery moves the prompt to the end.
+    setPending([]);
+    setMessages([...older, start, first, second, idle, waiting]);
+    expect(await values(screen)).toEqual(['–', '–', '–']);
+    expect(await chart(screen)).toEqual([
+      chartRow(' ██', '40'),
+      chartRow(' ██'),
+      chartRow('▁██', '20'),
+    ]);
+    expect(screen.fg(7, 4)).toEqual(muted);
+    screen.destroy();
+  });
+
   test('runs 1 timer after a fold and after an unfold', async () => {
     const { screen } = await openRunning();
     const running = vi.getTimerCount();
@@ -974,6 +1126,16 @@ describe('the live estimate of TG', () => {
     expect(vi.getTimerCount()).toBeGreaterThan(0);
     stop(screen);
     expect(vi.getTimerCount()).toBe(0);
+    screen.destroy();
+  });
+
+  test('releases each event handler when the Plugin stops', async () => {
+    const { screen, fake } = await openRunning();
+    screen.show(false);
+    // The Plugin counts the text and applies the reverts also while the Sidebar is hidden.
+    expect(fake.handlerCount()).toBeGreaterThan(0);
+    screen.release();
+    expect(fake.handlerCount()).toBe(0);
     screen.destroy();
   });
 

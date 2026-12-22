@@ -58,9 +58,9 @@ The title row of `Context` can also show these states:
 | `compacted`          | opencode compacted the session. The next reply gives the new values.                                                                        |
 | `~124k / 200k  ~62%` | An interruption or an error stopped a later reply, so the values are from an older reply. The next complete reply gives the correct values. |
 
-`Speed` shows `–` for a value that is not there, for example before the first reply or after an interrupted reply. While a reply runs, TG is an estimate with `~`, for example `~45 t/s`. The estimate comes from the streamed text and changes 2 times each second. When the turn ends, the final value replaces the estimate.
+`Speed` shows `–` for a value that is not there, for example before the first reply or after an interrupted reply. While a turn runs, TG is an estimate with `~`, for example `~45 t/s`. The estimate comes from the streamed text and changes 2 times each second. When the turn ends, the final value replaces the estimate.
 
-When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each turn, for a maximum of 30 turns. The last turn is at the right end of the bars, in the accent color. The highest and the lowest TG of these turns are at the right edge. The lowest TG has the lowest bar, so that a small change shows. While a reply runs, the last bar moves with the estimate:
+When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each turn, for a maximum of 30 turns. The last turn is at the right end of the bars, in the accent color. The highest and the lowest TG of these turns are at the right edge. The lowest TG has the lowest bar, so that a small change shows. While a turn runs, the last bar moves with the estimate:
 
 ```text
      █▄   ▁   ▆                    62

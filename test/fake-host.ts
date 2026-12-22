@@ -1,11 +1,13 @@
 import { createSignal, untrack } from 'solid-js';
 import type {
   SlotClaim as Claim,
+  EventType,
   Host,
-  HostEvent,
+  HostEvents,
   Model,
   RevertEvent,
   SessionMessage,
+  StagedRevertEvent,
   StreamEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
@@ -29,6 +31,10 @@ type FakeHostInput = {
   readonly reverts?: () => Readonly<Record<string, string | undefined>>;
   // The messages of each session. The default is a new session.
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
+  // The status of each session. Like the host, a session with no known status is idle.
+  readonly statuses?: () => Readonly<Record<string, 'idle' | 'running'>>;
+  // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
+  readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
   readonly loadMessages?: Host['client']['message']['list'];
   // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
@@ -50,8 +56,13 @@ type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
 export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
   workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
-type EventType = Parameters<Host['data']['on']>[0];
-type EventHandler = Parameters<Host['data']['on']>[1];
+type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent;
+type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
+
+const hasType = <Type extends EventType>(
+  event: HostEvent,
+  type: Type,
+): event is HostEvent & HostEvents[Type] => event.type === type;
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
@@ -61,6 +72,8 @@ export function fakeHost({
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
+  statuses = () => ({}),
+  pending = () => ({}),
   loadMessages = ({ sessionID, limit = 50, order = 'desc' }) => {
     const all = untrack(messages)[sessionID] ?? [];
     return Promise.resolve({
@@ -78,14 +91,18 @@ export function fakeHost({
   // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  // The number of event handlers that the Plugin did not release.
+  handlerCount: () => number;
   // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: Exclude<EventType, (StreamEvent | RevertEvent)['type']>, directory: string) => void;
+  emit: (type: Exclude<EventType, DataEvent['type']>, directory: string) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
+  // Tells that a user started a revert.
+  stageRevert: (data: StagedRevertEvent['data']) => void;
   // Tells that a new prompt completed a revert. `to` is the first removed message.
   completeRevert: (data: RevertEvent['data']) => void;
 } {
-  const handlers = new Map<EventType, Set<EventHandler>>();
+  const listeners = new Set<(event: HostEvent) => void>();
   const claims: Array<Claim> = [];
   const [drawn, setDrawn] = createSignal<ReadonlyArray<Claim>>([]);
   const released: Array<Claim> = [];
@@ -98,10 +115,14 @@ export function fakeHost({
     keymap: { commands },
     data: {
       on: (type, handler) => {
-        const listeners = handlers.get(type) ?? new Set();
-        handlers.set(type, listeners.add(handler));
+        const listener = (event: HostEvent): void => {
+          if (hasType(event, type)) {
+            handler(event);
+          }
+        };
+        listeners.add(listener);
         return () => {
-          listeners.delete(handler);
+          listeners.delete(listener);
         };
       },
       session: {
@@ -115,7 +136,11 @@ export function fakeHost({
                 revert: messageID === undefined ? undefined : { messageID },
               };
         },
+        status: (sessionID) => statuses()[sessionID] ?? 'idle',
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
+        pending: {
+          list: (sessionID) => (pending()[sessionID] ?? []).map((id) => ({ id })),
+        },
       },
       location: {
         model: {
@@ -156,8 +181,8 @@ export function fakeHost({
     },
   };
   const send = (event: HostEvent): void => {
-    for (const handler of handlers.get(event.type) ?? []) {
-      handler(event);
+    for (const listener of listeners) {
+      listener(event);
     }
   };
   return {
@@ -166,6 +191,7 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
+    handlerCount: () => listeners.size,
     emit: (type, directory) => {
       // The host also gives the folder of the event.
       const event = { type, location: { directory } };
@@ -173,6 +199,9 @@ export function fakeHost({
     },
     stream: (type, data) => {
       send({ type, data });
+    },
+    stageRevert: (data) => {
+      send({ type: 'session.revert.staged', data });
     },
     completeRevert: (data) => {
       send({ type: 'session.revert.committed', data });
