@@ -14,16 +14,16 @@ export type BackgroundShell = {
 };
 
 type Source = {
-  readonly job: Host['data']['job'];
+  readonly job?: Host['data']['job'];
   readonly session: Pick<Host['data']['session'], 'get'>;
 };
 
-// A foreground shell and a `!command` are not in the job list. opencode removes a job at the end of its shell.
+// The list is empty when opencode has no job list. A foreground shell and a `!command` are not in the job list. opencode removes a job at the end of its shell.
 export const readShells = (
   { job, session }: Source,
   currentID: string,
 ): ReadonlyArray<BackgroundShell> =>
-  job.list(currentID).flatMap((entry) =>
+  (job?.list?.(currentID) ?? []).flatMap((entry) =>
     entry.kind === 'shell'
       ? [
           {

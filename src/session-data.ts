@@ -16,6 +16,7 @@ import type {
 import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
+import type { OutputDialogs } from './shell-output/output-dialogs.tsx';
 import type { BackgroundShell } from './shells.ts';
 import { readShells } from './shells.ts';
 import type { Subagent } from './subagents.ts';
@@ -53,7 +54,7 @@ export type SubagentWork = SessionWork & {
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
-// `subagent`, `loadSubagent`, `openSession`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// `subagent`, `loadSubagent`, `openSession`, `openOutput`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
@@ -66,6 +67,8 @@ export type SessionData = SessionWork & {
   readonly shells: () => ReadonlyArray<BackgroundShell>;
   // Shows a different session on the screen.
   readonly openSession: (sessionID: string) => void;
+  // Shows the live output of a background shell in a dialog.
+  readonly openOutput: (shell: BackgroundShell) => void;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -99,6 +102,7 @@ type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'job' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   readonly background: BackgroundData;
+  readonly dialogs: Pick<OutputDialogs, 'open'>;
 };
 
 type CurrentSession = {
@@ -148,7 +152,7 @@ function createLocationAnswer<Value>(
 }
 
 export function createSessionData(
-  { data, ui, background }: SessionSource,
+  { data, ui, background, dialogs }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const { streamed, loaded } = background;
@@ -183,6 +187,13 @@ export function createSessionData(
     shells: () => readShells(data, sessionID()),
     openSession: (id) => {
       ui.router.navigate({ type: 'session', sessionID: id });
+    },
+    openOutput: (shell) => {
+      // The shell runs in the folder of its owner. opencode can be without the session of a subagent for a short time.
+      const folder = data.session.get(shell.ownerID)?.location ?? location();
+      if (folder !== undefined) {
+        dialogs.open(shell, folder.directory);
+      }
     },
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
