@@ -19,6 +19,17 @@ export const theme = {
   border: { base: RGBA.fromHex('#444444') },
 };
 
+// The theme colors on the background of a dialog. They are different from the colors of `theme`.
+export const dialogTheme = {
+  ...theme,
+  text: {
+    ...theme.text,
+    base: RGBA.fromHex('#fefefe'),
+    muted: RGBA.fromHex('#989898'),
+    feedback: { ...theme.text.feedback, error: { base: RGBA.fromHex('#ed3232') } },
+  },
+};
+
 type Span = CapturedFrame['lines'][number]['spans'][number];
 
 // The span that covers the cell at a row and a column, or undefined when no span covers the cell.

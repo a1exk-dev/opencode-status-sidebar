@@ -23,7 +23,11 @@ export function agentsPlugin(session: SessionData): SidebarPlugin {
       return (
         // Each session gets its own body, so its lists start closed.
         <Show when={session.sessionID()} keyed>
-          <Body list={list()} onOpenSession={session.openSession} />
+          <Body
+            list={list()}
+            onOpenSession={session.openSession}
+            onOpenOutput={session.openOutput}
+          />
         </Show>
       );
     },

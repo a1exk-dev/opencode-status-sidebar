@@ -1,6 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
+import type { BackgroundShell } from '../../shells.ts';
 import { Group } from './group.tsx';
 import { createSecondsClock } from './seconds-clock.ts';
 import { ShellRow } from './shell-row.tsx';
@@ -16,6 +17,7 @@ const SHELLS_ICON = '\u{F018D}';
 export function Body(props: {
   readonly list: WorkList;
   readonly onOpenSession: (sessionID: string) => void;
+  readonly onOpenOutput: (shell: BackgroundShell) => void;
 }): JSX.Element {
   const parts = useParts();
   const clock = createSecondsClock();
@@ -50,7 +52,15 @@ export function Body(props: {
             each={props.list.shells}
             idOf={({ shellID }) => shellID}
           >
-            {(shell): JSX.Element => <ShellRow shell={shell()} clock={clock} />}
+            {(shell): JSX.Element => (
+              <ShellRow
+                shell={shell()}
+                clock={clock}
+                onOpen={() => {
+                  props.onOpenOutput(shell());
+                }}
+              />
+            )}
           </Group>
         </box>
       </Show>

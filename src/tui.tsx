@@ -9,6 +9,7 @@ import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
+import { createOutputDialogs } from './shell-output/output-dialogs.tsx';
 import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
@@ -35,14 +36,17 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     const fold = foldState(host.storage, host.ui.toast);
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
+    const dialogs = createOutputDialogs(host);
     releases.push(
       background.stop,
+      dialogs.close,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
           <SessionSidebar
             host={host}
             sessionID={input.sessionID}
             background={background}
+            dialogs={dialogs}
             fold={fold}
             provider={provider}
             git={git}

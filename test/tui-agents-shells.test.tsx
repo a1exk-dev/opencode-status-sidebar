@@ -185,13 +185,17 @@ describe('the background shells', () => {
     screen.destroy();
   });
 
-  test('does nothing after a click', async () => {
-    const screen = await openAgents({ jobs: () => named('one') });
-    const before = await screen.frame();
-    await screen.click(6, 3);
-    await screen.click(6, 2);
-    expect(await screen.frame()).toEqual(before);
-    expect(screen.opened).toEqual([]);
+  test('shows the subagents when opencode has no job list', async () => {
+    const screen = await openAgents({
+      tree: () => ({ ses_a: subagent('Map the auth flow', 'explore', 84) }),
+      jobs: 'absent',
+    });
+    expect(await screen.frame()).toEqual([
+      title('1 running'),
+      '',
+      groupRow(1),
+      `  ${FIRST}  Map the auth fl… explore  1m 24s`,
+    ]);
     screen.destroy();
   });
 });

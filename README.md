@@ -304,6 +304,38 @@ The oldest shell is first. The row shows the command and the elapsed time. `@` a
 | A `!command` that you run in the prompt          | No  |
 | A shell that ended                               | No  |
 
+A left click on a shell opens a dialog with its command, its state, and its live output. While the pointer is on the row, the command has the accent color:
+
+```text
+Shell output                                  Running  esc
+
+bun test --watch
+
+PASS test/rows.test.ts
+PASS test/options.test.ts
+```
+
+The dialog reads the output each second. It stays open after the shell ends, so you can read the last lines and the state:
+
+| State             | What it means                                                  |
+| ----------------- | -------------------------------------------------------------- |
+| `Running`         | The shell runs                                                 |
+| `Exited · code 3` | The shell ended, with its exit code                            |
+| `Timed out`       | opencode stopped the shell, because the shell ran for too long |
+| `Killed`          | A user or an agent stopped the shell                           |
+
+The dialog shows the last 64 KiB of the output. When the shell wrote more, the dialog shows `Earlier output omitted · showing recent output`. The output follows the newest line until you scroll up:
+
+| Key                  | What it does                                 |
+| -------------------- | -------------------------------------------- |
+| `up`, `down`         | Scrolls 1 row. The mouse wheel also scrolls  |
+| `pageup`, `pagedown` | Scrolls 1 page                               |
+| `home`               | Goes to the oldest row                       |
+| `end`                | Goes to the newest row, and follows it again |
+| `esc`                | Closes the dialog                            |
+
+The dialog only reads. It cannot stop the shell.
+
 ### Turn off the Plugin
 
 The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-status-sidebar` entry after the package entry in `opencode.json`. When `cli.json` also has the package, add the entry there too:

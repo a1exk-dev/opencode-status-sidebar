@@ -21,9 +21,11 @@
     "opencode",
     "opentui",
     "Renderable",
+    "scrollbox",
     "todowrite",
     "TTFT",
     "wayfinder",
-    "wayfinding"
+    "wayfinding",
+    "xlarge"
   ]
 }

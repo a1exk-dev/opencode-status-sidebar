@@ -81,6 +81,21 @@ export type Job =
     })
   | Pick<Exclude<HostJob, HostShellJob>, 'kind'>;
 
+type HostShell = Awaited<ReturnType<Context['client']['shell']['get']>>['data'];
+type HostShellPage = Awaited<ReturnType<Context['client']['shell']['output']>>['data'];
+
+// Names a shell of a folder.
+export type ShellInput = {
+  readonly id: string;
+  readonly location: { readonly directory: string };
+};
+
+// The state of a shell. `exit` is the exit code, and it is absent while the shell runs.
+export type ShellState = Pick<HostShell, 'status' | 'exit'>;
+
+// A piece of the output of a shell. `cursor` is the start of the next piece, and `size` is the size of the full output.
+export type ShellPage = Readonly<Pick<HostShellPage, 'output' | 'cursor' | 'size'>>;
+
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
   readonly limit: Pick<HostModel['limit'], 'context'>;
@@ -166,11 +181,17 @@ export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
+    // `show` replaces an open dialog of any owner and resets the options, so call `set` after it. `clear` also closes the dialog
+    // of any owner.
+    readonly dialog: Pick<Context['ui']['dialog'], 'show' | 'set' | 'clear'>;
     readonly router: Pick<Context['ui']['router'], 'navigate'>;
     readonly model: Pick<Context['ui']['model'], 'current'>;
   };
-  readonly theme: SidebarTheme;
-  readonly keymap: Pick<Context['keymap'], 'commands'>;
+  readonly theme: SidebarTheme & {
+    // The colors on the background of a dialog.
+    readonly surface: (name: 'dialog') => SidebarTheme;
+  };
+  readonly keymap: Pick<Context['keymap'], 'commands' | 'layer'>;
   readonly storage: Pick<Context['storage'], 'store'>;
   readonly data: {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
@@ -189,8 +210,11 @@ export type Host = {
       // The inputs that wait for their delivery. A prompt has the id of its user message.
       readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
-    // The running background jobs of the session and of each session below it, in no sequence of time.
-    readonly job: { readonly list: (sessionID: string) => ReadonlyArray<Job> };
+    // The running background jobs of the session and of each session below it, in no sequence of time. opencode marks this
+    // member as experimental, so a version of opencode can be without it.
+    readonly job?:
+      | { readonly list?: ((sessionID: string) => ReadonlyArray<Job>) | undefined }
+      | undefined;
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;
@@ -212,6 +236,15 @@ export type Host = {
         // `next` gives the page after this one. The last page also has it.
         readonly cursor: { readonly next?: string | null | undefined };
       }>;
+    };
+    // opencode finds a shell only in its own folder. A request for a shell that the server does not have fails with a
+    // `ShellNotFoundError`.
+    readonly shell: {
+      readonly get: (input: ShellInput) => Promise<{ readonly data: ShellState }>;
+      // `cursor` and `limit` are numbers of bytes. A cursor after the end gives no text and the `size` of the output.
+      readonly output: (
+        input: ShellInput & { readonly cursor: number; readonly limit?: number },
+      ) => Promise<{ readonly data: ShellPage }>;
     };
     // Gives the methods of the RPC that the server part registers. A call fails when the location has no server part, for
     // example when only `cli.json` has the Plugin. opencode finds a location by its folder.
