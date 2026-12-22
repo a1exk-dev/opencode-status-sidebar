@@ -1,60 +1,11 @@
 import type { JSX } from '@opentui/solid';
-import { testRender } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { SidebarPlugin } from '../src/plugins/plugin.ts';
 import type { Folded } from '../src/sidebar/rows.ts';
 import { Sidebar } from '../src/sidebar/sidebar.tsx';
+import { body, drawSidebar, Pass } from './draw-sidebar.tsx';
 import { drawColors, drawFrame, theme } from './render.ts';
-
-function Pass(props: { readonly children: JSX.Element }): JSX.Element {
-  return props.children;
-}
-
-type Draw = {
-  readonly frame: () => Promise<Array<string>>;
-  readonly click: (x: number, y: number) => Promise<void>;
-  readonly destroy: () => void;
-};
-
-async function draw(
-  plugins: ReadonlyArray<SidebarPlugin>,
-  folded: () => Folded = () => ({}),
-  onToggle: (id: string, next: boolean) => void = () => undefined,
-): Promise<Draw> {
-  const t = await testRender(
-    (): JSX.Element => (
-      <Sidebar
-        plugins={plugins}
-        folded={folded}
-        onToggle={onToggle}
-        theme={theme}
-        provider={Pass}
-      />
-    ),
-    { width: 30, height: 12 },
-  );
-  const frame = async (): Promise<Array<string>> => {
-    // The first pass lays out the rows and gives each rule its width. The next pass draws the rules.
-    await t.renderOnce();
-    await t.renderOnce();
-    return t
-      .captureCharFrame()
-      .trimEnd()
-      .split('\n')
-      .map((row) => row.trimEnd());
-  };
-  const click = async (x: number, y: number): Promise<void> => {
-    await t.mockMouse.click(x, y);
-  };
-  return { frame, click, destroy: () => t.renderer.destroy() };
-}
-
-function body(text: string): () => JSX.Element {
-  return function Body(): JSX.Element {
-    return <text>{text}</text>;
-  };
-}
 
 describe('Sidebar', () => {
   test('draws the blank rows around the body in the base text color of the opencode theme', async () => {
@@ -66,6 +17,7 @@ describe('Sidebar', () => {
           folded={() => ({})}
           onToggle={() => undefined}
           theme={theme}
+          animations={() => true}
           provider={Pass}
         />
       ),
@@ -76,12 +28,12 @@ describe('Sidebar', () => {
   });
 
   test('draws nothing with no Sidebar plugin', async () => {
-    const d = await draw([]);
+    const d = await drawSidebar([]);
     expect(await d.frame()).toEqual(['']);
     d.destroy();
   });
 
-  test('draws the title rows with the fold marks, the count when expanded, and the summary when folded', async () => {
+  test('draws the title rows with the fold markers, the count when expanded, and the summary when folded', async () => {
     const plugins: Array<SidebarPlugin> = [
       {
         id: 'todo',
@@ -98,7 +50,7 @@ describe('Sidebar', () => {
         summary: () => '3 active',
       },
     ];
-    const d = await draw(plugins, () => ({ mcp: true }));
+    const d = await drawSidebar(plugins, { folded: () => ({ mcp: true }) });
     expect(await d.frame()).toEqual([
       '▼ Todo:                    2/5',
       '',
@@ -121,7 +73,7 @@ describe('Sidebar', () => {
       },
       { id: 'todo', title: 'Todo', render: body('task row') },
     ];
-    const d = await draw(plugins);
+    const d = await drawSidebar(plugins);
     expect(await d.frame()).toEqual([
       '▼ Broken:',
       '',
@@ -147,7 +99,7 @@ describe('Sidebar', () => {
       },
       { id: 'todo', title: 'Todo', render: body('task row') },
     ];
-    const d = await draw(plugins);
+    const d = await drawSidebar(plugins);
     expect(await d.frame()).toEqual([
       '▼ Broken:',
       '',
@@ -170,6 +122,7 @@ describe('Sidebar', () => {
             folded={() => ({})}
             onToggle={() => undefined}
             theme={theme}
+            animations={() => true}
             provider={Pass}
           />
           <text>below</text>
@@ -191,11 +144,7 @@ describe('Sidebar', () => {
       { id: 'todo', title: 'Todo', render: body('task row') },
       { id: 'mcp', title: 'MCP', render: body('server row'), defaultFolded: true },
     ];
-    const d = await draw(
-      plugins,
-      () => ({}),
-      (id, next) => calls.push([id, next]),
-    );
+    const d = await drawSidebar(plugins, { onToggle: (id, next) => calls.push([id, next]) });
     await d.frame();
     await d.click(0, 0);
     await d.click(25, 5);
@@ -208,7 +157,9 @@ describe('Sidebar', () => {
 
   test('folds a Sidebar plugin when the folded signal changes', async () => {
     const [folded, setFolded] = createSignal<Folded>({});
-    const d = await draw([{ id: 'todo', title: 'Todo', render: body('task row') }], folded);
+    const d = await drawSidebar([{ id: 'todo', title: 'Todo', render: body('task row') }], {
+      folded,
+    });
     expect(await d.frame()).toEqual(['▼ Todo:', '', '  task row']);
     setFolded({ todo: true });
     expect(await d.frame()).toEqual(['▶\uFE0E Todo:']);

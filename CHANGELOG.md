@@ -27,6 +27,10 @@
 - Add the option `sidebarMode` with the values `"replace"` and `"append"`, so that a user can keep the opencode sidebar Sections and the opencode directory row with `"append"` ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 - Add a warning toast for an incorrect `sidebarMode` value, and a warning toast when `sidebar: false` and `sidebarMode` occur together ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 - Add the Theme name `inherit` after the opencode-status-sidebar version in the versions footer ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Add state marks, percentages in the color of their level, and colored content at the right of a title row for the Sidebar plugins. The marks need a Nerd Font in the terminal ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
+- Add a moving mark that shows the work in progress of a Sidebar plugin. The mark stops when the animations of opencode are off ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
+- Add list rows with a complete detail at the right edge, and long lists that open with a click on `↓ more`, for the Sidebar plugins ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
+- Add a tally at the right of a folded title row that shows a colored mark and a count for each state of a Sidebar plugin. The gaps get shorter in a narrow sidebar ([#102](https://github.com/a1exk-dev/opencode-status-sidebar/pull/102)) (Aliaksandr Katkou)
 
 ### Removed
 

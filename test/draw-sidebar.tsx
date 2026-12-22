@@ -1,0 +1,111 @@
+import type { RGBA } from '@opentui/core';
+import type { MouseButton } from '@opentui/core/testing';
+import { ManualClock } from '@opentui/core/testing';
+import type { JSX } from '@opentui/solid';
+import { testRender } from '@opentui/solid';
+import type { SidebarPlugin } from '../src/plugins/plugin.ts';
+import type { Folded } from '../src/sidebar/rows.ts';
+import { Sidebar } from '../src/sidebar/sidebar.tsx';
+import { cellColor, theme } from './render.ts';
+
+export function Pass(props: { readonly children: JSX.Element }): JSX.Element {
+  return props.children;
+}
+
+// A body with one row of text.
+export function body(text: string): () => JSX.Element {
+  return function Body(): JSX.Element {
+    return <text>{text}</text>;
+  };
+}
+
+// The time of one step of `advance`. It is shorter than one frame of a moving mark.
+const STEP_MS = 10;
+
+// Lets a frame that is ready draw.
+async function hostTurn(): Promise<void> {
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+export type Draw = {
+  // Draws the Sidebar and gives its rows.
+  readonly frame: () => Promise<Array<string>>;
+  // The fg of a cell in the last frame, or undefined when no span covers the cell.
+  readonly fg: (row: number, column: number) => RGBA | undefined;
+  // A left click, or a click with a different button.
+  readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // Moves the time of the renderer and gives the number of frames that the renderer draws in that time.
+  readonly advance: (ms: number) => Promise<number>;
+  readonly destroy: () => void;
+};
+
+type DrawOptions = {
+  readonly folded?: () => Folded;
+  readonly onToggle?: (id: string, next: boolean) => void;
+  // Tells if the animations of opencode are on.
+  readonly animations?: () => boolean;
+  readonly width?: number;
+};
+
+// Draws the Sidebar with stub Sidebar plugins.
+export async function drawSidebar(
+  plugins: ReadonlyArray<SidebarPlugin>,
+  {
+    folded = () => ({}),
+    onToggle = () => undefined,
+    animations = () => true,
+    width = 30,
+  }: DrawOptions = {},
+): Promise<Draw> {
+  const clock = new ManualClock();
+  const t = await testRender(
+    (): JSX.Element => (
+      <Sidebar
+        plugins={plugins}
+        folded={folded}
+        onToggle={onToggle}
+        theme={theme}
+        animations={animations}
+        provider={Pass}
+      />
+    ),
+    { width, height: 12, clock },
+  );
+  const frame = async (): Promise<Array<string>> => {
+    // The first pass lays out the rows and gives each rule its width. The next pass draws the rules.
+    await t.renderOnce();
+    await t.renderOnce();
+    return t
+      .captureCharFrame()
+      .trimEnd()
+      .split('\n')
+      .map((row) => row.trimEnd());
+  };
+  const click = async (x: number, y: number, button?: MouseButton): Promise<void> => {
+    await t.mockMouse.click(x, y, button);
+  };
+  let drawn = 0;
+  t.renderer.setFrameCallback(() => {
+    drawn += 1;
+    return Promise.resolve();
+  });
+  const advance = async (ms: number): Promise<number> => {
+    // A frame that a change requested before this time is not a frame of this time.
+    await hostTurn();
+    const before = drawn;
+    for (let step = 0; step < ms; step += STEP_MS) {
+      clock.advance(STEP_MS);
+      await hostTurn();
+    }
+    return drawn - before;
+  };
+  return {
+    frame,
+    fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
+    click,
+    advance,
+    destroy: () => t.renderer.destroy(),
+  };
+}

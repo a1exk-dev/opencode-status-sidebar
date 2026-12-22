@@ -9,6 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the state marks of the Sidebar plugins look incorrect.
 
 ## Install
 

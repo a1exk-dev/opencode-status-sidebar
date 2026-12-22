@@ -1,22 +1,33 @@
 import type { MouseEvent, RGBA } from '@opentui/core';
+import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { createMemo, createSignal, ErrorBoundary, Index, Show, untrack } from 'solid-js';
+import { useRenderer } from '@opentui/solid';
+import {
+  children,
+  createMemo,
+  createSignal,
+  ErrorBoundary,
+  For,
+  Index,
+  Show,
+  untrack,
+} from 'solid-js';
+import { columnsOf } from '../columns.ts';
+import { createMovingClock } from '../parts/clock.ts';
+import type { Parts } from '../parts/context.ts';
+import { PartsProvider } from '../parts/context.ts';
+import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
+import type { SidebarTheme } from '../theme.ts';
+import { createWidth } from '../width.ts';
 import type { Folded } from './rows.ts';
 import { pluginRows } from './rows.ts';
-import { createWidth } from './width.ts';
 
 const EXPANDED = '▼';
-// U+FE0E asks for the text form, so no font draws the mark as an emoji.
+// U+FE0E asks for the text form, so no font draws the marker as an emoji.
 const FOLDED = '▶\uFE0E';
-const LEFT_BUTTON = 0;
-
-// The theme colors that the sidebar uses. The opencode theme has these members.
-export type SidebarTheme = {
-  readonly text: { readonly base: RGBA; readonly muted: RGBA };
-  readonly hue: { readonly accent: { readonly 500: RGBA } };
-  readonly border: { readonly base: RGBA };
-};
+// The columns between the title and the right side of a title row.
+const TITLE_GAP = 1;
 
 // Each Sidebar plugin draws inside its own provider. The entry gives the Plugin Context to the Sidebar plugin through
 // the provider.
@@ -27,48 +38,58 @@ export type SidebarProps = {
   readonly folded: () => Folded;
   readonly onToggle: (id: string, folded: boolean) => void;
   readonly theme: SidebarTheme;
+  // Tells if the animations of opencode are on.
+  readonly animations: () => boolean;
   readonly provider: SidebarPluginProvider;
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
   const rows = createMemo(() => pluginRows(props.plugins, props.folded()));
+  const parts: Parts = {
+    clock: createMovingClock(() => props.animations()),
+    get theme(): SidebarTheme {
+      return props.theme;
+    },
+  };
   return (
     <Show when={rows().length > 0}>
-      <box width="100%">
-        <Index each={rows()}>
-          {(row): JSX.Element => {
-            // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
-            // change does not draw the body again.
-            const plugin = untrack(row).plugin;
-            const block = {
-              plugin,
-              theme: props.theme,
-              get folded(): boolean {
-                return row().folded;
-              },
-              onToggle: (): void => {
-                props.onToggle(plugin.id, !row().folded);
-              },
-            };
-            const fallback = (error: unknown): JSX.Element => (
-              <PluginBlock {...block} failure={{ error }} />
-            );
-            return (
-              <>
-                <Show when={row().ruleAbove}>
-                  <Rule color={props.theme.border.base} />
-                </Show>
-                {/* The boundary holds the title row too, because the title row calls count and summary. */}
-                <ErrorBoundary fallback={fallback}>
-                  <props.provider>
-                    <PluginBlock {...block} />
-                  </props.provider>
-                </ErrorBoundary>
-              </>
-            );
-          }}
-        </Index>
-      </box>
+      <PartsProvider value={parts}>
+        <box width="100%">
+          <Index each={rows()}>
+            {(row): JSX.Element => {
+              // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
+              // change does not draw the body again.
+              const plugin = untrack(row).plugin;
+              const block = {
+                plugin,
+                theme: props.theme,
+                get folded(): boolean {
+                  return row().folded;
+                },
+                onToggle: (): void => {
+                  props.onToggle(plugin.id, !row().folded);
+                },
+              };
+              const fallback = (error: unknown): JSX.Element => (
+                <PluginBlock {...block} failure={{ error }} />
+              );
+              return (
+                <>
+                  <Show when={row().ruleAbove}>
+                    <Rule color={props.theme.border.base} />
+                  </Show>
+                  {/* The boundary holds the title row too, because the title row calls count and summary. */}
+                  <ErrorBoundary fallback={fallback}>
+                    <props.provider>
+                      <PluginBlock {...block} />
+                    </props.provider>
+                  </ErrorBoundary>
+                </>
+              );
+            }}
+          </Index>
+        </box>
+      </PartsProvider>
     </Show>
   );
 }
@@ -90,7 +111,7 @@ function PluginBlock(props: {
         plugin={props.plugin}
         folded={props.folded}
         theme={props.theme}
-        showRight={props.failure === undefined}
+        failed={props.failure !== undefined}
         onToggle={props.onToggle}
       />
       <Show when={!props.folded}>
@@ -129,19 +150,39 @@ function TitleRow(props: {
   readonly plugin: SidebarPlugin;
   readonly folded: boolean;
   readonly theme: SidebarTheme;
-  // False after a failure of the Sidebar plugin. The row then calls no function of the Sidebar plugin.
-  readonly showRight: boolean;
+  // True after a failure of the Sidebar plugin. The row then calls no function of the Sidebar plugin.
+  readonly failed: boolean;
   readonly onToggle: () => void;
 }): JSX.Element {
   const [hover, setHover] = createSignal(false);
-  const right = (): string =>
-    props.showRight ? ((props.folded ? props.plugin.summary : props.plugin.count)?.() ?? '') : '';
+  const renderer = useRenderer();
+  // Before the first layout, the right side has no limit.
+  const measured = createWidth(Number.POSITIVE_INFINITY);
+  const marker = (): string => (props.folded ? FOLDED : EXPANDED);
+  const title = (): string => ` ${props.plugin.title}:`;
+  const room = createMemo(() => {
+    const used = columnsOf(marker() + title(), renderer.widthMethod);
+    return measured.width() - used - TITLE_GAP;
+  });
+  // `children` calls the function one time for each change, and also resolves a component that returns a string.
+  const right = children((): JSX.Element => {
+    if (props.failed) {
+      // A folded row hides the body with the error, so the row itself tells that there is an error.
+      return props.folded ? 'Error' : '';
+    }
+    return (
+      <TitleRoomProvider value={room}>
+        {(props.folded ? props.plugin.summary : props.plugin.count)?.()}
+      </TitleRoomProvider>
+    );
+  });
   return (
     <box
       flexDirection="row"
       width="100%"
+      onSizeChange={measured.onSizeChange}
       onMouseDown={(event: MouseEvent): void => {
-        if (event.button === LEFT_BUTTON) {
+        if (event.button === MouseButton.LEFT) {
           props.onToggle();
         }
       }}
@@ -152,27 +193,34 @@ function TitleRow(props: {
         setHover(false);
       }}
     >
-      <text fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}>
-        {props.folded ? FOLDED : EXPANDED}
-      </text>
+      <text fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}>{marker()}</text>
       <text
         flexShrink={1}
         wrapMode="none"
         truncate
         fg={hover() ? props.theme.hue.accent[500] : props.theme.text.base}
       >
-        <b>{` ${props.plugin.title}:`}</b>
+        <b>{title()}</b>
       </text>
       <box
         flexGrow={1}
         flexShrink={0}
         flexDirection="row"
         justifyContent="flex-end"
-        paddingLeft={1}
+        paddingLeft={TITLE_GAP}
       >
-        <text wrapMode="none" fg={props.theme.text.muted}>
-          {right()}
-        </text>
+        <For each={right.toArray()}>
+          {(part): JSX.Element =>
+            // OpenTUI does not draw a bare string in a box.
+            typeof part === 'string' || typeof part === 'number' ? (
+              <text wrapMode="none" fg={props.theme.text.muted}>
+                {part}
+              </text>
+            ) : (
+              part
+            )
+          }
+        </For>
       </box>
     </box>
   );
