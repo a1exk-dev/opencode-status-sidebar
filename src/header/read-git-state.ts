@@ -10,19 +10,14 @@ const LIMIT_MS = 5000;
 
 export type GitSources = {
   readonly git: RunGit;
-  // Tells if a folder is in a linked worktree.
+  // Tells if a folder is in a linked worktree. The promise settles when `signal` aborts.
   readonly isWorktree: (directory: string, signal: AbortSignal) => Promise<boolean>;
 };
 
-// Gives the value of a promise, or undefined when the promise rejects or when `signal` aborts first.
-async function valueUntil<Value>(
-  promise: Promise<Value>,
-  signal: AbortSignal,
-): Promise<Value | undefined> {
-  const aborted = Promise.withResolvers<undefined>();
-  signal.addEventListener('abort', () => aborted.resolve(undefined), { once: true });
+// Gives the value of a promise, or undefined when the promise rejects.
+async function valueOf<Value>(promise: Promise<Value>): Promise<Value | undefined> {
   try {
-    return await Promise.race([promise, aborted.promise]);
+    return await promise;
   } catch {
     return undefined;
   }
@@ -40,10 +35,17 @@ export async function readGitState(
   const signal = AbortSignal.any([cancel, limit.signal]);
   const run = async (args: ReadonlyArray<string>): Promise<string | undefined> =>
     await sources.git(args, { cwd: directory, signal });
+  const runBoth = async (): Promise<ReadonlyArray<string | undefined>> => {
+    const outputs = await Promise.all([run(STATUS), run(NUMSTAT)]);
+    // A git process that `signal` stops gives undefined, as a git process that fails. A state with no changed lines is
+    // correct only when `git diff` fails, for example before the first commit.
+    signal.throwIfAborted();
+    return outputs;
+  };
   // When opencode does not tell if the folder is in a worktree, the git state still shows.
   const [outputs, worktree] = await Promise.all([
-    valueUntil(Promise.all([run(STATUS), run(NUMSTAT)]), signal),
-    valueUntil(sources.isWorktree(directory, signal), signal),
+    valueOf(runBoth()),
+    valueOf(sources.isWorktree(directory, signal)),
   ]);
   clearTimeout(timer);
   const [status, numstat] = outputs ?? [];

@@ -12,6 +12,7 @@ type Repo = {
 };
 
 // A git runner that gives a fixed output for each folder. In each other folder, git fails, as in a folder with no repo.
+// Like `runGit`, it gives undefined at once when the signal aborts.
 export function fakeGit(repos: Readonly<Record<string, Repo>> = {}): {
   readonly git: RunGit;
   readonly calls: Array<GitCall>;
@@ -25,14 +26,17 @@ export function fakeGit(repos: Readonly<Record<string, Repo>> = {}): {
     stopped,
     git: async (args, { cwd, signal }) => {
       calls.push({ args, cwd });
+      const aborted = Promise.withResolvers<undefined>();
       const stop = (): void => {
         stopped.push(cwd);
+        aborted.resolve(undefined);
       };
       signal.addEventListener('abort', stop);
       const repo = repos[cwd];
-      const output = await (args.includes('status') ? repo?.status : repo?.numstat);
+      const output = args.includes('status') ? repo?.status : repo?.numstat;
+      const result = await Promise.race([output, aborted.promise]);
       signal.removeEventListener('abort', stop);
-      return output;
+      return result;
     },
   };
 }
