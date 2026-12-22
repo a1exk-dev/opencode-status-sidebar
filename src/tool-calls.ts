@@ -2,23 +2,29 @@ import type { Reply, ToolCall } from './host.ts';
 import { isText } from './is-text.ts';
 import { TODO_TOOL } from './rpc.ts';
 
-type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
+// The state of a call that is no longer streaming.
+export type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
 type Values = StartedState['input'];
 
 // The tools of opencode whose calls the Plugin reads, each with the fields that it reads. `readCall` gives only these fields,
-// and the Plugin keeps only these fields of the older messages.
+// and the Plugin keeps only these fields of the older messages. `keepRunning` tells if a call that runs stays in a kept message.
 const READ_TOOLS = {
   // Writes the todo list.
-  todo: { name: TODO_TOOL, input: ['todos'], metadata: [] },
+  todo: { name: TODO_TOOL, input: ['todos'], metadata: [], keepRunning: true },
   // Loads a skill.
-  skill: { name: 'skill', input: ['id'], metadata: ['name', 'directory'] },
-  // Starts a subagent or continues it.
-  subagent: { name: 'subagent', input: ['agent'], metadata: ['sessionID'] },
+  skill: { name: 'skill', input: ['id'], metadata: ['name', 'directory'], keepRunning: false },
+  // Starts a subagent or continues it. A running call gives the subagent, whose own calls count.
+  subagent: { name: 'subagent', input: ['agent'], metadata: ['sessionID'], keepRunning: true },
   // Runs a script of the model. By default, the model calls the MCP tools only in such a script. `executeRows` reads the calls.
-  execute: { name: 'execute', input: [], metadata: ['toolCalls'] },
+  // The rows that ended stay in a call that runs.
+  execute: { name: 'execute', input: [], metadata: ['toolCalls'], keepRunning: true },
 } as const;
 
 type ReadTool = keyof typeof READ_TOOLS;
+
+const readTool = (name: string): (typeof READ_TOOLS)[ReadTool] | undefined =>
+  Object.values(READ_TOOLS).find((tool) => tool.name === name);
+
 type Field<
   Tool extends ReadTool,
   Part extends 'input' | 'metadata',
@@ -72,8 +78,8 @@ export function executeRows(part: ToolCall): ReadonlyArray<ExecuteRow> | undefin
   return call && readRows(call.metadata('toolCalls'));
 }
 
-// The part of a reply with no call that runs. The rows that ended stay in an `execute` call that runs. The other tools of
-// `READ_TOOLS` also stay: a running `subagent` call gives the subagent, whose own calls count.
+// The part of a reply with no call that runs, except a call that `keepRunning` keeps. An `execute` call that runs loses its rows
+// that run.
 function withoutRunningCall(part: Reply['content'][number]): Reply['content'] {
   if (part.type !== 'tool' || part.state.status !== 'running') {
     return [part];
@@ -83,7 +89,7 @@ function withoutRunningCall(part: Reply['content'][number]): Reply['content'] {
     const toolCalls = rows.filter(({ status }) => status !== 'running');
     return [{ ...part, state: { ...part.state, metadata: { toolCalls } } }];
   }
-  return part.name === READ_TOOLS.subagent.name || part.name === READ_TOOLS.todo.name ? [part] : [];
+  return readTool(part.name)?.keepRunning === true ? [part] : [];
 }
 
 // The parts of a reply with no load of a skill that runs and no call of an MCP tool that runs. The name of a tool
@@ -98,7 +104,7 @@ export function keptCall(part: ToolCall): ToolCall {
   if (state.status === 'streaming') {
     return { ...kept, state: { status: state.status } };
   }
-  const tool = Object.values(READ_TOOLS).find((one) => one.name === name);
+  const tool = readTool(name);
   const rows = executeRows(part);
   const values = {
     input: pick(state.input, tool?.input ?? []),

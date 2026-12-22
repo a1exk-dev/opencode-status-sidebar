@@ -1,4 +1,5 @@
 import type { McpServer, SessionMessage, ToolCall } from '../../host.ts';
+import type { StartedState } from '../../tool-calls.ts';
 import { executeRows } from '../../tool-calls.ts';
 import type { CountedSession } from '../counted-sessions.ts';
 import { agentAt } from '../counted-sessions.ts';
@@ -45,8 +46,6 @@ type SessionCall = McpCall & {
   // True while opencode works in the session of the call.
   readonly works: boolean;
 };
-
-type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
 
 // The name of each server, by its namespace. opencode gives no data that tells apart 2 servers with the same namespace, so the
 // calls count for the first of them.
