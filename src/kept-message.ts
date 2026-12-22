@@ -47,6 +47,13 @@ export function keptMessage(message: SessionMessage): SessionMessage {
       };
     case 'compaction':
       return { id, type: message.type, status: message.status };
+    case 'idle':
+      return {
+        id,
+        type: message.type,
+        outcome: message.outcome,
+        time: { created: message.time.created },
+      };
     default:
       return { id, type: message.type };
   }

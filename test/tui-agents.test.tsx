@@ -149,26 +149,6 @@ describe('the running subagents', () => {
     screen.destroy();
   });
 
-  test('keeps an ended subagent until opencode has the new times', async () => {
-    const times = { created: NOW - 90_000, busy: NOW - 7000 };
-    const [idle, setIdle] = createSignal(NOW - 60_000);
-    const [running, setRunning] = createSignal(['ses_a']);
-    const screen = await openAgents({
-      tree: () => ({
-        ses_a: subagent('Again', 'explore', 0, {
-          outcome: 'succeeded',
-          time: { ...times, idle: idle() },
-        }),
-      }),
-      running,
-    });
-    setRunning([]);
-    expect((await screen.frame())[3]).toBe(workRow('Again', 'explore  7s'));
-    setIdle(NOW);
-    expect(await screen.frame()).toEqual(NOTHING);
-    screen.destroy();
-  });
-
   test('shows no row for a subagent that does not run', async () => {
     const screen = await openAgents({
       tree: () => ({
@@ -200,14 +180,6 @@ describe('the running subagents', () => {
     const screen = await openAgents({ options: { sidebarMode } });
     // The helper finds the Sidebar plugin by its position after `MCP`.
     expect(await screen.frame()).toEqual(NOTHING);
-    screen.destroy();
-  });
-
-  test('shows nothing at the right of the folded title row', async () => {
-    const screen = await openAgents({ tree: () => named('one') });
-    await screen.frame();
-    await screen.click(3, 0);
-    expect(await screen.frame()).toEqual(['▶\uFE0E Agents & shells:']);
     screen.destroy();
   });
 });

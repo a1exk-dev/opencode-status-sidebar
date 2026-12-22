@@ -54,13 +54,15 @@ export type SubagentWork = SessionWork & {
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
-// `subagent`, `openSession`, `openOutput`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// `subagent`, `loadSubagent`, `openSession`, `openOutput`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
   // The subagents that opencode has in the session tree, of each level and in no sequence.
   readonly subagents: () => ReadonlyArray<Subagent>;
+  // Asks opencode one time for the session of a subagent that is not in `subagents`. It does nothing when opencode has it.
+  readonly loadSubagent: (sessionID: string) => void;
   // The background shells of the session and of its subagents, in no sequence.
   readonly shells: () => ReadonlyArray<BackgroundShell>;
   // Shows a different session on the screen.
@@ -181,6 +183,7 @@ export function createSessionData(
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
     subagents: () => readSubagents(data.session, sessionID()),
+    loadSubagent: background.subagentSessions.load,
     shells: () => readShells(data, sessionID()),
     openSession: (id) => {
       ui.router.navigate({ type: 'session', sessionID: id });
