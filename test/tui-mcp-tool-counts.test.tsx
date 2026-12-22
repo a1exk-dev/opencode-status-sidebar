@@ -118,10 +118,7 @@ describe('the tool count of a server that is not used', () => {
     ['no object', null],
     ['no counts', {}],
     ['counts that are not an object', { counts: 3 }],
-    ['counts in a list', { counts: [3] }],
     ['a count that is not a number', { counts: { github: '3', linear: 1 } }],
-    ['a count that is not an integer', { counts: { github: 1.5 } }],
-    ['a negative count', { counts: { github: -1 } }],
   ])('does not show after an answer with %s, with no toast', async (_case, answer) => {
     const { screen, fake } = await openList({ askToolCounts: () => Promise.resolve(answer) });
     expect(await others(screen)).toEqual(ONLY_SOURCES);

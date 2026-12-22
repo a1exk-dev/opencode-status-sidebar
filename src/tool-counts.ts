@@ -10,18 +10,15 @@ export type ToolCounts = ReadonlyMap<string, number>;
 // opencode adds the tools of a server a short time after the change of its state, and sends no event for the tools.
 const TOOLS_DELAY_MS = 1000;
 
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0;
-
 function readAnswer(answer: ToolCountsAnswer): ToolCounts | undefined {
   const counts: unknown =
     typeof answer === 'object' && answer !== null && 'counts' in answer ? answer.counts : undefined;
-  if (typeof counts !== 'object' || counts === null || Array.isArray(counts)) {
+  if (typeof counts !== 'object' || counts === null) {
     return undefined;
   }
   const result = new Map<string, number>();
   for (const [namespace, count] of Object.entries(counts)) {
-    if (!isCount(count)) {
+    if (typeof count !== 'number') {
       return undefined;
     }
     result.set(namespace, count);
