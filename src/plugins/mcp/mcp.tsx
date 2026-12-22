@@ -6,7 +6,7 @@ import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import type { ServerList } from './server-list.ts';
 import { readServerList } from './server-list.ts';
-import { ServerNumbers } from './title-row.tsx';
+import { ServerNumbers, ServerTally } from './title-row.tsx';
 
 // The messages change many times while a reply runs. The same servers draw nothing again.
 const createServerList = (session: SessionData): (() => ServerList) =>
@@ -31,6 +31,10 @@ export function mcpPlugin(session: SessionData): SidebarPlugin {
     count: (): JSX.Element => {
       const list = createServerList(session);
       return <ServerNumbers list={list()} />;
+    },
+    summary: (): JSX.Element => {
+      const list = createServerList(session);
+      return <ServerTally list={list()} />;
     },
   };
 }

@@ -198,6 +198,14 @@ While a call of a server runs, the mark of the work in progress replaces the ico
 
 The servers with a problem are first. The servers with a call in progress follow, then the other servers. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
+When folded, the title row shows the servers with a call in progress, the servers with a problem or a connection in progress, and the count of all calls:
+
+```text
+▶ MCP:    󰪣  1  󰅙  1  󰀨  1  󰐾  1  ×22
+```
+
+The servers with a call in progress are first, with the mark of the work in progress. Such a server does not count in its state. The servers with `failed`, `sign in`, and `connecting` follow, each with the icon of the state. The count of all calls also includes the calls of the servers whose row shows a state and no count. An item with a count of 0 does not show. In a narrow sidebar, the gaps get shorter.
+
 `MCP` shows `no calls yet` until a server has a row, and `no MCP servers` when your config has no server. When opencode does not give the server list, `MCP` shows `no calls yet`, and the title row shows no numbers.
 
 When 2 server names differ only in special characters, for example `my docs` and `my.docs`, opencode gives their tools the same names. The calls then count for the first server.
