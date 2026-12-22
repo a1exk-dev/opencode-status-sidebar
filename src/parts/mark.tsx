@@ -1,13 +1,15 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
+import { STILL_GLYPH } from './clock.ts';
 import type { Parts } from './context.ts';
 import { useParts } from './context.ts';
 
 // A glyph and its color. A Sidebar plugin can give its own, for example for the source of a skill.
 export type Glyph = { readonly glyph: string; readonly color: RGBA };
 
-// The states of an item. Only the mark of `in-progress` moves.
-export type State = 'done' | 'waiting' | 'failed' | 'off' | 'in-progress';
+// The states of an item. Only the mark of `in-progress` moves. `in-progress-still` is an item in progress while opencode
+// does not work on it.
+export type State = 'done' | 'waiting' | 'failed' | 'off' | 'in-progress' | 'in-progress-still';
 
 // The mark of an item: a state, or a glyph of the Sidebar plugin.
 export type ItemMark = State | Glyph;
@@ -20,6 +22,10 @@ const STATE_GLYPHS: Readonly<Record<State, (parts: Parts) => Glyph>> = {
   off: ({ theme }) => ({ glyph: '\u{F0377}', color: theme.text.faint }),
   'in-progress': ({ theme, clock }) => ({
     glyph: clock.glyph(),
+    color: theme.text.feedback.warning.base,
+  }),
+  'in-progress-still': ({ theme }) => ({
+    glyph: STILL_GLYPH,
     color: theme.text.feedback.warning.base,
   }),
 };

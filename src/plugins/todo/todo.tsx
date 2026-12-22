@@ -1,0 +1,94 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { JSX } from '@opentui/solid';
+import { createMemo, Show } from 'solid-js';
+import { useParts } from '../../parts/context.ts';
+import type { ItemMark } from '../../parts/mark.tsx';
+import { Tally } from '../../parts/tally.tsx';
+import type { SessionData } from '../../session-data.ts';
+import { beforeRevert } from '../before-revert.ts';
+import type { SidebarPlugin } from '../plugin.ts';
+import { CurrentItems } from './current-items.tsx';
+import { Strip } from './strip.tsx';
+import type { Status, TodoItem } from './todo-list.ts';
+import { newestTodoList } from './todo-list.ts';
+
+// The items of the current todo list. A session with no list and a cleared list have no items.
+function createItems(session: SessionData): () => ReadonlyArray<TodoItem> {
+  return createMemo(
+    () => newestTodoList(beforeRevert(session.messages(), session.revertedFrom())) ?? [],
+    [],
+    // The messages change many times while a reply runs. The same list draws nothing again.
+    { equals: isDeepStrictEqual },
+  );
+}
+
+const countOf = (items: ReadonlyArray<TodoItem>, status: Status): number =>
+  items.filter((item) => item.status === status).length;
+
+// The mark of a status. The mark of an item in progress moves only while opencode works in the session.
+const markOf = (session: SessionData, status: Status): ItemMark => {
+  switch (status) {
+    case 'completed':
+      return 'done';
+    case 'cancelled':
+      return 'off';
+    case 'pending':
+      return 'waiting';
+    case 'in_progress':
+      return session.running() ? 'in-progress' : 'in-progress-still';
+  }
+};
+
+// The sequence of the statuses in the folded title row.
+const TALLY: ReadonlyArray<Status> = ['in_progress', 'completed', 'pending', 'cancelled'];
+
+// The progress of the todo list of the agent, and the item in progress.
+export function todoPlugin(session: SessionData): SidebarPlugin {
+  // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own items, so an
+  // error in the items stays inside that boundary.
+  return {
+    id: 'todo',
+    title: 'Todo',
+    render: (): JSX.Element => {
+      const items = createItems(session);
+      return <Body items={items()} markOf={(status) => markOf(session, status)} />;
+    },
+    count: (): JSX.Element => {
+      const items = createItems(session);
+      const total = (): number => items().length - countOf(items(), 'cancelled');
+      return <Show when={items().length > 0}>{`${countOf(items(), 'completed')}/${total()}`}</Show>;
+    },
+    summary: (): JSX.Element => {
+      const items = createItems(session);
+      return (
+        <Tally
+          items={TALLY.map((status) => ({
+            mark: markOf(session, status),
+            count: countOf(items(), status),
+          }))}
+        />
+      );
+    },
+  };
+}
+
+function Body(props: {
+  readonly items: ReadonlyArray<TodoItem>;
+  readonly markOf: (status: Status) => ItemMark;
+}): JSX.Element {
+  const parts = useParts();
+  return (
+    <>
+      {props.items.length > 0 ? (
+        <>
+          <Strip statuses={props.items.map(({ status }) => status)} />
+          <box width="100%" marginTop={1}>
+            <CurrentItems items={props.items} markOf={props.markOf} />
+          </box>
+        </>
+      ) : (
+        <text fg={parts.theme.text.muted}>no tasks yet</text>
+      )}
+    </>
+  );
+}

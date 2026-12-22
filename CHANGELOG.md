@@ -39,6 +39,7 @@
 - Add a live estimate of TG to `Speed`, for example `~45 t/s`, that changes 2 times each second while a turn runs ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add a chart of TG to `Speed`, with 1 bar for each of the last 30 turns. The highest and the lowest TG are at the right edge. While a turn runs, the last bar moves with the estimate ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add the older turns of a resumed session to the chart of `Speed`, from the newest 200 messages of the session ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `Todo` below `Speed`, with a strip that has 1 part for each item of the todo list, and the complete name of the item in progress. When folded, the title row shows a mark and a count for each status (Aliaksandr Katkou)
 
 ### Removed
 

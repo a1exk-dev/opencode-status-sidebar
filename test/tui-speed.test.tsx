@@ -303,7 +303,7 @@ describe('the Sidebar plugin Speed', () => {
     async (sidebarMode) => {
       const fake = fakeHost({ options: { sidebarMode } });
       const screen = await openSidebar(fake, fakeGit().git, { width: 37 });
-      expect((await screen.frame()).slice(4)).toEqual([
+      expect((await screen.frame()).slice(4, 13)).toEqual([
         '▼ Context:                          0',
         '',
         '  no limit known',
