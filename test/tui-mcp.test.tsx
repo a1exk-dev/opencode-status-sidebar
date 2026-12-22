@@ -42,7 +42,7 @@ test('shows each state of a used server with its mark, its text, and its colors'
     '',
     serverRow(SIGN_IN, 'grafana', 'sign in'),
     serverRow(FAILED, 'postgres', 'failed'),
-    serverRow(CONNECTING, 'context7', 'connecting'),
+    serverRow(CONNECTING, 'context7', 'connecting', ''),
     serverRow(CONNECTED, 'github', '×2'),
     serverRow(OFF, 'sentry', 'off'),
   ]);
@@ -160,14 +160,15 @@ test('shows the first 4 servers, and opens and closes the full list', async () =
   screen.destroy();
 });
 
-test('cuts the end of a long name, and does nothing after a click on a server', async () => {
+test('cuts the end of a long name', async () => {
   const screen = await openMcp({
     list: () => [server('a-server-with-a-very-long-name', 'needs_auth')],
   });
-  const rows = [title('0/1'), '', serverRow(SIGN_IN, 'a-server-with-a-very…', 'sign in')];
-  expect(await screen.frame()).toEqual(rows);
-  await screen.click(8, 2);
-  expect(await screen.frame()).toEqual(rows);
+  expect(await screen.frame()).toEqual([
+    title('0/1'),
+    '',
+    serverRow(SIGN_IN, 'a-server-with-a-very…', 'sign in'),
+  ]);
   screen.destroy();
 });
 

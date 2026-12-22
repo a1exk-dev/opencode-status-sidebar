@@ -38,6 +38,9 @@ export function glyphOf(mark: ItemMark, parts: Parts): Glyph {
 // A terminal can draw a Nerd Font glyph wider than its 1 column. The spaces keep the glyph off the text after it.
 export const GAP = '  ';
 
+// The columns before the name of an item: the mark and its gap.
+export const MARK_COLUMNS = 1 + GAP.length;
+
 // The mark of a state, or a glyph of the Sidebar plugin, with 2 spaces after it.
 export function Mark(props: { readonly mark: ItemMark }): JSX.Element {
   const parts = useParts();
