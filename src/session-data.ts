@@ -32,8 +32,9 @@ export type SessionWork = {
 
 // The work of a subagent. The Plugin loads the messages of a subagent only after a call of `follow`.
 export type SubagentWork = SessionWork & {
-  // Loads the newest page one time. Until the Solid owner ends, it also loads the messages that opencode dropped.
-  readonly follow: () => void;
+  // Loads the newest page one time. Until the Solid owner ends, it also loads the messages that opencode dropped. `newestCall`
+  // gives the time of the newest call that started or continued the subagent.
+  readonly follow: (newestCall: () => number) => void;
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`. A
@@ -103,7 +104,7 @@ export function createSessionData(
   const models = createLocationList(data.location.model, location);
   const skills = createLocationList(data.location.skill, location);
   const ownFolders = opencodeFolders(process.env, homedir());
-  createEffect(on(sessionID, (id) => loaded.follow(id, 'wait')));
+  createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
   createEffect(() => {
     const current = location();
     if (current !== undefined) {
@@ -124,7 +125,10 @@ export function createSessionData(
     ...current,
     sessionID,
     olderMessages: createMemo(current.olderMessages),
-    subagent: (id) => ({ ...workOf(() => id), follow: () => loaded.follow(id, 'load') }),
+    subagent: (id) => ({
+      ...workOf(() => id),
+      follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
+    }),
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
     selectedModel: () => {

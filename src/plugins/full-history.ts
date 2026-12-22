@@ -14,12 +14,18 @@ export function loadFullHistory({
   });
 }
 
-// Does the same for each of the subagents `sessionIDs`, one subagent after the other. Many subagents thus send no burst
+// A subagent, with the time of the newest call that started or continued it.
+export type CalledSubagent = { readonly sessionID: string; readonly newestCall: number };
+
+// Does the same for each of the subagents `called`, one subagent after the other. Many subagents thus send no burst
 // of requests. A failed request for one subagent does not stop the others.
 export function loadSubagentHistories(
   { subagent }: Pick<SessionData, 'subagent'>,
-  sessionIDs: () => ReadonlyArray<string>,
+  called: () => ReadonlyArray<CalledSubagent>,
 ): void {
+  const sessionIDs = createMemo(() => called().map(({ sessionID }) => sessionID));
+  const newestCall = (id: string): number =>
+    called().find(({ sessionID }) => sessionID === id)?.newestCall ?? 0;
   const stateOf = (sessionID: string): ReturnType<SessionWork['historyState']> =>
     subagent(sessionID).historyState();
   // The subagent that sends the next request. It is undefined while a request runs. A started subagent is first, because the
@@ -37,7 +43,7 @@ export function loadSubagentHistories(
   );
   createEffect(
     mapArray(followed, (id) => {
-      subagent(id).follow();
+      subagent(id).follow(() => newestCall(id));
     }),
   );
   createEffect(() => {

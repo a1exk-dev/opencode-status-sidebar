@@ -14,7 +14,7 @@ export type LoadedMessages = {
   // Loads the first page of a session, which has the newest messages, one time. Until the Solid owner ends, it also closes
   // each gap between the loaded messages and the messages that opencode holds. A gap appears when opencode dropped the
   // messages of the session and then holds only the newest ones again.
-  readonly follow: (sessionID: string, whenDropped: WhenDropped) => void;
+  readonly follow: (sessionID: string, following: Following) => void;
   // Asks for the next older page of a session. It sends a request only while the state is `partial`. When a gap is open, the
   // request closes the gap first, because the gap has the newest messages.
   readonly loadMore: (sessionID: string) => void;
@@ -25,10 +25,14 @@ export type LoadedMessages = {
   readonly stop: () => void;
 };
 
-// What the Plugin does while opencode holds no message of a session, but had messages that are not in the loaded ones:
+// What the Plugin does while opencode holds no message of a session, but the session has messages that are not in the loaded
+// ones:
 // - `wait`: opencode loads the newest messages again, as for the session on the screen.
-// - `load`: opencode does not load them again, as for a subagent, so the Plugin loads them.
-export type WhenDropped = 'wait' | 'load';
+// - `load`: opencode does not load them again, as for a subagent, so the Plugin loads them. `newestCall` gives the time of the
+//   newest call that started or continued the subagent. A new call tells that the subagent has new messages.
+export type Following =
+  | { readonly whenDropped: 'wait' }
+  | { readonly whenDropped: 'load'; readonly newestCall: () => number };
 
 // What the Plugin knows of the history of a session:
 // - `not-started`: the Plugin did not send the first request.
@@ -57,7 +61,12 @@ type Removal = { readonly to: string; readonly held: Messages };
 
 // A request for a page. `removals` has the completed reverts during a request for the first page, because the result can be
 // from before them. After a completed revert, a request that closes a gap starts again.
-type Request = { readonly closesGap: boolean; removals: ReadonlyArray<Removal> };
+// `isUnseen` tells that the Plugin stopped to follow the session during the request, while opencode worked in it.
+type Request = {
+  readonly closesGap: boolean;
+  removals: ReadonlyArray<Removal>;
+  isUnseen: boolean;
+};
 
 // Why an unfinished reply can be complete on the server: opencode does not work in the session, or a newer message arrived.
 type ReplyEnd = 'idle' | 'newer-message';
@@ -77,6 +86,7 @@ const NOT_LOADED: History = {
   newer: NO_MESSAGES,
   searchFailed: false,
 };
+const WAIT: Following = { whenDropped: 'wait' };
 const NO_PAGE: Page = { messages: NO_MESSAGES, cursor: undefined };
 // Tells that the next message that opencode holds directly follows the loaded messages.
 const ANY = Symbol('any');
@@ -277,7 +287,7 @@ export function createLoadedMessages({
       oldest: result.messages[0]?.id,
     });
     if (history.oldest === undefined) {
-      nextIDs.set(sessionID, ANY);
+      nextIDs.set(sessionID, request.isUnseen ? UNSEEN : ANY);
     }
     // A revert can be active from before the start of the Plugin.
     noteHeld(sessionID);
@@ -328,25 +338,36 @@ export function createLoadedMessages({
       return;
     }
     requests.delete(sessionID);
-    nextIDs.set(sessionID, ANY);
+    nextIDs.set(sessionID, request.isUnseen ? UNSEEN : ANY);
     setHistory(sessionID, joined);
   };
+  // The value of the last call of `follow` for each session.
+  const followings = new Map<string, Following>();
+  // The time of the newest call for each subagent at the last request for its newest messages.
+  const callAtRead = new Map<string, number>();
+  const newestCallOf = (sessionID: string): number => {
+    const following = followings.get(sessionID) ?? WAIT;
+    return following.whenDropped === 'load' ? following.newestCall() : 0;
+  };
   const startRequest = (sessionID: string, history: History, closesGap = false): void => {
-    const request: Request = { closesGap, removals: [] };
-    const readsNewest = closesGap || history.cursor === undefined;
-    if (readsNewest && data.session.status(sessionID) !== 'running') {
-      readAfter.set(sessionID, 'idle');
+    const request: Request = { closesGap, removals: [], isUnseen: false };
+    if (closesGap || history.cursor === undefined) {
+      // The request reads the newest messages.
+      failedAt.delete(sessionID);
+      callAtRead.set(sessionID, newestCallOf(sessionID));
+      if (data.session.status(sessionID) !== 'running') {
+        readAfter.set(sessionID, 'idle');
+      }
     }
     requests.set(sessionID, request);
     setHistory(sessionID, { ...history, state: 'loading' });
     void (closesGap ? loadNewest(sessionID, request, NO_PAGE) : loadPage(sessionID, request));
   };
-  // What the Plugin does after a drop, from the last call of `follow` for each session.
-  const afterDrop = new Map<string, WhenDropped>();
   // Loads the newest messages again when there is a gap or when the newest reply is out of date. Else it keeps the id of the
   // message after the loaded messages.
   const closeGap = (sessionID: string): void => {
-    const whenDropped = afterDrop.get(sessionID) ?? 'wait';
+    const { whenDropped } = followings.get(sessionID) ?? WAIT;
+    const hasNewCall = newestCallOf(sessionID) > (callAtRead.get(sessionID) ?? 0);
     const history = historyOf(sessionID);
     const canStart =
       history.state === 'complete' ||
@@ -356,10 +377,11 @@ export function createLoadedMessages({
     if (data.session.status(sessionID) === 'running' && readAfter.get(sessionID) === 'idle') {
       readAfter.delete(sessionID);
     }
-    if (!canStart || mustWait(sessionID, held)) {
+    if (!canStart || (!hasNewCall && mustWait(sessionID, held))) {
       return;
     }
-    const isDropped = held.length === 0 && whenDropped === 'load' && hasNext(sessionID);
+    const isDropped =
+      held.length === 0 && whenDropped === 'load' && (hasNewCall || hasNext(sessionID));
     // opencode loads the messages of the session on the screen again.
     const end = held.length === 0 && whenDropped === 'wait' ? undefined : replyEnd(sessionID, held);
     const isOutOfDate = end !== undefined && end !== readAfter.get(sessionID);
@@ -441,8 +463,8 @@ export function createLoadedMessages({
     () => requests.clear(),
   ]);
   return {
-    follow: (sessionID, whenDropped) => {
-      afterDrop.set(sessionID, whenDropped);
+    follow: (sessionID, following) => {
+      followings.set(sessionID, following);
       if (!histories().has(sessionID)) {
         noteHeld(sessionID);
         startRequest(sessionID, NOT_LOADED);
@@ -454,7 +476,14 @@ export function createLoadedMessages({
       let active = true;
       onCleanup(() => {
         active = false;
-        if (data.session.status(sessionID) === 'running' && !hasNext(sessionID)) {
+        if (data.session.status(sessionID) !== 'running') {
+          return;
+        }
+        const request = requests.get(sessionID);
+        if (request !== undefined) {
+          request.isUnseen = true;
+        }
+        if (!hasNext(sessionID)) {
           nextIDs.set(sessionID, UNSEEN);
         }
       });
@@ -463,6 +492,7 @@ export function createLoadedMessages({
         historyOf(sessionID);
         deliveredMessages(data.session, sessionID);
         data.session.status(sessionID);
+        newestCallOf(sessionID);
         // opencode can remove the messages of a completed revert before it tells the Plugin. The microtask runs after the 2
         // changes, so the revert does not look like a gap.
         queueMicrotask(() => {

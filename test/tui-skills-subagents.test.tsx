@@ -529,6 +529,78 @@ describe('a subagent whose messages opencode dropped', () => {
   });
 });
 
+describe('a subagent that continued while a different tab was open', () => {
+  const FIRST_CALL = callAt(1);
+  const DOCS = load('docs', 2);
+  const PLAN = load('plan', 6);
+
+  test('shows the new skills when the subagent was idle before', async () => {
+    const before: Sessions = { ses_1: [FIRST_CALL], ses_a: [DOCS] };
+    const after: Sessions = { ses_1: [FIRST_CALL, callAt(5, 'explore')], ses_a: [DOCS, PLAN] };
+    const { screen, hold, show, used, asked, answer } = await open({ ses_1: before['ses_1']! });
+    await answer(0, before);
+    await answer(1, before);
+    await show('ses_2');
+    await answer(2, {});
+    hold({ ses_1: [] });
+    await show('ses_1');
+    hold({ ses_1: after['ses_1']! });
+    await screen.frame();
+    expect(asked().slice(3)).toEqual(['ses_a']);
+    await answer(3, after);
+    expect(await used()).toEqual(['plan @explore', 'docs @review']);
+    await show('ses_2');
+    await show('ses_1');
+    expect(asked()).toHaveLength(4);
+    screen.destroy();
+  });
+
+  test('asks again for a new call after a failed request', async () => {
+    const before: Sessions = { ses_1: [FIRST_CALL], ses_a: [DOCS] };
+    const { screen, requests, hold, used, asked, answer } = await open({ ses_1: before['ses_1']! });
+    await answer(0, before);
+    requests.fail(1);
+    await screen.frame();
+    expect(asked()).toHaveLength(2);
+    hold({ ses_1: [FIRST_CALL, callAt(5, 'explore')] });
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    await answer(2, { ses_a: [DOCS, PLAN] });
+    expect(await used()).toEqual(['plan @explore', 'docs @review']);
+    screen.destroy();
+  });
+
+  test.each([
+    ['first request', false],
+    ['request for a gap', true],
+  ])('shows the new skills when the user left during the %s', async (_case, isGap) => {
+    const main: Sessions = { ses_1: [FIRST_CALL] };
+    const { screen, hold, setStatuses, show, used, asked, answer } = await open(main, {
+      ses_a: 'running',
+    });
+    await answer(0, main);
+    if (isGap) {
+      await answer(1, {});
+      hold({ ses_a: [DOCS] });
+      await screen.frame();
+      hold({ ses_a: [] });
+      await screen.frame();
+    }
+    await show('ses_2');
+    const last = asked().length - 1;
+    await answer(last, {});
+    await answer(last - 1, { ses_a: [DOCS] });
+    setStatuses({});
+    await show('ses_1');
+    expect(asked().slice(last + 1)).toEqual(['ses_a']);
+    await answer(last + 1, { ses_a: [DOCS, PLAN] });
+    expect(await used()).toEqual(['plan @review', 'docs @review']);
+    await screen.frame();
+    expect(asked()).toHaveLength(last + 2);
+    screen.destroy();
+  });
+});
+
 // A reply that did not end when the server gave it.
 const unfinished = (id: string, ...content: Reply['content']): Reply => ({
   ...assistant(id, { created: 1 }),

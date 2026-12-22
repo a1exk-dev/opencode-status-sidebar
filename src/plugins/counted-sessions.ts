@@ -84,7 +84,7 @@ export function createCountedSessions(session: SessionData): () => ReadonlyArray
   loadSubagentHistories(session, () =>
     sessions()
       .slice(1)
-      .map(({ sessionID }) => sessionID),
+      .map(({ sessionID, calls }) => ({ sessionID, newestCall: calls.at(-1)?.created ?? 0 })),
   );
   return sessions;
 }
