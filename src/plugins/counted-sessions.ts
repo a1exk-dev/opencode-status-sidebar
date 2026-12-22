@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createMemo } from 'solid-js';
 import type { SessionMessage, ToolCall } from '../host.ts';
 import { isText } from '../is-text.ts';
@@ -23,6 +24,11 @@ export type CountedSession = {
   // True while opencode works in the session.
   readonly running: boolean;
 };
+
+// The agent of a subagent at the time `created`: the agent of the newest call that started before. When the clocks disagree,
+// each call can be later, and the first call then counts. The current session has no agent.
+export const agentAt = (calls: CountedSession['calls'], created: number): string | undefined =>
+  (calls.findLast((call) => call.created <= created) ?? calls[0])?.agent;
 
 function subagentCall(part: ToolCall): ReadonlyArray<SubagentCall> {
   const call = readCall('subagent', part);
@@ -74,7 +80,7 @@ function findSessions(session: SessionData): ReadonlyArray<CountedSession> {
 
 // Gives the sessions that count for the current session, and loads the full history of each of them. The older messages
 // can have more subagents.
-export function createCountedSessions(session: SessionData): () => ReadonlyArray<CountedSession> {
+function createCountedSessions(session: SessionData): () => ReadonlyArray<CountedSession> {
   const sessions = createMemo(() => findSessions(session));
   loadFullHistory(session);
   loadSubagentHistories(session, () =>
@@ -83,4 +89,15 @@ export function createCountedSessions(session: SessionData): () => ReadonlyArray
       .map(({ sessionID, calls }) => ({ sessionID, newestCall: calls.at(-1)?.created ?? 0 })),
   );
   return sessions;
+}
+
+// Gives the list that `read` makes from the counted sessions. Call it in each function of a Sidebar plugin that draws the list.
+// The Sidebar calls such a function inside the error boundary of the Sidebar plugin, so an error in the list stays there.
+export function createCountedList<List>(
+  session: SessionData,
+  read: (session: SessionData, counted: ReadonlyArray<CountedSession>) => List,
+): () => List {
+  const counted = createCountedSessions(session);
+  // The messages change many times while a reply runs. An equal list draws nothing again.
+  return createMemo(() => read(session, counted()), undefined, { equals: isDeepStrictEqual });
 }

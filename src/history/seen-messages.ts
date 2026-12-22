@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 import { mergeMessages } from '../join-messages.ts';
 import { keptMessage } from '../kept-message.ts';
 import { messagesBefore } from '../messages-before.ts';
-import { withoutRunningLoads } from '../tool-calls.ts';
+import { withoutRunningCalls } from '../tool-calls.ts';
 import type { History, Messages } from './history.ts';
 import { NO_MESSAGES } from './history.ts';
 
@@ -22,12 +22,13 @@ export type SeenMessages = {
   readonly listWith: (history: History) => Messages;
 };
 
-// Copies of the messages that opencode holds. The Plugin can miss the end of a load that runs, so the copies do not have it.
+// Copies of the messages that opencode holds. The Plugin can miss the end of a skill load or an MCP call that runs, so the
+// copies do not have it.
 export const seenCopies = (held: Messages, isRunning: boolean): Messages =>
   held.map((message) => {
     const copy = keptMessage(message);
     return isRunning && copy.type === 'assistant'
-      ? { ...copy, content: withoutRunningLoads(copy.content) }
+      ? { ...copy, content: withoutRunningCalls(copy.content) }
       : copy;
   });
 

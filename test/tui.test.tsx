@@ -174,6 +174,11 @@ describe('the Plugin entry', () => {
       `▼ Skills:${'0'.padStart(33)}`,
       '',
       '  no skills used yet',
+      '',
+      '─'.repeat(42),
+      '▼ MCP:',
+      '',
+      '  no calls yet',
     ]);
   });
 

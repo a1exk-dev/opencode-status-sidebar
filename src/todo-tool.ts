@@ -1,5 +1,6 @@
+import type { FolderAnswers } from './folder-answers.ts';
 import type { TodowriteAnswer } from './rpc.ts';
-import type { AnswersHost, ServerAnswers } from './server-answers.ts';
+import type { AnswersHost } from './server-answers.ts';
 import { createServerAnswers } from './server-answers.ts';
 
 // `unknown` means that the server part did not answer yet, or that the call failed.
@@ -15,7 +16,7 @@ function readAnswer(answer: TodowriteAnswer): TodoToolState | undefined {
 }
 
 // The state of the `todowrite` tool of opencode, by folder.
-export const createTodoTool = ({ client, data }: AnswersHost): ServerAnswers<TodoToolState> =>
+export const createTodoTool = ({ client, data }: AnswersHost): FolderAnswers<TodoToolState> =>
   createServerAnswers({
     client,
     data,

@@ -1,9 +1,11 @@
 import { createSignal, untrack } from 'solid-js';
 import type {
   SlotClaim as Claim,
+  ConfigEntry,
   EventType,
   Host,
   HostEvents,
+  McpServer,
   Model,
   RevertEvent,
   SessionMessage,
@@ -12,7 +14,7 @@ import type {
   StreamEvent,
 } from '../src/host.ts';
 import type { RawOptions } from '../src/options.ts';
-import type { FoldersAnswer, TodowriteAnswer } from '../src/rpc.ts';
+import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
 import plugin from '../src/tui.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
@@ -47,12 +49,20 @@ type FakeHostInput = {
   readonly skills?: () => Readonly<Record<string, ReadonlyArray<Skill> | undefined>>;
   // Loads the skill list of a location.
   readonly syncSkills?: Host['data']['location']['skill']['sync'];
+  // The MCP servers of each location, by its `locationKey`. A location with no list is one that the host did not sync.
+  readonly mcpServers?: () => Readonly<Record<string, ReadonlyArray<McpServer> | undefined>>;
+  // Loads the MCP servers of a location.
+  readonly syncMcpServers?: Host['data']['location']['mcp']['server']['sync'];
+  // Answers a request for the config of a folder. The default is an empty config.
+  readonly readConfig?: (directory: string) => Promise<ReadonlyArray<ConfigEntry>>;
   // The model that the prompt has selected.
   readonly selectedModel?: Host['ui']['model']['current'];
   // Answers the RPC of the server part for a folder. The default is a server that has the `todowrite` tool.
   readonly askTodoTool?: (directory: string) => Promise<TodowriteAnswer>;
   // Answers the RPC method for the folders of the server. The default is a failed call, as with the Plugin only in `cli.json`.
   readonly askFolders?: (directory: string) => Promise<FoldersAnswer>;
+  // Answers the RPC method for the tool counts. The default is a failed call, as with the Plugin only in `cli.json`.
+  readonly askToolCounts?: (directory: string) => Promise<ToolCountsAnswer>;
   // Gives the project of a folder. The default is a main checkout.
   readonly locate?: (directory: string) => Promise<ProjectFolders>;
 };
@@ -110,9 +120,13 @@ export function fakeHost({
   syncModels = () => Promise.resolve(),
   skills = () => ({}),
   syncSkills = () => Promise.resolve(),
+  mcpServers = () => ({}),
+  syncMcpServers = () => Promise.resolve(),
+  readConfig = () => Promise.resolve([]),
   selectedModel = () => undefined,
   askTodoTool = () => Promise.resolve({ on: true }),
   askFolders = () => Promise.reject(new Error('RPC is unavailable')),
+  askToolCounts = () => Promise.reject(new Error('RPC is unavailable')),
   locate = (directory) => Promise.resolve({ directory, canonical: directory }),
 }: FakeHostInput = {}): {
   host: Host;
@@ -181,6 +195,12 @@ export function fakeHost({
           list: (location) => skills()[locationKey(location)],
           sync: syncSkills,
         },
+        mcp: {
+          server: {
+            list: (location) => mcpServers()[locationKey(location)],
+            sync: syncMcpServers,
+          },
+        },
       },
     },
     client: {
@@ -190,10 +210,12 @@ export function fakeHost({
           return { directory, project: { id: 'prj_1', ...(await locate(directory)) } };
         },
       },
+      config: { get: ({ location }) => readConfig(location.directory) },
       message: { list: loadMessages },
       rpc: () => ({
         todowrite: (_input, { location }) => askTodoTool(location.directory),
         folders: (_input, { location }) => askFolders(location.directory),
+        toolCounts: (_input, { location }) => askToolCounts(location.directory),
       }),
     },
     ui: {

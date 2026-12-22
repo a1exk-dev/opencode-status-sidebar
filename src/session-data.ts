@@ -2,11 +2,22 @@ import { homedir } from 'node:os';
 import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
+import type { FolderAnswers } from './folder-answers.ts';
 import type { HistoryState } from './history/history.ts';
-import type { Host, Location, LocationList, Model, SessionMessage, Skill } from './host.ts';
+import type {
+  Host,
+  Location,
+  LocationList,
+  McpServer,
+  Model,
+  SessionMessage,
+  Skill,
+} from './host.ts';
+import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
+import type { ToolCounts } from './tool-counts.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -37,8 +48,8 @@ export type SubagentWork = SessionWork & {
   readonly follow: (newestCall: () => number) => void;
 };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`
-// and `subagent`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
+// `subagent`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
@@ -57,6 +68,16 @@ export type SessionData = SessionWork & {
   // The skills that opencode offers in the session location. It is undefined until opencode loads the list, and after a failed
   // request.
   readonly skills: () => ReadonlyArray<Skill> | undefined;
+  // The MCP servers of the session location. It is undefined until opencode loads the list, and after a failed request.
+  readonly mcpServers: () => ReadonlyArray<McpServer> | undefined;
+  // The path of the config document of each MCP server, by server name. It is undefined until opencode gives the config, and
+  // after a failed request.
+  readonly mcpConfigPaths: () => McpConfigPaths | undefined;
+  // The number of tools in each namespace of the session location. It is undefined until the server part tells it, and after a
+  // failed call.
+  readonly toolCounts: () => ToolCounts | undefined;
+  // Asks the server part again for the tool counts. The previous counts stay until the answer arrives.
+  readonly askToolCounts: () => void;
   // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
   // of the TUI process.
   readonly folders: () => OpencodeFolders;
@@ -97,21 +118,37 @@ function createLocationList<Item>(
   return () => listOf(location());
 }
 
-export function createSessionData(
-  { data, ui, background: { streamed, loaded, todoTool, serverFolders } }: SessionSource,
-  { sessionID, location }: CurrentSession,
-): SessionData {
-  const models = createLocationList(data.location.model, location);
-  const skills = createLocationList(data.location.skill, location);
-  const ownFolders = opencodeFolders(process.env, homedir());
-  createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
+// Gives the answer for the folder of the session location, and asks for it when the Plugin does not have it.
+function createLocationAnswer<Value>(
+  { load, value }: Pick<FolderAnswers<Value>, 'load' | 'value'>,
+  location: CurrentSession['location'],
+): () => Value | undefined {
   createEffect(() => {
     const current = location();
     if (current !== undefined) {
-      todoTool.load(current.directory);
-      serverFolders.load(current.directory);
+      load(current.directory);
     }
   });
+  return () => {
+    const current = location();
+    return current && value(current.directory);
+  };
+}
+
+export function createSessionData(
+  { data, ui, background }: SessionSource,
+  { sessionID, location }: CurrentSession,
+): SessionData {
+  const { streamed, loaded } = background;
+  const models = createLocationList(data.location.model, location);
+  const skills = createLocationList(data.location.skill, location);
+  const mcpServers = createLocationList(data.location.mcp.server, location);
+  const ownFolders = opencodeFolders(process.env, homedir());
+  createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
+  const todoTool = createLocationAnswer(background.todoTool, location);
+  const serverFolders = createLocationAnswer(background.serverFolders, location);
+  const mcpConfigPaths = createLocationAnswer(background.mcpConfig, location);
+  const toolCounts = createLocationAnswer(background.toolCounts, location);
   const workOf = (id: () => string): SessionWork => ({
     messages: () => deliveredMessages(data.session, id()),
     olderMessages: () => loaded.list(id()),
@@ -136,15 +173,14 @@ export function createSessionData(
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
       return selected && { id: selected.modelID, providerID: selected.providerID };
     },
-    todoTool: () => {
-      const current = location();
-      return (current && todoTool.value(current.directory)) ?? 'unknown';
-    },
+    todoTool: () => todoTool() ?? 'unknown',
     directory: () => location()?.directory,
     skills,
-    folders: () => {
-      const current = location();
-      return (current && serverFolders.value(current.directory)) ?? ownFolders;
-    },
+    mcpServers,
+    mcpConfigPaths,
+    toolCounts,
+    // The effect of `createLocationAnswer` then loads the answer for the session location.
+    askToolCounts: background.toolCounts.expire,
+    folders: () => serverFolders() ?? ownFolders,
   };
 }

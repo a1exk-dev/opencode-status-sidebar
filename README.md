@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header, the state marks of the Sidebar plugins, and the source icons of `Skills` look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
 
 ## Install
 
@@ -21,15 +21,17 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
-This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 2 answers:
+This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 3 answers:
 
 - If the `todowrite` tool is on. `Todo` uses this answer.
-- The home, config, and cache folders of the opencode server. `Skills` uses these folders to find the source of each skill.
+- The home, config, and cache folders of the opencode server. `Skills` and `MCP` use these folders to find the source of each skill and of each MCP server.
+- The number of tools of each MCP server. `MCP` shows this tool count in the list of the servers that are not used.
 
-opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 2 limits:
+opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 3 limits:
 
 - `Todo` cannot tell you that the tool is off.
-- `Skills` uses the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
+- `Skills` and `MCP` use the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
+- `MCP` does not show the tool count of a server.
 
 ### Remote server
 
@@ -66,12 +68,13 @@ This example for `cli.json` keeps the opencode sidebar items and the opencode di
 
 A left click on the title row of a Sidebar plugin folds or expands it.
 
-| Sidebar plugin | What it shows                                                                                                                                                                                                                                                                     |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                            |
-| `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
-| `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
-| `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                    |
+| Sidebar plugin | What it shows                                                                                                                                                                                                                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                                    |
+| `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                              |
+| `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.         |
+| `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                            |
+| `MCP`          | The MCP servers that the session and its subagents used, and the servers with a problem. The mark at the left shows the state of each server. The last row opens the list of the servers that are not used. The title row shows the connected servers and all servers, for example `3/8`. |
 
 The title row of `Context` can also show these states:
 
@@ -90,13 +93,13 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, and `Skills` adds the older skills. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, `Skills` adds the older skills, and `MCP` adds the older calls. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
 When a request fails, the Plugin loads no older page of that session and shows no toast. The Sidebar plugins then show the data that the Plugin knows.
 
-opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, and skills stay on the screen. A skill whose load was in progress shows again only after a good request.
+opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before and the messages that showed live. When messages are absent after the loaded messages, the Plugin loads the newest messages in pages of 200 until no message is absent. When this request fails, the Plugin sends it again only after opencode drops the messages again. The known turns, todo list, skills, and MCP calls stay on the screen. A skill whose load was in progress shows again only after a good request. An MCP call that was in progress also counts again only after a good request.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them. `MCP` counts only the calls from before them.
 
 #### Turn on the todo list
 
@@ -170,6 +173,91 @@ The loads in progress and the failed loads are first, each with its mark. Such a
 The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
 
 After a resume, `Skills` first shows the skills in the messages that opencode holds. It adds the skills of the older messages when their pages arrive, also while you fold `Skills`. It loads the subagents one after the other. A row can then move down, because the position comes from the first use of the skill. A compaction removes no skill from the list.
+
+#### The MCP servers
+
+`MCP` shows 1 row for each server that has a call in the session, a problem, or a connection in progress:
+
+```text
+  󰀨  grafana               sign in  +
+  󰅙  postgres               failed  +
+  󰗡  github                     ×3  +
+```
+
+This table shows the states of a server:
+
+| Icon | Text at the right                    | What it means                                                                                             |
+| ---- | ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `󰗡`  | The count of calls, for example `×3` | The server is connected                                                                                   |
+| `󰀨`  | `sign in`                            | The server waits for you to sign in                                                                       |
+| `󰐾`  | `connecting`                         | The connection has no result yet                                                                          |
+| `󰅙`  | `failed`                             | The connection failed or dropped                                                                          |
+| `󰍷`  | `off`                                | The server is disabled. With no call in the session and its subagents, it is in the list below `not used` |
+
+The count includes the calls in progress, the failed calls, and the interrupted calls. It also includes each call that a script of the `execute` tool makes. The calls of the subagents of each level are also in the count.
+
+After a resume, `MCP` first counts the calls in the messages that opencode holds. It adds the calls of the older messages and of the subagents when their pages arrive, also while you fold `MCP`. A compaction removes no call from the count. While a revert hides the message that started a subagent, the calls of that subagent do not count.
+
+A left click on a server with `+` opens it, and the next left click folds it. You can open more than 1 server. A server with no `+` has no call and no error text. An open server shows its full error text, then 1 row for each tool that the session or a subagent called:
+
+```text
+  󰅙  postgres               failed  −
+     Connection closed
+  󰗡  playwright                 ×5  −
+     browser_click       1 failed  ×2
+     browser_navigate              ×3
+```
+
+When only subagents called a tool, `@` and the agent name show before the counts:
+
+```text
+     search_issues       @explore  ×2
+     get_file_contents             ×1
+```
+
+When 2 or more subagents called the tool, the row shows the name of the agent that called it first. When your session also called the tool, the row shows no agent name, also when that call failed. While a call of the tool runs, the agent name does not show.
+
+The tool with the newest call is first. While a call of a tool runs, the name of the tool has the warning color. The count of failed calls does not include the interrupted calls. The first 4 tools show, and a left click on `↓ more` opens the full list. After a change of the session tab, each server is folded.
+
+While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session or in the subagent that has the call.
+
+The servers with a problem are first. The servers with a call in progress follow, then the other servers with a call. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+
+When folded, the title row shows the servers with a call in progress and the servers with a problem or a connection in progress. It also shows the count of all calls:
+
+```text
+▶ MCP:    󰪣  1  󰅙  1  󰀨  1  󰐾  1  ×22
+```
+
+The servers with a call in progress are first, with the mark of the work in progress. Such a server does not count in its state. The servers with `failed`, `sign in`, and `connecting` follow, each with the icon of the state. The count of all calls also includes the calls of the servers whose row shows a state and no count. An item with a count of 0 does not show. In a narrow sidebar, the gaps get shorter.
+
+`MCP` shows `no calls yet` until a server has a row, and `no MCP servers` when your config has no server. When opencode does not give the server list, `MCP` shows `no calls yet`, and the title row shows no numbers.
+
+The last row gives the number of the connected or disabled servers with no call in your session and its subagents. It does not show when each server has a row above it. A left click opens the list of these servers, from A to Z, and the next left click closes it:
+
+```text
+  3 not used                        −
+  󰗡  linear        project · 23 tools
+  󰍷  sentry                user · off
+  󰍷  slack               config · off
+```
+
+The first text at the right is the source of the server. It tells which config file has the server:
+
+| Text      | Where the config file is                                                                 |
+| --------- | ---------------------------------------------------------------------------------------- |
+| `user`    | In your opencode config folder                                                           |
+| `project` | In the session folder or in a parent folder, or in the `.opencode` folder of one of them |
+| `config`  | In a different folder                                                                    |
+| No text   | The Plugin does not know the file, for example for a server from an environment variable |
+
+When more than 1 config file has the server, the text is for the file that opencode uses last. The list starts closed after a restart, after you fold `MCP`, and after you change the session tab.
+
+The second text is the tool count: how many tools a connected server gives the agent. Thus you find a server that adds many tools with no use. A disabled server shows `off` and no tool count. opencode adds the tools a short time after the connection, so a new server can show `0 tools` for approximately 1 second. Until the server part gives the tool count, and with the Plugin only in `cli.json`, only the source shows.
+
+The Plugin reads the opencode config only for the server names and the file paths. It keeps no other value of the config, for example no secret in `environment` or `headers`.
+
+When 2 server names differ only in special characters, for example `my docs` and `my.docs`, opencode gives their tools the same names. The calls then count for the first server.
 
 ### Turn off the Plugin
 

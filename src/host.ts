@@ -1,5 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import type { FoldersAnswer, StatusRpc, TodowriteAnswer } from './rpc.ts';
+import type { FoldersAnswer, StatusRpc, TodowriteAnswer, ToolCountsAnswer } from './rpc.ts';
 import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
@@ -16,6 +16,9 @@ type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list'
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 type HostSkill = NonNullable<ReturnType<Context['data']['location']['skill']['list']>>[number];
+type HostMcpServer = NonNullable<
+  ReturnType<Context['data']['location']['mcp']['server']['list']>
+>[number];
 
 // One call of a tool. The model writes the input. While the call has the status `streaming`, the input is not complete.
 export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
@@ -24,7 +27,9 @@ export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
     | Pick<HostToolState<'streaming'>, 'status'>
     | Pick<HostToolState<'running'>, 'status' | 'input' | 'metadata'>
     | Pick<HostToolState<'completed'>, 'status' | 'input' | 'metadata'>
-    | Pick<HostToolState<'error'>, 'status' | 'input' | 'metadata'>;
+    | (Pick<HostToolState<'error'>, 'status' | 'input' | 'metadata'> & {
+        readonly error?: Pick<HostToolState<'error'>['error'], 'type'>;
+      });
 };
 
 // A part of a reply: a call of a tool, or a text that the Plugin does not read.
@@ -70,6 +75,23 @@ export type Model = Pick<HostModel, 'id' | 'providerID'> & {
 
 // A skill that opencode offers.
 export type Skill = Pick<HostSkill, 'id' | 'name' | 'description' | 'path'>;
+
+// An MCP server in the config of opencode, and the state of its connection.
+export type McpServer = Pick<HostMcpServer, 'name' | 'status'>;
+
+// The config of 1 MCP server. It can hold secrets, so the type gives the Plugin no field of it.
+type UnreadConfig = Readonly<Record<never, never>>;
+
+// An entry of the opencode config: a document, or a config folder with no `info`. A document also has secrets, so the type has
+// only the path and the server names. The path is absent when the text of the document does not come from a file.
+export type ConfigEntry = {
+  readonly path?: string | undefined;
+  readonly info?: {
+    readonly mcp?:
+      | { readonly servers?: Readonly<Record<string, UnreadConfig>> | undefined }
+      | undefined;
+  };
+};
 
 // A list that opencode holds for each location.
 export type LocationList<Item> = {
@@ -154,10 +176,17 @@ export type Host = {
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;
+      readonly mcp: { readonly server: LocationList<McpServer> };
     };
   };
   readonly client: {
     readonly location: Pick<Context['client']['location'], 'get'>;
+    readonly config: {
+      // Gives the config of a location, from the lowest to the highest priority.
+      readonly get: (input: {
+        readonly location: { readonly directory: string };
+      }) => Promise<ReadonlyArray<ConfigEntry>>;
+    };
     readonly message: {
       // Reads the messages from the server. The result does not change the messages that opencode holds.
       readonly list: (input: MessageListInput) => Promise<{
@@ -171,6 +200,7 @@ export type Host = {
     readonly rpc: (definition: typeof StatusRpc) => {
       readonly todowrite: RpcMethod<TodowriteAnswer>;
       readonly folders: RpcMethod<FoldersAnswer>;
+      readonly toolCounts: RpcMethod<ToolCountsAnswer>;
     };
   };
 };

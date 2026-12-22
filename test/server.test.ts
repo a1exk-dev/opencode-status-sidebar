@@ -6,12 +6,25 @@ import { stubOpencodeEnv } from './opencode-env.ts';
 
 type Handlers = Parameters<ServerHost['rpc']['register']>[1];
 
-// Starts the server part and gives the methods of its RPC. The answer of `todowrite` comes from the tools that `tools` gives at
+// A tool of the server. Only some tools have a namespace.
+type FakeTool = { readonly id: string; readonly options?: { readonly namespace?: string } };
+
+// Starts the server part and gives the methods of its RPC. The answers about the tools come from the tools that `tools` gives at
 // the time of the call.
-async function startServer(tools: () => ReadonlyArray<string> = () => []): Promise<Handlers> {
+async function startServer(
+  tools: () => ReadonlyArray<string | FakeTool> = () => [],
+): Promise<Handlers> {
   const registered: Array<Handlers> = [];
   await start({
-    tool: { list: () => Promise.resolve(tools().map((id) => ({ id, description: `Use ${id}` }))) },
+    tool: {
+      list: () =>
+        Promise.resolve(
+          tools().map((tool) => ({
+            ...(typeof tool === 'string' ? { id: tool } : tool),
+            description: 'Use this tool',
+          })),
+        ),
+    },
     rpc: {
       register: (_definition, handlers) => {
         registered.push(handlers);
@@ -49,6 +62,37 @@ describe('the server part', () => {
   test('has the id of the TUI part', () => {
     expect(plugin.id).toBe(tuiPlugin.id);
     expect(plugin.id).toBe('a1exk-dev.opencode-status-sidebar');
+  });
+});
+
+const toolIn = (namespace: string, name: string): FakeTool => ({
+  id: `${namespace}_${name}`,
+  options: { namespace },
+});
+
+describe('the tool counts of the server', () => {
+  test('give the number of tools for each namespace, and no other data', async () => {
+    const { toolCounts } = await startServer(() => [
+      toolIn('github', 'search'),
+      'read',
+      toolIn('my_docs', 'open'),
+      { id: 'edit', options: {} },
+      toolIn('github', 'get'),
+    ]);
+    expect(await toolCounts()).toEqual({ counts: { github: 2, my_docs: 1 } });
+  });
+
+  test('are empty for no tool', async () => {
+    const { toolCounts } = await startServer();
+    expect(await toolCounts()).toEqual({ counts: {} });
+  });
+
+  test('come from the tool list at the time of the call', async () => {
+    let tools = [toolIn('github', 'search')];
+    const { toolCounts } = await startServer(() => tools);
+    expect(await toolCounts()).toEqual({ counts: { github: 1 } });
+    tools = [...tools, toolIn('github', 'get'), toolIn('linear', 'list')];
+    expect(await toolCounts()).toEqual({ counts: { github: 2, linear: 1 } });
   });
 });
 

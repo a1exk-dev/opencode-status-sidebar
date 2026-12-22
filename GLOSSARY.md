@@ -49,5 +49,5 @@ A skill that opencode offers in the session and that is not a **Used skill**.
 _Avoid_: Unused skill, remaining skill
 
 **Source**:
-The place where a **Used skill** or an **Available skill** comes from, for example the user, the project, or an MCP server.
+The place where a **Used skill**, an **Available skill**, or the config of an MCP server comes from, for example the user or the project. The Source of a skill can also be an MCP server.
 _Avoid_: Origin, provider
