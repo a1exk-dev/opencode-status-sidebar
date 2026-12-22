@@ -10,6 +10,8 @@ import {
   Show,
   untrack,
 } from 'solid-js';
+import { createMovingClock } from '../parts/clock.ts';
+import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
 import type { Folded } from './rows.ts';
@@ -31,12 +33,15 @@ export type SidebarProps = {
   readonly folded: () => Folded;
   readonly onToggle: (id: string, folded: boolean) => void;
   readonly theme: SidebarTheme;
+  // Tells if the animations of opencode are on.
+  readonly animations: () => boolean;
   readonly provider: SidebarPluginProvider;
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
   const rows = createMemo(() => pluginRows(props.plugins, props.folded()));
-  const parts = {
+  const parts: Parts = {
+    clock: createMovingClock(() => props.animations()),
     get theme(): SidebarTheme {
       return props.theme;
     },

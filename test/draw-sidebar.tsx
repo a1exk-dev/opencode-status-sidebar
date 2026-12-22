@@ -1,5 +1,6 @@
 import type { RGBA } from '@opentui/core';
 import type { MouseButton } from '@opentui/core/testing';
+import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import type { SidebarPlugin } from '../src/plugins/plugin.ts';
@@ -18,6 +19,16 @@ export function body(text: string): () => JSX.Element {
   };
 }
 
+// The time of one step of `advance`. It is shorter than one frame of a moving mark.
+const STEP_MS = 10;
+
+// Lets a frame that is ready draw.
+async function hostTurn(): Promise<void> {
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
 export type Draw = {
   // Draws the Sidebar and gives its rows.
   readonly frame: () => Promise<Array<string>>;
@@ -25,6 +36,8 @@ export type Draw = {
   readonly fg: (row: number, column: number) => RGBA | undefined;
   // A left click, or a click with a different button.
   readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // Moves the time of the renderer and gives the number of frames that the renderer draws in that time.
+  readonly advance: (ms: number) => Promise<number>;
   readonly destroy: () => void;
 };
 
@@ -33,7 +46,9 @@ export async function drawSidebar(
   plugins: ReadonlyArray<SidebarPlugin>,
   folded: () => Folded = () => ({}),
   onToggle: (id: string, next: boolean) => void = () => undefined,
+  animations: () => boolean = () => true,
 ): Promise<Draw> {
+  const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
       <Sidebar
@@ -41,10 +56,11 @@ export async function drawSidebar(
         folded={folded}
         onToggle={onToggle}
         theme={theme}
+        animations={animations}
         provider={Pass}
       />
     ),
-    { width: 30, height: 12 },
+    { width: 30, height: 12, clock },
   );
   const frame = async (): Promise<Array<string>> => {
     // The first pass lays out the rows and gives each rule its width. The next pass draws the rules.
@@ -59,10 +75,26 @@ export async function drawSidebar(
   const click = async (x: number, y: number, button?: MouseButton): Promise<void> => {
     await t.mockMouse.click(x, y, button);
   };
+  let drawn = 0;
+  t.renderer.setFrameCallback(() => {
+    drawn += 1;
+    return Promise.resolve();
+  });
+  const advance = async (ms: number): Promise<number> => {
+    // A frame that a change requested before this time is not a frame of this time.
+    await hostTurn();
+    const before = drawn;
+    for (let step = 0; step < ms; step += STEP_MS) {
+      clock.advance(STEP_MS);
+      await hostTurn();
+    }
+    return drawn - before;
+  };
   return {
     frame,
     fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
     click,
+    advance,
     destroy: () => t.renderer.destroy(),
   };
 }

@@ -11,6 +11,7 @@ export type Host = {
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'>;
   readonly theme: SidebarTheme;
+  readonly keymap: Pick<Context['keymap'], 'commands'>;
   readonly storage: Pick<Context['storage'], 'store'>;
 };
 
