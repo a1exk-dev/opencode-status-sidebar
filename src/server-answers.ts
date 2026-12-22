@@ -1,6 +1,13 @@
 import { createSignal } from 'solid-js';
 import type { Host } from './host.ts';
 import { releaseAll } from './release-all.ts';
+import { StatusRpc } from './rpc.ts';
+
+// The members of the host that a request needs.
+export type AnswersHost = {
+  readonly client: Pick<Host['client'], 'rpc'>;
+  readonly data: Pick<Host['data'], 'on'>;
+};
 
 // The answers of 1 RPC method of the server part, by folder.
 export type ServerAnswers<Value> = {
@@ -17,23 +24,27 @@ export type ServerAnswers<Value> = {
 // comes after a failed call.
 const CHANGE_EVENTS = ['config.updated', 'plugin.updated'] as const;
 
-// `ask` calls the RPC method for a folder. `read` examines the answer, and gives undefined for an incorrect form.
+type Rpc = ReturnType<Host['client']['rpc']>;
+type CallOptions = Parameters<Rpc[keyof Rpc]>[1];
+
+// `ask` calls the RPC method with the options, which name the folder. `read` examines the answer, and gives undefined for an incorrect form.
 export function createServerAnswers<Answer, Value>({
+  client,
   data,
   ask,
   read,
-}: {
-  readonly data: Pick<Host['data'], 'on'>;
-  readonly ask: (directory: string) => Promise<Answer>;
+}: AnswersHost & {
+  readonly ask: (rpc: Rpc, options: CallOptions) => Promise<Answer>;
   readonly read: (answer: Answer) => Value | undefined;
 }): ServerAnswers<Value> {
+  const rpc = client.rpc(StatusRpc);
   const [values, setValues] = createSignal<ReadonlyMap<string, Value | undefined>>(new Map());
   // The number of change events. An event does not tell all folders that it changes, so it applies to each folder.
   const [changes, setChanges] = createSignal(0);
   // The value of `changes` at the last request for each folder.
   const asked = new Map<string, number>();
   const request = async (directory: string, change: number): Promise<void> => {
-    const value = await ask(directory).then(read, () => undefined);
+    const value = await ask(rpc, { location: { directory } }).then(read, () => undefined);
     // The answer of an older request can be from before the change.
     if (asked.get(directory) === change) {
       setValues((all) => new Map(all).set(directory, value));

@@ -1,7 +1,5 @@
-import type { Host } from './host.ts';
 import type { TodowriteAnswer } from './rpc.ts';
-import { StatusRpc } from './rpc.ts';
-import type { ServerAnswers } from './server-answers.ts';
+import type { AnswersHost, ServerAnswers } from './server-answers.ts';
 import { createServerAnswers } from './server-answers.ts';
 
 // `unknown` means that the server part did not answer yet, or that the call failed.
@@ -17,17 +15,10 @@ function readAnswer(answer: TodowriteAnswer): TodoToolState | undefined {
 }
 
 // The state of the `todowrite` tool of opencode, by folder.
-export function createTodoTool({
-  client,
-  data,
-}: {
-  readonly client: Pick<Host['client'], 'rpc'>;
-  readonly data: Pick<Host['data'], 'on'>;
-}): ServerAnswers<TodoToolState> {
-  const rpc = client.rpc(StatusRpc);
-  return createServerAnswers({
+export const createTodoTool = ({ client, data }: AnswersHost): ServerAnswers<TodoToolState> =>
+  createServerAnswers({
+    client,
     data,
-    ask: (directory) => rpc.todowrite({}, { location: { directory } }),
+    ask: (rpc, options) => rpc.todowrite({}, options),
     read: readAnswer,
   });
-}

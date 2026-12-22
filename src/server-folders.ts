@@ -1,12 +1,8 @@
-import type { Host } from './host.ts';
+import { isText } from './is-text.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import type { FoldersAnswer } from './rpc.ts';
-import { StatusRpc } from './rpc.ts';
-import type { ServerAnswers } from './server-answers.ts';
+import type { AnswersHost, ServerAnswers } from './server-answers.ts';
 import { createServerAnswers } from './server-answers.ts';
-
-// Each path is below an empty folder, so an empty text is not a folder.
-const isFolder = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 function readAnswer(answer: FoldersAnswer): OpencodeFolders | undefined {
   if (
@@ -16,24 +12,19 @@ function readAnswer(answer: FoldersAnswer): OpencodeFolders | undefined {
   ) {
     return undefined;
   }
+  // Each path is below an empty folder, so an empty text is not a folder.
   const { home, config, cache } = answer;
-  return isFolder(home) && isFolder(config) && isFolder(cache)
-    ? { home, config, cache }
-    : undefined;
+  return isText(home) && isText(config) && isText(cache) ? { home, config, cache } : undefined;
 }
 
 // The folders of the opencode server, by the folder of the location.
-export function createServerFolders({
+export const createServerFolders = ({
   client,
   data,
-}: {
-  readonly client: Pick<Host['client'], 'rpc'>;
-  readonly data: Pick<Host['data'], 'on'>;
-}): ServerAnswers<OpencodeFolders> {
-  const rpc = client.rpc(StatusRpc);
-  return createServerAnswers({
+}: AnswersHost): ServerAnswers<OpencodeFolders> =>
+  createServerAnswers({
+    client,
     data,
-    ask: (directory) => rpc.folders({}, { location: { directory } }),
+    ask: (rpc, options) => rpc.folders({}, options),
     read: readAnswer,
   });
-}
