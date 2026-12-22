@@ -163,6 +163,34 @@ describe('the messages between the loaded and the held messages', () => {
     speed.destroy();
   });
 
+  test('shows each turn that showed live 1 time after a failed request', async () => {
+    const start = turn(10, 0);
+    const live = [...start, ...turn(40, 1), ...turn(10, 2)];
+    const all = [...live, ...history(0, 30), ...turn(40, 3)];
+    const { speed, fake, requests, setHeld, comeBackAfterDrop } = await openTabs(start);
+    const chart = async (): Promise<ReadonlyArray<string>> => (await speed.frame()).slice(5);
+    setHeld(live);
+    await speed.frame();
+    await comeBackAfterDrop(all);
+    const bars = [
+      '   █ █                             40',
+      '   █ █',
+      '  ▁█▁█                             10',
+    ];
+    expect(await chart()).toEqual(bars);
+    requests.fail(1);
+    expect(await chart()).toEqual(bars);
+    // The user scrolls up to the messages that showed live.
+    setHeld(all.slice(4));
+    expect(await chart()).toEqual(bars);
+    await comeBackAfterDrop(all);
+    requests.answer(2, all);
+    expect(await chart()).toEqual(bars);
+    expect(requests.inputs).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    speed.destroy();
+  });
+
   test('loads all messages of a session that was empty at its first request', async () => {
     const all = history(0, 60, { 10: 3 });
     const { todo, requests, setHeld, comeBackAfterDrop, numbers } = await openTabs([]);

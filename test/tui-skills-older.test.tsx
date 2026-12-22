@@ -213,6 +213,168 @@ describe('the used skills in the older messages after a resume', () => {
   });
 });
 
+describe('a skill that showed live before opencode dropped the messages', () => {
+  test('stays after a failed request, with no toast and no other request', async () => {
+    const all = history(160, { 10: 'docs', 105: 'plan', 150: 'commit' });
+    const { screen, fake, requests, setHeld, show, names } = await openResumed(all.slice(80, 100));
+    requests.answer(0, all.slice(0, 100));
+    await screen.frame();
+    setHeld(all.slice(80, 110));
+    expect(await names()).toEqual(['plan', 'docs']);
+    await show('ses_2');
+    requests.answer(1, []);
+    setHeld([]);
+    await show('ses_1');
+    setHeld(all.slice(-HELD));
+    expect(await names()).toEqual(['commit', 'plan', 'docs']);
+    requests.fail(2);
+    expect(await names()).toEqual(['commit', 'plan', 'docs']);
+    await screen.frame();
+    expect(requests.inputs).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  // The messages of `ses_1` when the user comes back. The first page has the messages 0 to 99, and `docs` is in it.
+  const ALL = history(160, {
+    10: 'docs',
+    105: 'plan',
+    109: 'triage',
+    120: 'report',
+    150: 'commit',
+  });
+
+  // Shows `plan` and `triage` live. Then the user opens a different tab, and opencode drops the messages.
+  const openDropped = async (first: 'answer' | 'fail' = 'answer'): Promise<Resumed> => {
+    const resumed = await openResumed(ALL.slice(80, 100));
+    const { screen, requests, setHeld, show } = resumed;
+    if (first === 'answer') {
+      requests.answer(0, ALL.slice(0, 100));
+    } else {
+      requests.fail(0);
+    }
+    await screen.frame();
+    setHeld(ALL.slice(80, 110));
+    await screen.frame();
+    await show('ses_2');
+    requests.answer(1, []);
+    setHeld([]);
+    await show('ses_1');
+    setHeld(ALL.slice(-HELD));
+    await screen.frame();
+    return resumed;
+  };
+  const KNOWN = ['commit', 'triage', 'plan', 'docs'];
+
+  test('stays through 2 failed requests, and a good request then closes the gap', async () => {
+    const { screen, fake, requests, setHeld, show, names } = await openDropped();
+    const later = [...ALL, ...Array.from({ length: 30 }, (_, index) => user(`msg_later_${index}`))];
+    const dropAgain = async (): Promise<void> => {
+      await show('ses_2');
+      setHeld([]);
+      await show('ses_1');
+      setHeld(later.slice(-HELD));
+      await screen.frame();
+    };
+    requests.fail(2);
+    await screen.frame();
+    await dropAgain();
+    requests.fail(3);
+    expect(await names()).toEqual(KNOWN);
+    await dropAgain();
+    requests.answer(4, later);
+    expect((await screen.frame())[0]).toMatch(/ 5$/);
+    await screen.frame();
+    expect(requests.inputs).toHaveLength(5);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  test('stays when the user scrolls up into the gap after a failed request', async () => {
+    const { screen, requests, setHeld, names } = await openDropped();
+    requests.fail(2);
+    await screen.frame();
+    setHeld(ALL.slice(125));
+    expect(await names()).toEqual(KNOWN);
+    expect(requests.inputs).toHaveLength(3);
+    screen.destroy();
+  });
+
+  test('stays when the first request failed and the next request is good', async () => {
+    const { screen, requests, setHeld, show, names } = await openDropped('fail');
+    expect(await names()).toEqual(['commit', 'triage', 'plan']);
+    requests.fail(2);
+    await screen.frame();
+    await show('ses_2');
+    setHeld([]);
+    const later = [
+      ...ALL,
+      ...Array.from({ length: 190 }, (_, index) => user(`msg_later_${index}`)),
+    ];
+    await show('ses_1');
+    setHeld(later.slice(-HELD));
+    await screen.frame();
+    requests.answer(3, later);
+    // The page starts after `plan` and `triage`.
+    expect(await names()).toEqual(['commit', 'triage', 'plan']);
+    expect(requests.inputs).toHaveLength(4);
+    screen.destroy();
+  });
+
+  test('stays after a failed first request and a revert while a different tab was open', async () => {
+    const { screen, fake, requests, setHeld, setRevert, show, names } = await openResumed(
+      ALL.slice(80, 100),
+    );
+    requests.fail(0);
+    setHeld(ALL.slice(80, 110));
+    await screen.frame();
+    await show('ses_2');
+    requests.answer(1, []);
+    // A different client continues the session, and then reverts the message 115.
+    setHeld(ALL.slice(80, 119));
+    setRevert('msg_115');
+    await screen.frame();
+    setRevert(undefined);
+    setHeld([...ALL.slice(80, 115), user('msg_new')]);
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_115' });
+    setHeld([]);
+    await show('ses_1');
+    setHeld(Array.from({ length: HELD }, (_, index) => user(`msg_later_${index}`)));
+    await screen.frame();
+    expect(await names()).toEqual(['triage', 'plan']);
+    expect(requests.inputs).toHaveLength(2);
+    screen.destroy();
+  });
+
+  test.each([
+    ['first request', 'fail', ['plan']],
+    ['request for a gap', 'answer', ['plan', 'docs']],
+  ] as const)(
+    'does not come back after a completed revert when the %s failed',
+    async (_case, first, expected) => {
+      const { screen, fake, requests, setHeld, setRevert, show, names } = await openDropped(first);
+      requests.fail(2);
+      await screen.frame();
+      // The user scrolls up to the message and starts a revert. `triage` is after the message.
+      setHeld(ALL.slice(100));
+      await screen.frame();
+      setRevert('msg_107');
+      expect(await names()).toEqual(expected);
+      setRevert(undefined);
+      setHeld(ALL.slice(100, 107));
+      fake.completeRevert({ sessionID: 'ses_1', to: 'msg_107' });
+      setHeld([...ALL.slice(100, 107), user('msg_new')]);
+      expect(await names()).toEqual(expected);
+      await show('ses_2');
+      setHeld([]);
+      await show('ses_1');
+      expect(await names()).toEqual(expected);
+      expect(fake.toasts).toEqual([]);
+      screen.destroy();
+    },
+  );
+});
+
 describe('the used skills in the older messages and a revert', () => {
   test('hides the skills after a reverted message of an older page, and does not show them after a new prompt', async () => {
     const all = history(500, { 50: 'docs', 150: 'plan', 350: 'commit', 490: 'report' });

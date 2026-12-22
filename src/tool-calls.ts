@@ -1,4 +1,4 @@
-import type { ToolCall } from './host.ts';
+import type { Reply, ToolCall } from './host.ts';
 import { TODO_TOOL } from './rpc.ts';
 
 type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
@@ -43,6 +43,10 @@ export function readCall<Tool extends ReadTool>(
 
 const pick = (values: Values | undefined, fields: ReadonlyArray<string>): Values =>
   Object.fromEntries(Object.entries(values ?? {}).filter(([field]) => fields.includes(field)));
+
+// The parts of a reply with no load of a skill that runs.
+export const withoutRunningLoads = (content: Reply['content']): Reply['content'] =>
+  content.filter((part) => part.type !== 'tool' || readCall('skill', part)?.status !== 'running');
 
 // A copy of a call with only the fields that the Plugin reads.
 export function keptCall({ type, name, time, state }: ToolCall): ToolCall {

@@ -460,7 +460,12 @@ describe('a subagent whose messages opencode dropped', () => {
   test('closes the gap when opencode then holds only the newest messages', async () => {
     const all: Sessions = {
       ses_1: [start('ses_a')],
-      ses_a: [load('docs', 1), ...history('ses_a', 30, load('plan', 2)), ...history('new', 30)],
+      ses_a: [
+        load('docs', 1),
+        user('msg_seen'),
+        ...history('ses_a', 30, load('plan', 2)),
+        ...history('new', 30),
+      ],
     };
     const { screen, hold, used, asked, answer } = await open({
       ses_1: all['ses_1']!,
@@ -468,7 +473,8 @@ describe('a subagent whose messages opencode dropped', () => {
     });
     await answer(0, all);
     await answer(1, { ses_a: [load('docs', 1)] });
-    hold({ ses_a: all['ses_a']! });
+    // The Plugin does not see `plan` live.
+    hold({ ses_a: all['ses_a']!.slice(0, 2) });
     await screen.frame();
     hold({ ses_a: all['ses_a']!.slice(-20) });
     expect(await used()).toEqual(['docs @review']);
@@ -494,6 +500,98 @@ describe('a subagent whose messages opencode dropped', () => {
     screen.destroy();
   });
 
+  test('keeps a skill that showed live after a failed request, with no toast', async () => {
+    const all: Sessions = { ses_1: [start('ses_a')], ses_a: [load('docs', 1), load('plan', 2)] };
+    const { screen, fake, requests, hold, used, asked, answer } = await open(all);
+    await answer(0, all);
+    await answer(1, { ses_a: [load('docs', 1)] });
+    hold({ ses_a: [] });
+    await screen.frame();
+    requests.fail(2);
+    expect(await used()).toEqual(['plan @review', 'docs @review']);
+    await screen.frame();
+    expect(asked()).toHaveLength(3);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  test('does not show a load that ran as a load in progress after a failed request', async () => {
+    const main: Sessions = { ses_1: [start('ses_a', 'review', 'running')] };
+    const step = unfinished(
+      'msg_step',
+      skillCall('plan', { created: 2 }),
+      skillCall('docs', { created: 3, status: 'running' }),
+      subagentCall('ses_b', 'explore', 'running', 4),
+    );
+    const { screen, requests, hold, used, asked, answer } = await open(
+      { ...main, ses_b: [load('commit', 5)] },
+      { ses_1: 'running', ses_a: 'running', ses_b: 'running' },
+    );
+    await answer(0, main);
+    await answer(1, {});
+    hold({ ses_a: [step] });
+    await screen.frame();
+    await answer(2, { ses_b: [load('commit', 5)] });
+    expect(await used()).toEqual(['commit @explore', 'docs @review', 'plan @review']);
+    hold({ ses_a: [] });
+    await screen.frame();
+    requests.fail(3);
+    // The Plugin did not see the end of the load `docs`.
+    expect(await used()).toEqual(['commit @explore', 'plan @review']);
+    hold({ ses_a: [user('msg_next')] });
+    await screen.frame();
+    hold({ ses_a: [] });
+    await screen.frame();
+    await answer(4, { ses_a: [load('plan', 2), load('docs', 3), user('msg_next')] });
+    expect((await used()).filter((row) => row.startsWith('docs'))).toEqual(['docs @review']);
+    expect(asked()).toEqual(['ses_1', 'ses_a', 'ses_b', 'ses_a', 'ses_a']);
+    screen.destroy();
+  });
+
+  test('shows a load in progress again when the server tells that it still runs', async () => {
+    const main: Sessions = { ses_1: [start('ses_a', 'review', 'running')] };
+    const step = unfinished('msg_step', skillCall('docs', { created: 2, status: 'running' }));
+    const { screen, hold, used, mark, answer } = await open(main, {
+      ses_1: 'running',
+      ses_a: 'running',
+    });
+    await answer(0, main);
+    await answer(1, {});
+    hold({ ses_a: [step] });
+    await screen.frame();
+    hold({ ses_a: [] });
+    expect(await used()).toEqual([]);
+    await answer(2, { ses_a: [step] });
+    expect(await used()).toEqual(['docs @review']);
+    expect([FIRST, SECOND]).toContain(await mark());
+    screen.destroy();
+  });
+
+  test('shows no load in progress from the first page of a gap when the next page failed', async () => {
+    const main: Sessions = { ses_1: [start('ses_a', 'review', 'running')] };
+    const step = unfinished('msg_step', skillCall('docs', { created: 2, status: 'running' }));
+    const all: Sessions = { ses_a: [...history('ses_a', 300, load('plan', 1)), step] };
+    const { screen, requests, hold, used, asked, answer } = await open(main, {
+      ses_1: 'running',
+      ses_a: 'running',
+    });
+    await answer(0, main);
+    await answer(1, { ses_a: all['ses_a']!.slice(0, 10) });
+    hold({ ses_a: all['ses_a']!.slice(0, 11) });
+    await screen.frame();
+    hold({ ses_a: all['ses_a']!.slice(-20) });
+    await screen.frame();
+    await answer(2, all);
+    requests.fail(3);
+    expect(await used()).toEqual(['docs @review', 'plan @review']);
+    hold({ ses_a: [] });
+    await screen.frame();
+    requests.fail(4);
+    expect(await used()).toEqual(['plan @review']);
+    expect(asked()).toHaveLength(5);
+    screen.destroy();
+  });
+
   test('sends 1 request for each drop while the requests fail, with no toast', async () => {
     const all: Sessions = { ses_1: [start('ses_a')], ses_a: [load('docs', 1), load('plan', 2)] };
     const { screen, fake, requests, hold, used, asked, answer } = await open(all);
@@ -502,7 +600,7 @@ describe('a subagent whose messages opencode dropped', () => {
     hold({ ses_a: [] });
     await screen.frame();
     requests.fail(2);
-    expect(await used()).toEqual(['docs @review']);
+    expect(await used()).toEqual(['plan @review', 'docs @review']);
     await screen.frame();
     expect(asked()).toHaveLength(3);
     hold({ ses_a: [user('msg_new')] });

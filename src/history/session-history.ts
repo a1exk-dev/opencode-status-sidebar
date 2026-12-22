@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js';
 import { deliveredMessages } from '../delivered-messages.ts';
 import type { Host } from '../host.ts';
 import { olderThanHeld } from '../join-messages.ts';
@@ -10,6 +10,7 @@ import { createGap } from './gap.ts';
 import type { History, HistoryState, Messages, Page } from './history.ts';
 import { historyOf, historyWith, NO_MESSAGES, NOT_LOADED, stateAt } from './history.ts';
 import { readMessagePage } from './message-pages.ts';
+import { createSeenMessages, seenCopies } from './seen-messages.ts';
 import type { SubagentTurn } from './subagent-turn.ts';
 
 // The loaded messages of 1 session. `LoadedMessages` tells what `follow`, `loadMore`, `list`, and `state` do.
@@ -52,6 +53,7 @@ export function createSessionHistory({
 }): SessionHistory {
   const [history, setHistory] = createSignal<History>(NOT_LOADED);
   const gap = createGap();
+  const seen = createSeenMessages();
   let following: Following = { whenDropped: 'wait' };
   let request: Request | undefined;
   // The messages that opencode held at the last start of a revert. It is undefined after a failed first request, because the
@@ -61,6 +63,7 @@ export function createSessionHistory({
 
   const heldNow = (): Messages => deliveredMessages(session, sessionID);
   const isRunning = (): boolean => session.status(sessionID) === 'running';
+  const heldCopies = (): Messages => seenCopies(heldNow(), isRunning());
   const noteHeld = (): void => {
     // opencode changes the same list, so the Plugin keeps a copy.
     heldBefore = heldNow().map(keptMessage);
@@ -113,11 +116,16 @@ export function createSessionHistory({
     }
     // A revert can be active from before the start of the Plugin.
     noteHeld();
-    setHistory({
-      ...page,
-      messages: [...olderThanHeld(page.messages, current.messages), ...current.messages],
-      newer: current.newer,
-      oldest: page.oldest ?? current.oldest,
+    batch(() => {
+      if (current.oldest === undefined) {
+        seen.reset(heldCopies());
+      }
+      setHistory({
+        ...page,
+        messages: [...olderThanHeld(page.messages, current.messages), ...current.messages],
+        newer: current.newer,
+        oldest: page.oldest ?? current.oldest,
+      });
     });
   };
   // Loads the newest pages until they reach the loaded messages. `loaded` has the pages of this request.
@@ -133,7 +141,15 @@ export function createSessionHistory({
     if (joined !== undefined) {
       endRequest();
       gap.noteResult(own.isUnseen);
-      setHistory(joined);
+      // After a failed first request, the Plugin loads no older page. The older messages that it saw are then all that it has.
+      const older =
+        current.messages.length === 0 && joined.state === 'failed'
+          ? olderThanHeld(seen.list(), joined.messages)
+          : NO_MESSAGES;
+      batch(() => {
+        seen.reset(heldCopies());
+        setHistory({ ...joined, messages: [...older, ...joined.messages] });
+      });
       return;
     }
     const now = view(current);
@@ -184,6 +200,8 @@ export function createSessionHistory({
         startRequest(NOT_LOADED);
       }
       gap.noteReturn();
+      // A copy is necessary before each drop, because the Plugin gets no notice before opencode drops the messages.
+      const copies = createMemo(heldCopies);
       let active = true;
       onCleanup(() => {
         active = false;
@@ -197,6 +215,7 @@ export function createSessionHistory({
       createEffect(() => {
         // These reads start the effect again after each change.
         view(history());
+        copies();
         if (value.whenDropped === 'load') {
           value.newestCall();
           turn.isTaken(sessionID);
@@ -205,6 +224,7 @@ export function createSessionHistory({
         // changes, so the revert does not look like a gap.
         queueMicrotask(() => {
           if (active) {
+            seen.add(untrack(copies));
             closeGap();
           }
         });
@@ -225,18 +245,19 @@ export function createSessionHistory({
       });
     },
     list: () => {
-      const { messages, newer } = history();
-      const held = heldNow();
-      return [...olderThanHeld(messages, held), ...olderThanHeld(newer, held)];
+      return olderThanHeld(seen.listWith(history()), heldNow());
     },
     state: () => history().state,
     stageRevert: () => {
+      // The Plugin possibly does not follow the session now.
+      seen.add(heldCopies());
       if (heldBefore !== undefined) {
         noteHeld();
       }
     },
     completeRevert: (to) => {
       gap.noteRevert();
+      seen.removeFrom(to, history());
       if (heldBefore === undefined) {
         return;
       }

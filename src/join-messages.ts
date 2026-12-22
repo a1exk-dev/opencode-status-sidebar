@@ -14,18 +14,34 @@ const haveCommonMessage = (first: Messages, second: Messages): boolean => {
   return second.some(({ id }) => ids.has(id));
 };
 
-// The part of `loaded` that is older than the oldest message of `held`.
+// The part of `loaded` that is older than the messages of `held`. opencode loads more messages when the user scrolls up.
+// `held` can then start before `loaded` or in a gap of `loaded`, so the first common message gives the end.
 export function olderThanHeld(loaded: Messages, held: Messages): Messages {
-  const oldest = held[0];
-  if (oldest === undefined) {
-    return loaded;
+  const ids = new Set(held.map(({ id }) => id));
+  const end = loaded.findIndex(({ id }) => ids.has(id));
+  return end === -1 ? loaded : loaded.slice(0, end);
+}
+
+// All messages of the 2 lists, each message 1 time. For a common message, it gives the one of `second`. Between 2 common
+// messages, and with no common message, the messages of `first` are the older ones.
+export function mergeMessages(first: Messages, second: Messages): Messages {
+  const positions = new Map(first.map(({ id }, index) => [id, index]));
+  const merged: Array<SessionMessage> = [];
+  // The number of messages of `first` that are in `merged`.
+  let taken = 0;
+  // The messages of `second` after its last common message.
+  let rest: Array<SessionMessage> = [];
+  for (const message of second) {
+    const position = positions.get(message.id);
+    if (position === undefined) {
+      rest.push(message);
+    } else {
+      merged.push(...first.slice(taken, position), ...rest, message);
+      taken = Math.max(taken, position + 1);
+      rest = [];
+    }
   }
-  const older = messagesBefore(loaded, oldest.id);
-  if (older !== undefined) {
-    return older;
-  }
-  // opencode loads more messages when the user scrolls up. `held` can then start before `loaded`.
-  return haveCommonMessage(held, loaded) ? [] : loaded;
+  return [...merged, ...first.slice(taken), ...rest];
 }
 
 // Tells if messages can be absent between `start` and the newer messages `newer`.

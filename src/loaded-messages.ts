@@ -6,7 +6,7 @@ import { createSubagentTurn } from './history/subagent-turn.ts';
 import type { Host } from './host.ts';
 import { releaseAll } from './release-all.ts';
 
-// The messages that the Plugin loads from the server. After a resume, opencode holds only the newest messages.
+// The messages that the Plugin loads from the server, and the messages that opencode dropped. After a resume, opencode holds only the newest messages.
 export type LoadedMessages = {
   // Loads the first page of a session, which has the newest messages, one time. Until the Solid owner ends, it also closes
   // each gap between the loaded messages and the messages that opencode holds. A gap appears when opencode dropped the
@@ -15,8 +15,8 @@ export type LoadedMessages = {
   // Asks for the next older page of a session. It sends a request only while the state is `partial`. When a gap is open, the
   // request closes the gap first, because the gap has the newest messages.
   readonly loadMore: (sessionID: string) => void;
-  // The loaded messages of a session that are older than the messages that opencode holds, from old to new. A Solid reader
-  // gets them when they arrive.
+  // The messages of a session that are older than the messages that opencode holds, from old to new: the loaded messages and
+  // the messages that the Plugin saw live. A Solid reader gets them when they arrive.
   readonly list: (sessionID: string) => Messages;
   readonly state: (sessionID: string) => HistoryState;
   readonly stop: () => void;

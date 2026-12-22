@@ -16,7 +16,7 @@ export type SessionWork = {
   // The messages that opencode holds, from old to new, with no prompt that waits. After a resume, these are only the
   // newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
-  // The loaded messages that are older than all of `messages`, from old to new. They arrive after the first draw.
+  // The messages that the Plugin loaded or saw live and that are older than all of `messages`, from old to new. They arrive after the first draw.
   readonly olderMessages: () => ReadonlyArray<SessionMessage>;
   // Tells if the server can have more messages than `olderMessages` and `messages`. A complete history and a failed request
   // are 2 different states.
