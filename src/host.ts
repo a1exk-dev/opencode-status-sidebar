@@ -55,6 +55,8 @@ export type SessionMessage =
   // opencode adds it when a run ends, except when the server stops.
   | (Pick<HostIdle, 'id' | 'type' | 'outcome'> & {
       readonly time: Pick<HostIdle['time'], 'created'>;
+      // Only a failed run has it.
+      readonly error?: Pick<NonNullable<HostIdle['error']>, 'message'> | undefined;
     })
   | Pick<
       Exclude<

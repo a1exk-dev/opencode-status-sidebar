@@ -312,6 +312,7 @@ When a subagent ends, it moves to the list of the ended subagents. The last row 
   5 ended · 1 failed                −
   󰄳  Compare the tw… general · 3m 11s
   󰅙  Check the Windows… explore · 34s
+     Rate limit exceeded: retry afte…
   󰄳  Find the config l… explore · 48s
   󰍷  Rewrite the README general · 12s
                                ↓ more
@@ -327,7 +328,9 @@ This table shows the marks:
 
 The newest end is first. The time is the length of the last run. When a subagent runs again, it goes back to the running subagents. The row does not show until a subagent ends, and the number of the failed subagents does not show when no subagent failed.
 
-The first 4 subagents show. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+The reason of a failure shows below the name, in the error color. It has 1 row, and `…` shows that the text is longer. After a resume, the reason shows when the Plugin has loaded the messages of the subagent. The Plugin does not load the messages of a subagent that a Code Mode script started. The reason of such a subagent shows only while opencode holds its messages, or after the Plugin saw the reason.
+
+The first 4 subagents show. A reason does not count as a subagent. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent or on its reason opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
 
 While a revert hides the message that started a subagent, the ended subagent does not show and does not count. When you cancel the revert, it shows again. After a new prompt completes the revert, it stays hidden. A subagent that a Code Mode script started always shows, because no message of the session starts it.
 

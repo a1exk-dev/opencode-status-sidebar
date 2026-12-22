@@ -1,3 +1,5 @@
+import type { FailureReasons } from './failure-reasons.ts';
+import { createFailureReasons } from './failure-reasons.ts';
 import type { FolderAnswers } from './folder-answers.ts';
 import type { LoadedMessages } from './loaded-messages.ts';
 import { createLoadedMessages } from './loaded-messages.ts';
@@ -19,6 +21,7 @@ import { createToolCounts } from './tool-counts.ts';
 export type BackgroundData = {
   readonly streamed: Pick<StreamedText, 'length'>;
   readonly loaded: Omit<LoadedMessages, 'stop'>;
+  readonly failureReasons: FailureReasons;
   readonly subagentSessions: Omit<SubagentSessions, 'stop'>;
   readonly todoTool: Omit<FolderAnswers<TodoToolState>, 'stop'>;
   readonly serverFolders: Omit<FolderAnswers<OpencodeFolders>, 'stop'>;
@@ -42,6 +45,7 @@ export function collectBackgroundData(
   return {
     streamed,
     loaded,
+    failureReasons: createFailureReasons(),
     subagentSessions,
     todoTool,
     serverFolders,

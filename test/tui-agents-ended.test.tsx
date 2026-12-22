@@ -299,6 +299,151 @@ describe('a subagent that ends', () => {
 
 type Messages = ReadonlyArray<SessionMessage>;
 
+// The metadata of a subagent that a Code Mode script started. `id` is the ID of its own session.
+const script = (id: string): Partial<SessionFields> => ({
+  metadata: { codemodeAgent: { childID: id, structured: false } },
+});
+
+const END = NOW - 20_000;
+const failed = (fields: Partial<SessionFields> = {}): SessionFields =>
+  endedSubagent('Check', 20, { outcome: 'failed', ...fields });
+const FAILED_ROW = workRow('Check', 'explore · 10s', FAILED);
+// The rows below `1 ended`.
+const openRows = async (
+  screen: Awaited<ReturnType<typeof openAgents>>,
+): Promise<ReadonlyArray<string>> => {
+  await screen.frame();
+  await screen.click(6, ROW);
+  return (await screen.frame()).slice(ROW + 1);
+};
+
+describe('the reason of a failure', () => {
+  test('shows below the name on 1 row in the error color', async () => {
+    const screen = await openEnded({
+      tree: () => ({ ses_a: failed() }),
+      messages: () => ({
+        ses_a: [ended(END, 'failed', '\nRate limit exceeded:\n\nretry after 30 seconds')],
+      }),
+    });
+    expect(await openRows(screen)).toEqual([FAILED_ROW, '     Rate limit exceeded: retry afte…']);
+    const { error } = theme.text.feedback;
+    expect([screen.fg(6, 5), screen.fg(6, 36)]).toEqual([error.base, error.base]);
+    screen.destroy();
+  });
+
+  test('shows immediately after the end of the run', async () => {
+    const before = ended(NOW - 60_000, 'failed', 'Old error');
+    const AGAIN = { created: NOW - 90_000, busy: NOW - 10_000, idle: NOW - 60_000 };
+    const [running, setRunning] = createSignal(['ses_a']);
+    const [messages, setMessages] = createSignal([before]);
+    const [tree, setTree] = createSignal<Tree>({ ses_a: failed({ time: AGAIN }) });
+    const screen = await openEnded({ tree, running, messages: () => ({ ses_a: messages() }) });
+    await screen.frame();
+    setRunning([]);
+    setMessages([before, ended(NOW, 'failed', 'New error')]);
+    expect(await openRows(screen)).toEqual([FAILED_ROW, '     New error']);
+    setTree({ ses_a: failed({ time: { ...AGAIN, idle: NOW + 1 } }) });
+    expect((await screen.frame()).slice(ROW + 1)).toEqual([FAILED_ROW, '     New error']);
+    screen.destroy();
+  });
+
+  test('comes from an older message that the Plugin loaded, with no more requests', async () => {
+    const requests = heldBackRequests();
+    const screen = await openEnded({
+      tree: () => ({ ses_a: failed() }),
+      loadMessages: requests.loadMessages,
+    });
+    expect(await openRows(screen)).toEqual([FAILED_ROW]);
+    requests.answer(0, [starts('ses_a')]);
+    expect((await screen.frame()).slice(ROW + 1)).toEqual([FAILED_ROW]);
+    requests.answer(1, [
+      ended(NOW - 60_000, 'failed', 'Old error'),
+      ended(END, 'failed', 'New\nerror'),
+      user(),
+    ]);
+    expect((await screen.frame()).slice(ROW + 1)).toEqual([FAILED_ROW, '     New error']);
+    // `Skills` and `MCP` also need these 2 requests.
+    expect(requests.inputs.map(({ sessionID }) => sessionID)).toEqual(['ses_1', 'ses_a']);
+    screen.destroy();
+  });
+
+  test('does not show after a failed request, and there is no toast', async () => {
+    const screen = await openEnded({
+      tree: () => ({ ses_a: failed() }),
+      loadMessages: () => Promise.reject(new Error('The server does not answer.')),
+    });
+    expect(await openRows(screen)).toEqual([FAILED_ROW]);
+    expect(screen.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  test.each([
+    ['only an older run has an error', failed(), [ended(NOW - 60_000, 'failed', 'Old error')]],
+    ['the error has no text', failed(), [ended(END, 'failed', ' ')]],
+    [
+      'the last run is done',
+      failed({ outcome: 'succeeded' }),
+      [ended(NOW - 60_000, 'failed', 'Old error'), ended(END, 'succeeded')],
+    ],
+    [
+      'the last run stopped',
+      failed({ outcome: 'interrupted' }),
+      [ended(NOW - 60_000, 'failed', 'Old error'), ended(END, 'interrupted')],
+    ],
+  ])('does not show when %s', async (_case, fields, messages) => {
+    const screen = await openEnded({
+      tree: () => ({ ses_a: fields }),
+      messages: () => ({ ses_a: messages }),
+    });
+    expect(await openRows(screen)).toHaveLength(1);
+    screen.destroy();
+  });
+
+  test('does not count for the limit of 4 subagents, and opens the session with a left click', async () => {
+    const names = ['one', 'two', 'three', 'four', 'five'];
+    const screen = await openEnded({
+      tree: () => Object.fromEntries(names.map((name) => [`ses_${name}`, failed({ title: name })])),
+      messages: () =>
+        Object.fromEntries(names.map((name) => [`ses_${name}`, [ended(END, 'failed', 'Error')]])),
+    });
+    const rows = await openRows(screen);
+    expect(rows).toHaveLength(9);
+    expect(rows.filter((text) => text === '     Error')).toHaveLength(4);
+    expect(rows[8]).toBe(MORE);
+    await screen.click(20, 8);
+    expect(screen.opened).toEqual([{ type: 'session', sessionID: 'ses_two' }]);
+    screen.destroy();
+  });
+
+  test.each([
+    ['a subagent', {}],
+    ['a subagent of a Code Mode script', script('ses_a')],
+  ])('stays after opencode drops the messages of %s', async (_case, fields) => {
+    const [held, setHeld] = createSignal<Messages>([ended(END, 'failed', 'Error')]);
+    const [sessionID, setSessionID] = createSignal('ses_1');
+    const requests = heldBackRequests();
+    const screen = await openAgents({
+      sessions: () => ({ ses_1: '/srv/app', ses_2: '/srv/app' }),
+      tree: () => ({ ses_a: failed(fields) }),
+      running: () => [],
+      messages: () => ({
+        ses_1: 'metadata' in fields ? [user()] : [starts('ses_a')],
+        ses_a: held(),
+      }),
+      loadMessages: requests.loadMessages,
+      sessionID,
+    });
+    await screen.frame();
+    setSessionID('ses_2');
+    await screen.frame();
+    setHeld([]);
+    await screen.frame();
+    setSessionID('ses_1');
+    expect(await openRows(screen)).toEqual([FAILED_ROW, '     Error']);
+    screen.destroy();
+  });
+});
+
 type Reverted = Awaited<ReturnType<typeof openAgents>> & {
   readonly requests: ReturnType<typeof heldBackRequests>;
   readonly setRevert: (messageID: string | undefined) => void;
@@ -341,11 +486,6 @@ async function openHeld(
         .replace(/ +[+−]$/, ''),
   };
 }
-
-// The metadata of a subagent that a Code Mode script started. `id` is the ID of its own session.
-const script = (id: string): Partial<SessionFields> => ({
-  metadata: { codemodeAgent: { childID: id, structured: false } },
-});
 
 describe('a revert', () => {
   const tree: Tree = {
