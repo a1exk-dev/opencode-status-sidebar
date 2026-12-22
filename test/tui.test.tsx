@@ -10,7 +10,7 @@ import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
-// A layer of the keymap of the Plugin Context. `Host` has no keymap, so the fake host has no keymap.
+// A layer of the keymap of the Plugin Context. `Host` has no `layer`, so the fake host has no `layer`.
 type KeymapLayer = ReturnType<Parameters<Plugin.Context['keymap']['layer']>[0]>;
 
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
@@ -35,6 +35,7 @@ function fakeHost({ options = {} }: FakeHostInput = {}): {
     options,
     app: { version: '2.5.1' },
     theme,
+    keymap: { commands: () => [] },
     ui: {
       slot: (claim) => {
         claims.push(claim);
@@ -227,6 +228,7 @@ describe('the Plugin entry', () => {
     const context = {
       ...host,
       keymap: {
+        ...host.keymap,
         layer: (factory: () => KeymapLayer) => {
           layers.push(factory());
         },

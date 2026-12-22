@@ -1,6 +1,7 @@
 import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import pkg from '../package.json' with { type: 'json' };
+import { animationsOn } from './animations.ts';
 import type { Host, SlotClaim } from './host.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
@@ -39,6 +40,7 @@ export function start(host: Host, provider: SidebarPluginProvider): () => void {
             folded={fold.folded}
             onToggle={fold.toggle}
             theme={host.theme}
+            animations={() => animationsOn(host.keymap.commands())}
             provider={provider}
           />
         )),

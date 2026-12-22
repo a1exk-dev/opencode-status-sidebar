@@ -17,6 +17,7 @@ describe('Sidebar', () => {
           folded={() => ({})}
           onToggle={() => undefined}
           theme={theme}
+          animations={() => true}
           provider={Pass}
         />
       ),
@@ -121,6 +122,7 @@ describe('Sidebar', () => {
             folded={() => ({})}
             onToggle={() => undefined}
             theme={theme}
+            animations={() => true}
             provider={Pass}
           />
           <text>below</text>
