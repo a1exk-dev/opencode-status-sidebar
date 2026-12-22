@@ -1,4 +1,5 @@
 import type { SessionMessage, ToolCall } from '../../host.ts';
+import { folderIn, SKILL_TOOL } from '../../skill-text.ts';
 import type { CountedSession } from '../counted-sessions.ts';
 import { idOfAddress } from './skill-source.ts';
 
@@ -26,10 +27,6 @@ export type UsedSkill = {
   readonly name?: string | undefined;
   readonly folder?: string | undefined;
 };
-
-const SKILL_TOOL = 'skill';
-// The line that opencode writes after the instructions of a skill.
-const FOLDER_LINE = /^Base directory for this skill: (.+)$/gm;
 
 // The model and the server give the values, so each value can have any type.
 const textOf = (value: unknown): string | undefined =>
@@ -75,10 +72,6 @@ function callLoads({ name, time, state }: ToolCall, running: boolean): ReadonlyA
     created: time.created,
   });
 }
-
-// The folder in the text of a skill. The instructions can have the same line, so the last line counts.
-const folderIn = (text: string | undefined): string | undefined =>
-  Array.from((text ?? '').matchAll(FOLDER_LINE)).at(-1)?.[1];
 
 // A message has a skill in 3 places: a call of the agent, a prompt of the user, and a message with the type `skill`.
 function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<Load> {

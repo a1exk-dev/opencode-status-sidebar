@@ -190,21 +190,20 @@ describe('the messages between the loaded and the held messages', () => {
     todo.destroy();
   });
 
-  test('continues a partial history at its oldest message', async () => {
-    const all = history(0, 550, { 150: 4, 350: 2, 520: 3 });
-    const { todo, requests, setRevert, comeBackAfterDrop, numbers } = await openTabs(
-      all.slice(0, 500),
-    );
+  test('closes a gap before the next older page, and then continues at the oldest message', async () => {
+    const all = history(0, 550, { 150: 4, 520: 3 });
+    const { todo, requests, comeBackAfterDrop, numbers } = await openTabs(all.slice(0, 500));
     await comeBackAfterDrop(all);
+    // The Plugin sent this request before the user left the session.
     requests.answer(1, all);
-    expect(await numbers()).toBe('0/3');
-    expect(requests.inputs).toHaveLength(2);
-    setRevert('msg_340');
-    await todo.frame();
-    requests.answer(2, all);
     expect(await numbers()).toBe('0/4');
-    expect(requests.inputs[2]).toEqual({ sessionID: 'ses_1', limit: 200, cursor: 'next:msg_300' });
-    expect(requests.inputs).toHaveLength(3);
+    expect(requests.inputs[2]).toEqual(FIRST_PAGE);
+    requests.answer(2, all);
+    expect(await numbers()).toBe('0/3');
+    requests.answer(3, all);
+    await todo.frame();
+    expect(requests.inputs[3]).toEqual({ sessionID: 'ses_1', limit: 200, cursor: 'next:msg_100' });
+    expect(requests.inputs).toHaveLength(4);
     todo.destroy();
   });
 

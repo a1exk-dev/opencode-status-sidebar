@@ -1,8 +1,9 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, SessionMessage } from './host.ts';
 import type { Start } from './join-messages.ts';
 import { beforeNewer, hasGap, olderThanHeld } from './join-messages.ts';
+import { keptMessage } from './kept-message.ts';
 import { messagesBefore } from './messages-before.ts';
 import { releaseAll } from './release-all.ts';
 
@@ -14,7 +15,8 @@ export type LoadedMessages = {
   // each gap between the loaded messages and the messages that opencode holds. A gap appears when opencode dropped the
   // messages of the session and then holds only the newest ones again.
   readonly follow: (sessionID: string) => void;
-  // Asks for the next older page of a session. It sends a request only while the state is `partial`.
+  // Asks for the next older page of a session. It sends a request only while the state is `partial`. When a gap is open, the
+  // request closes the gap first, because the gap has the newest messages.
   readonly loadMore: (sessionID: string) => void;
   // The loaded messages of a session that are older than the messages that opencode holds, from old to new. A Solid reader
   // gets them when they arrive.
@@ -143,7 +145,7 @@ export function createLoadedMessages({
   const heldBefore = new Map<string, Messages>();
   const noteHeld = (sessionID: string): void => {
     // opencode changes the same list, so the Plugin keeps a copy.
-    heldBefore.set(sessionID, [...deliveredMessages(data.session, sessionID)]);
+    heldBefore.set(sessionID, deliveredMessages(data.session, sessionID).map(keptMessage));
   };
   // The id of the message that directly follows the loaded messages of each session, when the Plugin saw it. It is `ANY` after
   // the newest page arrived and after a completed revert, because no message can be absent then. opencode can hold only
@@ -166,7 +168,7 @@ export function createLoadedMessages({
       ...(cursor === undefined ? { order: 'desc' } : { cursor }),
     });
     return {
-      messages: page.data.toReversed(),
+      messages: page.data.map(keptMessage).toReversed(),
       cursor: page.data.length < LIMIT ? undefined : (page.cursor.next ?? undefined),
     };
   };
@@ -345,10 +347,18 @@ export function createLoadedMessages({
       });
     },
     loadMore: (sessionID) => {
-      const history = historyOf(sessionID);
-      if (history.state === 'partial') {
-        startRequest(sessionID, history);
-      }
+      // The caller can be an effect. It must not start again after each new message.
+      untrack(() => {
+        if (historyOf(sessionID).state !== 'partial') {
+          return;
+        }
+        // The requests of a long history follow each other directly, so a gap can wait only here.
+        closeGap(sessionID);
+        const history = historyOf(sessionID);
+        if (history.state === 'partial') {
+          startRequest(sessionID, history);
+        }
+      });
     },
     list: (sessionID) => {
       const { messages, newer } = historyOf(sessionID);

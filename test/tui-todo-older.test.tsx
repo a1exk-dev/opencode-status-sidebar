@@ -61,8 +61,8 @@ async function openResumed(start: Messages): Promise<Resumed> {
   };
 }
 
+// `Skills` loads the full history, so the Plugin also sends the requests after the page with the list.
 describe('the todo list in the older messages after a resume', () => {
-  // The first request is the one that `Speed` also needs.
   test('finds the list in the third page, with the cursor of the previous page', async () => {
     const all = history(700, { 150: 3 });
     const { screen, requests, numbers } = await openResumed(all.slice(-HELD));
@@ -77,27 +77,28 @@ describe('the todo list in the older messages after a resume', () => {
       FIRST_PAGE,
       { sessionID: 'ses_1', limit: 200, cursor: 'next:msg_500' },
       { sessionID: 'ses_1', limit: 200, cursor: 'next:msg_300' },
+      { sessionID: 'ses_1', limit: 200, cursor: 'next:msg_100' },
     ]);
     screen.destroy();
   });
 
-  test('finds the list in the first page, and sends no other request', async () => {
-    const all = history(700, { 550: 2 });
+  test('finds the list in the first page, and keeps it when an older page has a different list', async () => {
+    const all = history(700, { 350: 3, 550: 2 });
     const { screen, requests, numbers } = await openResumed(all.slice(-HELD));
     await screen.frame();
     requests.answer(0, all);
     expect(await numbers()).toBe('0/2');
-    expect(requests.inputs).toEqual([FIRST_PAGE]);
+    requests.answer(1, all);
+    expect(await numbers()).toBe('0/2');
     screen.destroy();
   });
 
-  test('sends no request after the first page when opencode holds the list', async () => {
+  test('shows the list that opencode holds, not an older list', async () => {
     const all = history(700, { 550: 2, 690: 4 });
     const { screen, requests, numbers } = await openResumed(all.slice(-HELD));
     expect(await numbers()).toBe('0/4');
     requests.answer(0, all);
     expect(await numbers()).toBe('0/4');
-    expect(requests.inputs).toHaveLength(1);
     screen.destroy();
   });
 
@@ -118,13 +119,14 @@ describe('the todo list in the older messages after a resume', () => {
     screen.destroy();
   });
 
-  test('stops at a cleared list', async () => {
-    const all = history(700, { 100: 3, 550: 0 });
+  test('does not show the list before a cleared list', async () => {
+    const all = history(700, { 350: 3, 550: 0 });
     const { screen, requests } = await openResumed(all.slice(-HELD));
     await screen.frame();
     requests.answer(0, all);
     expect(await screen.frame()).toEqual(NO_LIST);
-    expect(requests.inputs).toHaveLength(1);
+    requests.answer(1, all);
+    expect(await screen.frame()).toEqual(NO_LIST);
     screen.destroy();
   });
 
@@ -161,7 +163,7 @@ describe('the todo list in the older messages after a resume', () => {
       requests.answer(index, all);
     }
     expect((await screen.frame())[0]).toMatch(/^▶\uFE0E Todo: +\u{F0130} {2}3$/u);
-    expect(requests.inputs).toHaveLength(3);
+    expect(requests.inputs).toHaveLength(4);
     screen.destroy();
   });
 
@@ -200,6 +202,7 @@ describe('the todo list in the older messages after a resume', () => {
       'ses_1',
       'ses_2',
       'ses_2',
+      'ses_1',
     ]);
     screen.destroy();
   });
@@ -219,7 +222,7 @@ describe('the todo list in the older messages after a resume', () => {
     expect(await numbers()).toBe('0/3');
     setRevert(undefined);
     expect(await numbers()).toBe('0/2');
-    expect(requests.inputs).toHaveLength(3);
+    expect(requests.inputs).toHaveLength(4);
     screen.destroy();
   });
 });
@@ -251,7 +254,7 @@ describe('the todo list in the older messages after a completed revert', () => {
     expect(await numbers()).toBe('0/3');
     complete(resumed, 'msg_340', NEW_TURN);
     expect(await numbers()).toBe('0/3');
-    expect(requests.inputs).toHaveLength(3);
+    expect(requests.inputs).toHaveLength(4);
     screen.destroy();
   });
 
@@ -268,7 +271,7 @@ describe('the todo list in the older messages after a completed revert', () => {
     await screen.frame();
     requests.answer(1, all);
     expect(await numbers()).toBe('0/4');
-    expect(requests.inputs).toHaveLength(2);
+    expect(requests.inputs).toHaveLength(3);
     screen.destroy();
   });
 
@@ -297,7 +300,7 @@ describe('the todo list in the older messages after a completed revert', () => {
       await screen.frame();
       requests.answer(3, left);
       expect(await numbers()).toBe('0/3');
-      expect(requests.inputs).toHaveLength(4);
+      expect(requests.inputs).toHaveLength(5);
       screen.destroy();
     },
   );

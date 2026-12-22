@@ -80,9 +80,11 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus asks opencode for the newest 200 messages, and `Speed` adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, and `Skills` adds the older skills. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
-opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before. When messages are absent after them, the Plugin loads the newest messages in pages of 200 until no message is absent. When a request fails, the Plugin keeps the messages that it has and shows no message.
+When a request fails, the loading stops with no message. The Sidebar plugins then show the data that the Plugin knows.
+
+opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before. When messages are absent after them, the Plugin loads the newest messages in pages of 200 until no message is absent.
 
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them.
 
@@ -100,7 +102,7 @@ While the tool is off and the session has no list, `Todo` shows `todowrite is of
 
 `↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart, after you fold `Todo`, and after you change the session tab. A new list of the agent does not close it.
 
-After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message, and `Todo` continues to show `no tasks yet`.
+After a resume, `Todo` finds the list also when it is in an older message. `Todo` shows `no tasks yet` until the page with the list arrives. When a request fails before that, `Todo` continues to show `no tasks yet`.
 
 #### The used skills
 
@@ -148,7 +150,7 @@ The loads in progress and the failed loads are first, each with its mark. Such a
 
 The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
 
-After a resume, `Skills` shows only the skills in the messages that opencode holds and in the older messages that the Plugin loaded.
+After a resume, `Skills` first shows the skills in the messages that opencode holds. It adds the skills of the older messages when their pages arrive, also while you fold `Skills`. A row can then move down, because the position comes from the first use of the skill. A compaction removes no skill from the list.
 
 ### Turn off the Plugin
 
