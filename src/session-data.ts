@@ -173,6 +173,10 @@ export function createSessionData(
     revertedFrom: () => data.session.get(id())?.revert?.messageID,
     running: () => data.session.status(id()) === 'running',
   });
+  const messagesOf = (id: string): ReadonlyArray<SessionMessage> => {
+    const work = workOf(() => id);
+    return [...work.olderMessages(), ...work.messages()];
+  };
   const current = workOf(sessionID);
   return {
     ...current,
@@ -182,7 +186,15 @@ export function createSessionData(
       ...workOf(() => id),
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
-    subagents: () => readSubagents(data.session, sessionID()),
+    subagents: () =>
+      readSubagents(
+        data.session,
+        {
+          messages: messagesOf,
+          failureReason: (id, run) => background.failureReasons.find(id, run, messagesOf(id)),
+        },
+        sessionID(),
+      ),
     loadSubagent: background.subagentSessions.load,
     shells: () => readShells(data, sessionID()),
     openSession: (id) => {

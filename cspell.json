@@ -10,7 +10,7 @@
     "bun.lock",
     "skills-lock.json"
   ],
-  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g"],
+  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g", "/\\w+…/g"],
   "words": [
     "actioned",
     "Aliaksandr",
