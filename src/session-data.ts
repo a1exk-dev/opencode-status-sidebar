@@ -1,22 +1,22 @@
+import { homedir } from 'node:os';
 import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
-import type { Host, Location, Model, SessionMessage } from './host.ts';
-import type { HistoryState } from './loaded-messages.ts';
-import { olderThanHeld } from './loaded-messages.ts';
+import type { HistoryState } from './history/history.ts';
+import type { Host, Location, LocationList, Model, SessionMessage, Skill } from './host.ts';
+import type { OpencodeFolders } from './opencode-folders.ts';
+import { opencodeFolders } from './opencode-folders.ts';
 import type { TodoToolState } from './todo-tool.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
-// changes the values, so a Sidebar plugin stays the same.
-export type SessionData = {
-  readonly sessionID: () => string;
+// The messages and the state of one session. Each member is a Solid accessor, except `loadOlderMessages`.
+export type SessionWork = {
   // The messages that opencode holds, from old to new, with no prompt that waits. After a resume, these are only the
   // newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
-  // The loaded messages that are older than all of `messages`, from old to new. They arrive after the first draw.
+  // The messages that the Plugin loaded or saw live and that are older than all of `messages`, from old to new. They arrive after the first draw.
   readonly olderMessages: () => ReadonlyArray<SessionMessage>;
   // Tells if the server can have more messages than `olderMessages` and `messages`. A complete history and a failed request
   // are 2 different states.
@@ -28,6 +28,21 @@ export type SessionData = {
   readonly revertedFrom: () => string | undefined;
   // True while opencode works in the session, also between 2 replies. It is false while opencode does not know the status.
   readonly running: () => boolean;
+};
+
+// The work of a subagent. The Plugin loads the messages of a subagent only after a call of `follow`.
+export type SubagentWork = SessionWork & {
+  // Loads the newest page one time. Until the Solid owner ends, it also loads the messages that opencode dropped. `newestCall`
+  // gives the time of the newest call that started or continued the subagent.
+  readonly follow: (newestCall: () => number) => void;
+};
+
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`
+// and `subagent`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+export type SessionData = SessionWork & {
+  readonly sessionID: () => string;
+  // Gives the work of a subagent by the ID of its session.
+  readonly subagent: (sessionID: string) => SubagentWork;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -37,6 +52,14 @@ export type SessionData = {
   readonly selectedModel: () => ModelRef | undefined;
   // The state of the `todowrite` tool in the session location.
   readonly todoTool: () => TodoToolState;
+  // The session folder. It is undefined when opencode does not have the session.
+  readonly directory: () => string | undefined;
+  // The skills that opencode offers in the session location. It is undefined until opencode loads the list, and after a failed
+  // request.
+  readonly skills: () => ReadonlyArray<Skill> | undefined;
+  // The folders of the opencode server. Until the server part tells them, and when it does not answer, these are the folders
+  // of the TUI process.
+  readonly folders: () => OpencodeFolders;
 };
 
 type SessionSource = {
@@ -51,47 +74,63 @@ type CurrentSession = {
   readonly location: () => Location | undefined;
 };
 
-export function createSessionData(
-  { data, ui, background: { streamed, loaded, todoTool } }: SessionSource,
-  { sessionID, location }: CurrentSession,
-): SessionData {
-  const modelList = data.location.model;
-  // opencode loads the list only for the locations that it uses. This is the session location while it has no list.
-  const locationWithNoList = createMemo(() => {
+// Gives the list of the session location. opencode loads a list only for the locations that it uses, so the Plugin asks for a
+// list that is not there. After a failed request, the list stays undefined.
+function createLocationList<Item>(
+  { list, sync }: LocationList<Item>,
+  location: CurrentSession['location'],
+): () => ReadonlyArray<Item> | undefined {
+  const listOf = (current: Location | undefined): ReadonlyArray<Item> | undefined =>
+    current === undefined ? undefined : list(current);
+  // This is the session location while it has no list.
+  const missing = createMemo(() => {
     const current = location();
-    return current !== undefined && modelList.list(current) === undefined ? current : undefined;
+    return listOf(current) === undefined ? current : undefined;
   });
   createEffect(
-    on(locationWithNoList, (missing) => {
-      if (missing !== undefined) {
-        // After a failed request, the list stays empty.
-        modelList.sync(missing).catch(() => undefined);
+    on(missing, (current) => {
+      if (current !== undefined) {
+        sync(current).catch(() => undefined);
       }
     }),
   );
-  createEffect(on(sessionID, loaded.load));
+  return () => listOf(location());
+}
+
+export function createSessionData(
+  { data, ui, background: { streamed, loaded, todoTool, serverFolders } }: SessionSource,
+  { sessionID, location }: CurrentSession,
+): SessionData {
+  const models = createLocationList(data.location.model, location);
+  const skills = createLocationList(data.location.skill, location);
+  const ownFolders = opencodeFolders(process.env, homedir());
+  createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
   createEffect(() => {
     const current = location();
     if (current !== undefined) {
       todoTool.load(current.directory);
+      serverFolders.load(current.directory);
     }
   });
-  const messages = (): ReadonlyArray<SessionMessage> =>
-    deliveredMessages(data.session, sessionID());
-  const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
+  const workOf = (id: () => string): SessionWork => ({
+    messages: () => deliveredMessages(data.session, id()),
+    olderMessages: () => loaded.list(id()),
+    historyState: () => loaded.state(id()),
+    loadOlderMessages: () => loaded.loadMore(id()),
+    revertedFrom: () => data.session.get(id())?.revert?.messageID,
+    running: () => data.session.status(id()) === 'running',
+  });
+  const current = workOf(sessionID);
   return {
+    ...current,
     sessionID,
-    messages,
-    olderMessages,
-    historyState: () => loaded.state(sessionID()),
-    loadOlderMessages: () => loaded.loadMore(sessionID()),
-    revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
-    running: () => data.session.status(sessionID()) === 'running',
+    olderMessages: createMemo(current.olderMessages),
+    subagent: (id) => ({
+      ...workOf(() => id),
+      follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
+    }),
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
-    models: () => {
-      const current = location();
-      return (current === undefined ? undefined : modelList.list(current)) ?? [];
-    },
+    models: () => models() ?? [],
     selectedModel: () => {
       const selected = ui.model.current();
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
@@ -99,7 +138,13 @@ export function createSessionData(
     },
     todoTool: () => {
       const current = location();
-      return current === undefined ? 'unknown' : todoTool.state(current.directory);
+      return (current && todoTool.value(current.directory)) ?? 'unknown';
+    },
+    directory: () => location()?.directory,
+    skills,
+    folders: () => {
+      const current = location();
+      return (current && serverFolders.value(current.directory)) ?? ownFolders;
     },
   };
 }

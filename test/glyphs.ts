@@ -1,0 +1,16 @@
+// The Nerd Font glyphs that the Sidebar plugins draw. The tests do not take them from `src/`, so an incorrect glyph fails a test.
+
+// The sources of the skills.
+export const USER = '\u{F0013}';
+export const PROJECT = '\u{F0256}';
+export const BUILT_IN = '\u{F01A7}';
+export const MCP = '\u{F1425}';
+export const CONFIG = '\u{F08BB}';
+export const URL_SOURCE = '\u{F059F}';
+export const NO_SOURCE = '\u{F1A27}';
+
+// The states of the work. `FIRST` and `SECOND` are the first 2 frames of the moving mark, and `STILL` is the still mark.
+export const FAILED = '\u{F0159}';
+export const STILL = '\u{F0AA3}';
+export const FIRST = '\u{F0A9E}';
+export const SECOND = '\u{F0A9F}';

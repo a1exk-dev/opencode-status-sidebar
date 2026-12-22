@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
-import { fakeHost } from './fake-host.ts';
+import { fakeHost, revertWith } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
 import type { Tokens } from './messages.ts';
 import { assistant, idle, tokens, user } from './messages.ts';
@@ -604,12 +604,7 @@ async function openResumed(start: ReadonlyArray<SessionMessage>): Promise<Resume
     setHeld: (messages) => {
       setHeld(messages);
     },
-    setRevert: (messageID) => {
-      setRevert(messageID);
-      if (messageID !== undefined) {
-        fake.stageRevert({ sessionID: 'ses_1', revert: { messageID } });
-      }
-    },
+    setRevert: revertWith(fake, setRevert),
   };
 }
 

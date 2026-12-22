@@ -44,6 +44,12 @@
 - Add the full list to `Todo`. A left click on the body opens it with 1 row for each item, and the next left click closes it. The list strikes through the cancelled items ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the last todo list of a resumed session to `Todo`, also when the list is older than the newest 200 messages. The chart of `Speed` can then show older turns ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the text `todowrite is off` to `Todo` for a session with no list while the `todowrite` tool of opencode is off. The package gets the export `./server` for this text ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `Skills` below `Todo`, with 1 row for each skill that the session used, the newest first. An icon and a text show the source of the skill, and the title row shows the used skills and all skills ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add the available skills to `Skills`. A click on `16 more available` opens the list of the skills that the session did not use. A click on a skill shows its description ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add a count for each source to the folded title row of `Skills`, after the loads in progress and the failed loads. In a narrow sidebar, the total replaces the counts of the sources ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add the folders of the opencode server to the sources of `Skills`. A source is then correct when the server has different folders than the TUI. With the Plugin only in `cli.json`, `Skills` uses the folders of the TUI process ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add the skills of the older messages of a resumed session to `Skills`. The Plugin now loads the full history of each session that you open, in pages of 200 messages. The chart of `Speed` can then show up to 30 turns in a long session ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
+- Add the skills of the subagents to `Skills`, also those of a subagent that a different subagent started. When only a subagent used a skill, `@` and the agent name replace the text of the source, for example `@review` ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)
 
 ### Removed
 
@@ -55,3 +61,4 @@
 
 - Fix the invisible versions footer in a light opencode theme, so that the footer takes its colors from the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 - Fix the blank rows of a Section in the terminal default color, so that these rows use the base text color of the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Fix the absent turns in `Speed`, the old list in `Todo`, and the absent skills in `Skills` after opencode dropped the messages of a session. The Plugin now loads the absent messages again after the return to the session ([#132](https://github.com/a1exk-dev/opencode-status-sidebar/pull/132)) (Aliaksandr Katkou)

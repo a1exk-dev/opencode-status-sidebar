@@ -1,5 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import type { StatusRpc, TodowriteAnswer } from './rpc.ts';
+import type { FoldersAnswer, StatusRpc, TodowriteAnswer } from './rpc.ts';
 import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
@@ -8,16 +8,23 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
 type HostTool = Extract<HostReply['content'][number], { type: 'tool' }>;
-type HostCompletedState = Extract<HostTool['state'], { status: 'completed' }>;
+type HostToolState<Status> = Extract<HostTool['state'], { status: Status }>;
+type HostUserMessage = Extract<HostMessage, { type: 'user' }>;
+type HostSkillMessage = Extract<HostMessage, { type: 'skill' }>;
+type HostPromptSkill = NonNullable<HostUserMessage['skills']>[number];
 type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
+type HostSkill = NonNullable<ReturnType<Context['data']['location']['skill']['list']>>[number];
 
-// One call of a tool. The Plugin reads the input only of a completed call. The model writes the input.
+// One call of a tool. The model writes the input. While the call has the status `streaming`, the input is not complete.
 export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
+  readonly time: Pick<HostTool['time'], 'created'>;
   readonly state:
-    | Pick<HostCompletedState, 'status' | 'input'>
-    | Pick<Exclude<HostTool['state'], HostCompletedState>, 'status'>;
+    | Pick<HostToolState<'streaming'>, 'status'>
+    | Pick<HostToolState<'running'>, 'status' | 'input' | 'metadata'>
+    | Pick<HostToolState<'completed'>, 'status' | 'input' | 'metadata'>
+    | Pick<HostToolState<'error'>, 'status' | 'input' | 'metadata'>;
 };
 
 // A part of a reply: a call of a tool, or a text that the Plugin does not read.
@@ -30,7 +37,19 @@ export type SessionMessage =
       readonly content: ReadonlyArray<ReplyPart>;
     })
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
-  | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
+  | (Pick<HostUserMessage, 'id' | 'type'> & {
+      readonly time: Pick<HostUserMessage['time'], 'created'>;
+      // The skills that the user attached to the prompt.
+      readonly skills?: ReadonlyArray<Pick<HostPromptSkill, 'id' | 'name' | 'text'>> | undefined;
+    })
+  // A skill that a client started with no call of the model.
+  | (Pick<HostSkillMessage, 'id' | 'type' | 'skill' | 'name' | 'text'> & {
+      readonly time: Pick<HostSkillMessage['time'], 'created'>;
+    })
+  | Pick<
+      Exclude<HostMessage, HostReply | HostCompaction | HostUserMessage | HostSkillMessage>,
+      'id' | 'type'
+    >;
 
 export type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 
@@ -47,6 +66,16 @@ type SessionInfo = {
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
   readonly limit: Pick<HostModel['limit'], 'context'>;
+};
+
+// A skill that opencode offers.
+export type Skill = Pick<HostSkill, 'id' | 'name' | 'description' | 'path'>;
+
+// A list that opencode holds for each location.
+export type LocationList<Item> = {
+  // Gives undefined when opencode does not have the list of the location. `sync` then loads the list.
+  readonly list: (location: Location) => ReadonlyArray<Item> | undefined;
+  readonly sync: (location: Location) => Promise<void>;
 };
 
 export type EventType = Parameters<Context['data']['on']>[0];
@@ -123,11 +152,8 @@ export type Host = {
       readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
     readonly location: {
-      readonly model: {
-        // Gives undefined when opencode does not have the list of the location. `sync` then loads the list.
-        readonly list: (location: Location) => ReadonlyArray<Model> | undefined;
-        readonly sync: (location: Location) => Promise<void>;
-      };
+      readonly model: LocationList<Model>;
+      readonly skill: LocationList<Skill>;
     };
   };
   readonly client: {
@@ -143,13 +169,16 @@ export type Host = {
     // Gives the methods of the RPC that the server part registers. A call fails when the location has no server part, for
     // example when only `cli.json` has the Plugin. opencode finds a location by its folder.
     readonly rpc: (definition: typeof StatusRpc) => {
-      readonly todowrite: (
-        input: Readonly<Record<string, never>>,
-        options: { readonly location: { readonly directory: string } },
-      ) => Promise<TodowriteAnswer>;
+      readonly todowrite: RpcMethod<TodowriteAnswer>;
+      readonly folders: RpcMethod<FoldersAnswer>;
     };
   };
 };
+
+type RpcMethod<Answer> = (
+  input: Readonly<Record<string, never>>,
+  options: { readonly location: { readonly directory: string } },
+) => Promise<Answer>;
 
 // One claim of a host slot, for example `{ replace: 'sidebar.footer', render }`.
 export type SlotClaim = Parameters<Host['ui']['slot']>[0];

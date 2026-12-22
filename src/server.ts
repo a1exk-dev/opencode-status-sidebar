@@ -1,4 +1,7 @@
+import { homedir } from 'node:os';
 import { Plugin } from '@opencode/plugin';
+import type { OpencodeFolders } from './opencode-folders.ts';
+import { opencodeFolders } from './opencode-folders.ts';
 import { PLUGIN_ID, StatusRpc, TODO_TOOL } from './rpc.ts';
 
 // The members of the server context that the Plugin uses. Plugin.Context is assignable to ServerHost, so a test can
@@ -8,7 +11,10 @@ export type ServerHost = {
   readonly rpc: {
     readonly register: (
       definition: typeof StatusRpc,
-      handlers: { readonly todowrite: () => Promise<{ readonly on: boolean }> },
+      handlers: {
+        readonly todowrite: () => Promise<{ readonly on: boolean }>;
+        readonly folders: () => Promise<OpencodeFolders>;
+      },
     ) => Promise<object>;
   };
 };
@@ -21,6 +27,7 @@ export async function start({ tool, rpc }: ServerHost): Promise<void> {
       const tools = await tool.list();
       return { on: tools.some(({ id }) => id === TODO_TOOL) };
     },
+    folders: () => Promise.resolve(opencodeFolders(process.env, homedir())),
   });
 }
 

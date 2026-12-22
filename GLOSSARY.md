@@ -39,3 +39,15 @@ _Avoid_: Third-party plugin, custom plugin
 **Theme**:
 A named set of colors for the parts that this **Plugin** draws. The `inherit` Theme takes each color from the current opencode theme.
 _Avoid_: Palette, skin
+
+**Used skill**:
+A skill that the session on the screen or one of its subagents loaded or tried to load. A skill with only failed loads is also a Used skill.
+_Avoid_: Loaded skill, active skill
+
+**Available skill**:
+A skill that opencode offers in the session and that is not a **Used skill**.
+_Avoid_: Unused skill, remaining skill
+
+**Source**:
+The place where a **Used skill** or an **Available skill** comes from, for example the user, the project, or an MCP server.
+_Avoid_: Origin, provider

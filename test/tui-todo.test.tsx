@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import { FIRST, SECOND, STILL } from './glyphs.ts';
 import type { TodoItem } from './messages.ts';
 import { callReply, todoCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -14,7 +15,6 @@ import { theme } from './render.ts';
 const DONE = '\u{F0133}';
 const WAITING = '\u{F0130}';
 const OFF = '\u{F0377}';
-const STILL = '\u{F0AA3}';
 
 const MORE = `${' '.repeat(31)}↓ more`;
 
@@ -236,7 +236,12 @@ describe('the Sidebar plugin Todo', () => {
       ...listMessages(EXAMPLE),
       callReply('msg_2', todoCall(items(4, 'pending')), todoCall(items(5, 'pending'))),
       user('msg_3'),
-      callReply('msg_4', { type: 'tool', name: 'read', state: { status: 'completed', input: {} } }),
+      callReply('msg_4', {
+        type: 'tool',
+        name: 'read',
+        time: { created: 0 },
+        state: { status: 'completed', input: {} },
+      }),
     ]);
     expect((await screen.frame())[0]).toBe('▼ Todo:                           0/5');
     screen.destroy();
@@ -297,7 +302,7 @@ describe('the Sidebar plugin Todo', () => {
     async (sidebarMode) => {
       const fake = fakeHost({ options: { sidebarMode } });
       const screen = await openSidebar(fake, fakeGit().git, { width: 37 });
-      expect((await screen.frame()).slice(9)).toEqual([
+      expect((await screen.frame()).slice(9, 18)).toEqual([
         '▼ Speed:',
         '',
         '  –                –                –',
@@ -517,8 +522,6 @@ describe('the open list of Todo', () => {
 
 describe('the mark of the item in progress in Todo', () => {
   const FRAME_MS = 100;
-  const FIRST = '\u{F0A9E}';
-  const SECOND = '\u{F0A9F}';
 
   test('moves in the body and in the folded title row while the session runs, and then stands still', async () => {
     const [status, setStatus] = createSignal<'idle' | 'running'>('running');

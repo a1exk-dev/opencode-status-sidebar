@@ -45,8 +45,47 @@ export const todoCall = (
 ): ToolCall => ({
   type: 'tool',
   name: 'todowrite',
+  time: { created: 0 },
   // Like the host, a call that runs and a failed call also have the input.
-  state: { status, input: { todos: [...todos] } },
+  state: { status, input: { todos: [...todos] }, metadata: {} },
+});
+
+// One call of the tool `skill`. Like the host, only a completed call has the name and the folder of the skill.
+export const skillCall = (
+  id: string,
+  {
+    created = 0,
+    status = 'completed',
+    name = id,
+    directory,
+  }: {
+    readonly created?: number;
+    readonly status?: 'running' | 'completed' | 'error';
+    readonly name?: string;
+    readonly directory?: string;
+  } = {},
+): ToolCall => ({
+  type: 'tool',
+  name: 'skill',
+  time: { created },
+  state: {
+    status,
+    input: { id },
+    metadata: status === 'completed' ? { name, ...(directory && { directory }) } : {},
+  },
+});
+
+// One call of the tool `subagent`. Like the host, the call has the session of the subagent also while it runs.
+export const subagentCall = (
+  sessionID: string,
+  agent = 'review',
+  status: 'running' | 'completed' | 'error' = 'completed',
+  created = 0,
+): ToolCall => ({
+  type: 'tool',
+  name: 'subagent',
+  time: { created },
+  state: { status, input: { agent, prompt: 'Read the code' }, metadata: { sessionID } },
 });
 
 // A completed call with `count` pending items.
@@ -59,7 +98,24 @@ export const callReply = (id: string, ...content: Reply['content']): Reply => ({
   content,
 });
 
-export const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
+// A prompt with attached skills.
+export const skillPrompt = (
+  id: string,
+  created: number,
+  ...skills: ReadonlyArray<{ readonly id: string; readonly name: string; readonly text?: string }>
+): SessionMessage => ({ id, type: 'user', time: { created }, skills });
+
+export const user = (id = 'msg_user'): SessionMessage => ({
+  id,
+  type: 'user',
+  time: { created: 0 },
+});
 
 // opencode adds it when a turn ends.
 export const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
+
+// A session with 1 reply for each load of a skill. The calls start 1 s after each other.
+export const callsOf = (...ids: ReadonlyArray<string>): ReadonlyArray<SessionMessage> => [
+  user(),
+  ...ids.map((id, index) => callReply(`msg_${index}`, skillCall(id, { created: index * 1000 }))),
+];
