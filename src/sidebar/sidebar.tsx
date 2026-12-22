@@ -18,13 +18,13 @@ import { Header } from '../header/header.tsx';
 import { createMovingClock } from '../parts/clock.ts';
 import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
+import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 import type { Folded } from './rows.ts';
 import { pluginRows } from './rows.ts';
-import { Rule } from './rule.tsx';
 
 const EXPANDED = '▼';
 // U+FE0E asks for the text form, so no font draws the marker as an emoji.

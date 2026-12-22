@@ -1,15 +1,6 @@
 import type { WidthMethod } from '@opentui/core';
-import { columnsOf, ELLIPSIS, headOf, tailOf } from '../columns.ts';
-import { cutEnd } from '../parts/cut-end.ts';
-
-// Cuts the start of a text that is wider than `width` terminal columns.
-function cutStart(text: string, width: number, widthMethod: WidthMethod): string {
-  if (columnsOf(text, widthMethod) <= width) {
-    return text;
-  }
-  const room = width - columnsOf(ELLIPSIS, widthMethod);
-  return room < 0 ? '' : ELLIPSIS + tailOf(text, room, widthMethod);
-}
+import { columnsOf, headOf, tailOf } from '../columns.ts';
+import { cutEnd, cutStart } from '../parts/cut.ts';
 
 // The rows of a branch name: 1 row, or 2 rows with a break at the last column. The second row loses its end when the
 // name does not fit 2 rows.

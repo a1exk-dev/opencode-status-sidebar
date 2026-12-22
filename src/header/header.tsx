@@ -3,7 +3,8 @@ import { useRenderer } from '@opentui/solid';
 import { createMemo, Index, Show } from 'solid-js';
 import { columnsOf } from '../columns.ts';
 import type { Label } from '../parts/label.ts';
-import { Rule } from '../sidebar/rule.tsx';
+import { gapThatFits, Labels, SHORT_GAP } from '../parts/labels.tsx';
+import { Rule } from '../parts/rule.tsx';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 import { breakName, breakPath } from './break-text.ts';
@@ -14,10 +15,6 @@ const BRANCH = '\uE725';
 const WORKTREE = '\u{F0645}';
 const COUNTS = '\uE702';
 const LINES = '\uE728';
-
-// The gap between 2 counts, and the gap when the counts do not fit the width.
-const GAP = '  ';
-const SHORT_GAP = ' ';
 
 // The start of a git row: the icon and 1 space.
 const iconText = (icon: string): string => `${icon} `;
@@ -111,12 +108,9 @@ function GitRows(props: {
     ),
   );
   const counts = createMemo(() => countLabels(props.git, props.theme));
-  const countGap = createMemo(() => {
-    const full = counts()
-      .map(({ text }) => text)
-      .join(GAP);
-    return columns(iconText(COUNTS) + full) <= props.width ? GAP : SHORT_GAP;
-  });
+  const countGap = createMemo(() =>
+    gapThatFits(counts, props.width - columns(iconText(COUNTS)), renderer.widthMethod),
+  );
   return (
     <>
       <IconRow icon={branchIcon()} theme={props.theme}>
@@ -142,7 +136,7 @@ function GitRows(props: {
       </Show>
       <Show when={props.git.added + props.git.removed > 0}>
         <IconRow icon={LINES} theme={props.theme}>
-          <Labels labels={lineLabels(props.git, props.theme)} gap=" " />
+          <Labels labels={lineLabels(props.git, props.theme)} gap={SHORT_GAP} />
         </IconRow>
       </Show>
     </>
@@ -162,25 +156,5 @@ function IconRow(props: {
       </text>
       {props.children}
     </box>
-  );
-}
-
-function Labels(props: {
-  readonly labels: ReadonlyArray<Label>;
-  readonly gap: string;
-}): JSX.Element {
-  return (
-    <Index each={props.labels}>
-      {(label, index): JSX.Element => (
-        <text
-          flexShrink={0}
-          marginLeft={index === 0 ? 0 : props.gap.length}
-          wrapMode="none"
-          fg={label().color}
-        >
-          {label().text}
-        </text>
-      )}
-    </Index>
   );
 }
