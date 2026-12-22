@@ -22,6 +22,9 @@ export function ListRow(props: {
   const renderer = useRenderer();
   // Before the first layout, the row draws the full name, and the box clips it.
   const measured = createWidth(Number.POSITIVE_INFINITY);
+  // An empty detail takes no column from the name.
+  const shownDetail = (): Label | undefined =>
+    props.detail?.text === '' ? undefined : props.detail;
   return (
     <box flexDirection="row" width="100%" height={1}>
       <Mark mark={props.mark} />
@@ -36,7 +39,7 @@ export function ListRow(props: {
           {cutEnd(oneLine(props.name.text), measured.width(), renderer.widthMethod)}
         </text>
       </box>
-      <Show when={props.detail}>
+      <Show when={shownDetail()}>
         {(detail: () => Label): JSX.Element => (
           <text flexShrink={0} marginLeft={1} wrapMode="none" fg={detail().color}>
             {oneLine(detail().text)}
