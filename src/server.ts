@@ -11,7 +11,7 @@ type ServerTool = {
 };
 
 // The number of tools for each namespace.
-type ToolCounts = Readonly<Record<string, number>>;
+type CountsByNamespace = Readonly<Record<string, number>>;
 
 // The members of the server context that the Plugin uses. Plugin.Context is assignable to ServerHost, so a test can
 // give a small fake.
@@ -23,13 +23,13 @@ export type ServerHost = {
       handlers: {
         readonly todowrite: () => Promise<{ readonly on: boolean }>;
         readonly folders: () => Promise<OpencodeFolders>;
-        readonly toolCounts: () => Promise<{ readonly counts: ToolCounts }>;
+        readonly toolCounts: () => Promise<{ readonly counts: CountsByNamespace }>;
       },
     ) => Promise<object>;
   };
 };
 
-function countByNamespace(tools: ReadonlyArray<ServerTool>): ToolCounts {
+function countByNamespace(tools: ReadonlyArray<ServerTool>): CountsByNamespace {
   const counts = new Map<string, number>();
   for (const { options } of tools) {
     const namespace = options?.namespace;
