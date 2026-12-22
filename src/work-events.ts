@@ -2,7 +2,9 @@ import { createEffect, createRoot } from 'solid-js';
 import type { ExecutionEvent, Host, Job, ShellExitedEvent } from './host.ts';
 import { isText } from './is-text.ts';
 import { releaseAll } from './release-all.ts';
-import type { TrackedSubagents } from './tracked-subagents.ts';
+import type { SessionFamily } from './session-family.ts';
+import { runDuration, runStart } from './subagent-facts.ts';
+import type { SubagentText } from './subagent-text.ts';
 
 // A start or an end of a subagent or of a background shell, from each session family.
 export type WorkEvent = {
@@ -54,22 +56,28 @@ function shellResult({ created, data }: ShellExitedEvent, started: number): Work
     : { type: 'failure', cause: `exit code ${data.exit}` };
 }
 
+type Sources = {
+  readonly family: Pick<SessionFamily, 'familyOf' | 'shownJobs'>;
+  // Gives undefined for a main session.
+  readonly textOf: (sessionID: string) => SubagentText | undefined;
+};
+
 type Watch = (
   data: Pick<Host['data'], 'on'> & { readonly session: Pick<Host['data']['session'], 'get'> },
-  subagents: Omit<TrackedSubagents, 'stop'>,
+  sources: Sources,
   onEvent: (event: WorkEvent) => void,
 ) => () => void;
 
-const watchSubagents: Watch = (data, subagents, onEvent) => {
+const watchSubagents: Watch = (data, { family, textOf }, onEvent) => {
   // The start of each run that the Plugin saw.
   const starts = new Map<string, number>();
   const send = (sessionID: string, result: WorkResult): void => {
-    const subagent = subagents.find(sessionID);
+    const subagent = textOf(sessionID);
     if (subagent !== undefined) {
       onEvent({
         kind: 'subagent',
         id: sessionID,
-        familyID: subagents.familyOf(sessionID),
+        familyID: family.familyOf(sessionID),
         label: subagent.agent,
         name: subagent.name,
         ...result,
@@ -78,7 +86,7 @@ const watchSubagents: Watch = (data, subagents, onEvent) => {
   };
   const startOf = (sessionID: string): number | undefined => {
     const time = data.session.get(sessionID)?.time;
-    return starts.get(sessionID) ?? time?.busy ?? time?.created;
+    return starts.get(sessionID) ?? (time && runStart(time));
   };
   const onEnd =
     (toResult: (event: ExecutionEvent) => WorkResult) =>
@@ -94,10 +102,10 @@ const watchSubagents: Watch = (data, subagents, onEvent) => {
     }),
     data.on(
       'session.execution.succeeded',
-      onEnd(({ created, data: { sessionID } }) => {
-        const start = startOf(sessionID);
-        return { type: 'finish', duration: start === undefined ? undefined : created - start };
-      }),
+      onEnd(({ created, data: { sessionID } }) => ({
+        type: 'finish',
+        duration: runDuration(startOf(sessionID), created),
+      })),
     ),
     data.on(
       'session.execution.failed',
@@ -110,14 +118,14 @@ const watchSubagents: Watch = (data, subagents, onEvent) => {
   ]);
 };
 
-const watchShells: Watch = (data, subagents, onEvent) => {
+const watchShells: Watch = (data, { family }, onEvent) => {
   // The background shells that the Plugin saw start. The end event of a shell has no command and no start.
   const shells = new Map<string, Shell>();
   const send = (id: string, { ownerID, command }: Shell, result: WorkResult): void => {
     onEvent({
       kind: 'shell',
       id,
-      familyID: subagents.familyOf(ownerID),
+      familyID: family.familyOf(ownerID),
       label: 'Shell',
       name: command,
       ...result,
@@ -135,7 +143,7 @@ const watchShells: Watch = (data, subagents, onEvent) => {
   const listed = new Map<string, Shell>();
   const stopCopies = createRoot((dispose) => {
     createEffect(() => {
-      for (const job of subagents.shownJobs()) {
+      for (const job of family.shownJobs()) {
         if (job.kind === 'shell' && !listed.has(job.shellID)) {
           listed.set(job.shellID, fromJob(job));
         }
@@ -171,5 +179,5 @@ const watchShells: Watch = (data, subagents, onEvent) => {
 };
 
 // Calls `onEvent` for each start and each end until the Plugin calls the result.
-export const watchWork: Watch = (data, subagents, onEvent) =>
-  releaseAll([watchSubagents(data, subagents, onEvent), watchShells(data, subagents, onEvent)]);
+export const watchWork: Watch = (data, sources, onEvent) =>
+  releaseAll([watchSubagents(data, sources, onEvent), watchShells(data, sources, onEvent)]);

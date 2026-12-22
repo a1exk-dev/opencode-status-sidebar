@@ -1,17 +1,15 @@
 import type { WidthMethod } from '@opentui/core';
 import { durationText } from './duration.ts';
-import { watchFamilyChange } from './family-change.ts';
 import type { Host } from './host.ts';
 import { oneLine } from './one-line.ts';
 import { cutEnd } from './parts/cut.ts';
 import { releaseAll } from './release-all.ts';
+import type { SessionFamily } from './session-family.ts';
 import { createToastQueue } from './toast-queue.ts';
-import type { TrackedSubagents } from './tracked-subagents.ts';
+import type { ToastOptions } from './toast.ts';
 import type { ToastEvent, ToastGroup } from './waiting-work.ts';
 import { createWaitingWork } from './waiting-work.ts';
 import type { WorkEvent } from './work-events.ts';
-
-type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
 
 // opencode wraps a message, so a long command gives a very tall toast.
 const NAME_COLUMNS = 60;
@@ -65,7 +63,7 @@ const hasToast = (event: WorkEvent): event is ToastEvent =>
   event.type !== 'stop' && !(event.type === 'failure' && event.kind === 'subagent');
 
 export type WorkToasts = {
-  // Shows the toast of an event, or lets it wait, when the session family of the event is on the screen.
+  // Shows the toast of an event, or lets it wait, when the event is from the family of the current session.
   readonly add: (event: WorkEvent) => void;
   readonly stop: () => void;
 };
@@ -73,13 +71,13 @@ export type WorkToasts = {
 export function createWorkToasts(
   {
     data,
-    ui: { toast, router },
+    ui: { toast },
     renderer,
   }: Pick<Host, 'renderer'> & {
     readonly data: Pick<Host['data'], 'on'>;
-    readonly ui: Pick<Host['ui'], 'toast' | 'router'>;
+    readonly ui: Pick<Host['ui'], 'toast'>;
   },
-  subagents: Pick<TrackedSubagents, 'familyOf' | 'shownFamily'>,
+  family: Pick<SessionFamily, 'shownFamily' | 'watch'>,
 ): WorkToasts {
   const waiting = createWaitingWork();
   const queue = createToastQueue(toast, () => {
@@ -88,7 +86,7 @@ export function createWorkToasts(
   });
   const stop = releaseAll([
     queue.stop,
-    watchFamilyChange(router, subagents, waiting.clear),
+    family.watch(waiting.clear),
     // opencode shows "Session failed" for each session, also for a main session and for a different family.
     data.on('session.execution.failed', ({ data: { error } }) => {
       if (error === undefined || !SILENT_ERRORS.has(error.type)) {
@@ -101,7 +99,7 @@ export function createWorkToasts(
       if (event.type !== 'start') {
         waiting.removeStart(event);
       }
-      if (hasToast(event) && event.familyID === subagents.shownFamily()) {
+      if (hasToast(event) && event.familyID === family.shownFamily()) {
         waiting.add(event);
         queue.update();
       }

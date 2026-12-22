@@ -5,17 +5,19 @@ import { collectBackgroundData } from './background-data.ts';
 import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
+import { trackSubagents } from './known-subagents.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
+import { createSessionFamily } from './session-family.ts';
 import { createOutputDialogs } from './shell-output/output-dialogs.tsx';
 import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
 import { VersionsFooter } from './sidebar/versions.tsx';
+import { createSubagentText } from './subagent-text.ts';
 import { TOAST_TITLE } from './toast.ts';
-import { trackSubagents } from './tracked-subagents.ts';
 import { watchWork } from './work-events.ts';
 import { createWorkToasts } from './work-toasts.ts';
 
@@ -40,13 +42,15 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
     const dialogs = createOutputDialogs(host);
-    const subagents = trackSubagents(host);
-    const toasts = createWorkToasts(host, subagents);
+    const subagents = trackSubagents(host.data);
+    const family = createSessionFamily(host, subagents);
+    const textOf = createSubagentText(host.data.session, subagents, family);
+    const toasts = createWorkToasts(host, family);
     releases.push(
       background.stop,
       dialogs.close,
       subagents.stop,
-      watchWork(host.data, subagents, toasts.add),
+      watchWork(host.data, { family, textOf }, toasts.add),
       toasts.stop,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (

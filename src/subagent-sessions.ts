@@ -13,7 +13,8 @@ export function createSubagentSessions(
 ): SubagentSessions {
   const asked = new Set<string>();
   let stopped = false;
-  // The requests go one after the other, so that many subagents send no burst of requests.
+  // The requests go one after the other, so that many subagents send no burst of requests. They do not wait for the requests of
+  // `createSubagentTurn`: a session is small, and a long history must not delay the rows.
   let last = Promise.resolve();
   const ask = async (sessionID: string): Promise<void> => {
     // opencode can load the session itself while a different request runs.

@@ -26,11 +26,11 @@ export function createWaitingWork(): WaitingWork {
   let waiting: ReadonlyArray<ToastEvent> = [];
   return {
     add: (event) => {
-      const isOlder = (other: ToastEvent): boolean =>
+      const isRepeated = (other: ToastEvent): boolean =>
         isSameToast(other, event) && other.id === event.id;
       // A subagent can finish 2 times in a short time. The toast then has only its last run.
-      waiting = waiting.some(isOlder)
-        ? waiting.map((other) => (isOlder(other) ? event : other))
+      waiting = waiting.some(isRepeated)
+        ? waiting.map((other) => (isRepeated(other) ? event : other))
         : [...waiting, event];
     },
     removeStart: ({ kind, id }) => {

@@ -287,7 +287,7 @@ export type Host = {
     ) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
-      // The IDs of all sessions in the tree of the session, also the session itself.
+      // The IDs of all sessions in the family of the session, also the session itself.
       readonly family: (sessionID: string) => ReadonlyArray<string>;
       // Loads a session that opencode does not have.
       readonly sync: Context['data']['session']['sync'];
@@ -299,10 +299,8 @@ export type Host = {
       readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
     // The running background jobs of the session and of each session below it, in no sequence of time. opencode marks this
-    // member as experimental, so a version of opencode can be without it.
-    readonly job?:
-      | { readonly list?: ((sessionID: string) => ReadonlyArray<Job>) | undefined }
-      | undefined;
+    // member as experimental, so a version of opencode can be without it. Only `runningJobs` reads it.
+    readonly job?: { readonly list: (sessionID: string) => ReadonlyArray<Job> } | undefined;
     readonly location: {
       readonly model: LocationList<Model>;
       readonly skill: LocationList<Skill>;

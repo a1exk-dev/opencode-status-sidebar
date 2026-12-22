@@ -42,7 +42,7 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
-  // The sessions of the session tree that have more fields than a folder, for example the subagents. A session with no
+  // The sessions of the session family that have more fields than a folder, for example the subagents. A session with no
   // folder in `sessions` gets the folder `/srv/app`.
   readonly tree?: () => Readonly<Record<string, SessionFields>>;
   // Loads a session that opencode does not have.

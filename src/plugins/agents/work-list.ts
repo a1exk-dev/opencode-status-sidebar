@@ -29,7 +29,7 @@ const byStart = (a: Started, b: Started): number =>
 function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningSubagent> {
   const running = subagents.filter((subagent) => subagent.running).toSorted(byStart);
   const ids = new Set(running.map(({ sessionID }) => sessionID));
-  // The key is undefined for a subagent whose parent does not run, and for a subagent of the session on the screen.
+  // The key is undefined for a subagent whose parent does not run, and for a subagent of the current session.
   const byParent = Map.groupBy(running, ({ parentID }) =>
     parentID !== undefined && ids.has(parentID) ? parentID : undefined,
   );

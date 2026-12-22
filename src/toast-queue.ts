@@ -1,6 +1,5 @@
 import type { Host } from './host.ts';
-
-type ToastOptions = Parameters<Host['ui']['toast']['show']>[0];
+import type { ToastOptions } from './toast.ts';
 
 // opencode draws only 1 toast, and a new toast replaces it. The user can read each toast in this time.
 const GAP_MS = 2000;
