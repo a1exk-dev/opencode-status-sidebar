@@ -100,9 +100,9 @@ const RULE = /^─+$/;
 // The Built-in Sidebar plugins in the sequence of the Sidebar.
 const SEQUENCE = ['Context', 'Speed'] as const;
 
-// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, and `click` is its title row, and `height`
-// counts the rows from the title row to the end of the Sidebar. The position comes from the last frame, so call
-// `frame` before the other functions.
+// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, and `click` is its title row. `height`
+// counts the rows from the title row to the end of the Sidebar. The position comes from the last frame, so call `frame`
+// before the other functions.
 export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Screen {
   let top = 0;
   return {

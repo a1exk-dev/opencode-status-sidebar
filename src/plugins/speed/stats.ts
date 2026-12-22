@@ -25,7 +25,7 @@ function stepOutput(step: Step, streaming: boolean, now: number): Output | undef
       ms: step.streamed - step.firstToken,
     };
   }
-  // The first token arrives before its text. With no text, an estimate would be 0.
+  // The first token arrives before its text. With no text, the estimate is 0, so TG is not there.
   if (streaming && step.tokens === undefined && step.chars > 0) {
     // The tools of the step run after the end of its stream and before its token counts arrive.
     return { tokens: step.chars / CHARS_PER_TOKEN, ms: (step.streamed ?? now) - step.firstToken };
