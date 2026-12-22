@@ -1,7 +1,7 @@
-import type { Model, SessionMessage } from '../../host.ts';
+import type { Model, Reply, SessionMessage } from '../../host.ts';
 import type { ModelRef, SessionData } from '../../session-data.ts';
+import { beforeRevert } from '../before-revert.ts';
 
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 type ReplyWithTokens = Reply & { readonly tokens: NonNullable<Reply['tokens']> };
 
 // The tokens of each part of the context window.
@@ -57,19 +57,6 @@ function hasFailedReply(messages: ReadonlyArray<SessionMessage>): boolean {
       message.tokens === undefined &&
       (message.time.completed !== undefined || index < idleIndex),
   );
-}
-
-// The messages before the revert. After a resume, opencode holds only the newest messages, so the first reverted message
-// can be older than all of them. No message counts then.
-function beforeRevert(
-  messages: ReadonlyArray<SessionMessage>,
-  revertedFrom: string | undefined,
-): ReadonlyArray<SessionMessage> {
-  if (revertedFrom === undefined) {
-    return messages;
-  }
-  const end = messages.findIndex(({ id }) => id === revertedFrom);
-  return end === -1 ? [] : messages.slice(0, end);
 }
 
 // The values come from the last reply with tokens after the last completed compaction. A reply that runs has no tokens,

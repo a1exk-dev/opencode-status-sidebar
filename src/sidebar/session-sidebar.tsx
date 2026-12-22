@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createMemo } from 'solid-js';
 import { animationsOn } from '../animations.ts';
+import type { BackgroundData } from '../background-data.ts';
 import { createGitState } from '../header/git-state.ts';
 import { isWorktree } from '../header/is-worktree.ts';
 import { readGitState } from '../header/read-git-state.ts';
@@ -22,6 +23,7 @@ export function SessionSidebar(props: {
     readonly ui: Pick<Host['ui'], 'model'>;
   };
   readonly sessionID: string;
+  readonly background: BackgroundData;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -61,7 +63,14 @@ export function SessionSidebar(props: {
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
   const plugins = builtinPlugins(
-    createSessionData(props.host, { sessionID: () => props.sessionID, location }),
+    createSessionData(
+      {
+        data: props.host.data,
+        ui: props.host.ui,
+        background: props.background,
+      },
+      { sessionID: () => props.sessionID, location },
+    ),
   );
   return (
     <Sidebar

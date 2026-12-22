@@ -6,16 +6,19 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 
 // A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
 export type SessionMessage =
   | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
-      readonly time: Pick<HostReply['time'], 'completed'>;
+      readonly time: Pick<HostReply['time'], 'created' | 'firstToken' | 'streamed' | 'completed'>;
     })
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
   | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
+
+export type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 
 // A folder, and its workspace when it has one. Each location has its own list of models. The host type of a session does not
 // name `workspaceID`, but the events `session.created` and `session.moved` give it.
@@ -32,7 +35,50 @@ export type Model = Pick<HostModel, 'id' | 'providerID'> & {
   readonly limit: Pick<HostModel['limit'], 'context'>;
 };
 
-type EventType = Parameters<Context['data']['on']>[0];
+export type EventType = Parameters<Context['data']['on']>[0];
+
+// A new piece of the text or of the reasoning of a reply.
+export type StreamEvent = {
+  readonly type: 'session.text.delta' | 'session.reasoning.delta';
+  readonly data: {
+    readonly sessionID: string;
+    readonly assistantMessageID: string;
+    readonly delta: string;
+  };
+};
+
+// A new prompt completed a revert. opencode removed the message `to` and all messages after it.
+export type RevertEvent = {
+  readonly type: 'session.revert.committed';
+  readonly data: { readonly sessionID: string; readonly to: string };
+};
+
+// A user starts a revert. The messages stay in opencode until a new prompt completes the revert.
+export type StagedRevertEvent = {
+  readonly type: 'session.revert.staged';
+  readonly data: { readonly sessionID: string; readonly revert: { readonly messageID: string } };
+};
+
+// The data that the Plugin reads, by event type.
+type EventData = {
+  readonly [Type in StreamEvent['type']]: StreamEvent['data'];
+} & {
+  readonly [Type in RevertEvent['type']]: RevertEvent['data'];
+} & {
+  readonly [Type in StagedRevertEvent['type']]: StagedRevertEvent['data'];
+};
+
+// The event of each type. An event has `data` here only when the Plugin reads it.
+export type HostEvents = {
+  readonly [Type in EventType]: Type extends keyof EventData
+    ? { readonly type: Type; readonly data: EventData[Type] }
+    : { readonly type: Type };
+};
+
+type MessageListInput = Pick<
+  Parameters<Context['client']['message']['list']>[0],
+  'sessionID' | 'limit' | 'order'
+>;
 
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
 // It gives each module only the members that the module uses.
@@ -48,10 +94,18 @@ export type Host = {
   readonly storage: Pick<Context['storage'], 'store'>;
   readonly data: {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
-    readonly on: (type: EventType, handler: () => void) => () => void;
+    readonly on: <Type extends EventType>(
+      type: Type,
+      handler: (event: HostEvents[Type]) => void,
+    ) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
+      // Tells if opencode works in the session. It is `idle` while opencode does not know the status yet.
+      readonly status: Context['data']['session']['status'];
+      // `list` also gives the prompts that wait, each at the position where the user sent it.
       readonly message: { readonly list: (sessionID: string) => ReadonlyArray<SessionMessage> };
+      // The inputs that wait for their delivery. A prompt has the id of its user message.
+      readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
     readonly location: {
       readonly model: {
@@ -61,7 +115,15 @@ export type Host = {
       };
     };
   };
-  readonly client: { readonly location: Pick<Context['client']['location'], 'get'> };
+  readonly client: {
+    readonly location: Pick<Context['client']['location'], 'get'>;
+    readonly message: {
+      // Reads the messages from the server. The result does not change the messages that opencode holds.
+      readonly list: (input: MessageListInput) => Promise<{
+        readonly data: ReadonlyArray<SessionMessage>;
+      }>;
+    };
+  };
 };
 
 // One claim of a host slot, for example `{ replace: 'sidebar.footer', render }`.

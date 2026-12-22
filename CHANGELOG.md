@@ -35,6 +35,10 @@
 - Add a refresh of the Header every 5 seconds, after the work of the agent, and after a checkout in a different terminal ([#106](https://github.com/a1exk-dev/opencode-status-sidebar/pull/106)) (Aliaksandr Katkou)
 - Add the Built-in Sidebar plugin `Context` below the Header, with the tokens of the last reply, the limit of the model, and a colored percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
 - Add `compacted` to `Context` after a compaction, and `~` before the values after an interrupted or failed reply. During a revert, `Context` shows the values from before the reverted messages ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
+- Add the Built-in Sidebar plugin `Speed` below `Context`, with TTFT, PP, and TG of the last turn. When folded, the title row shows TG ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add a live estimate of TG to `Speed`, for example `~45 t/s`, that changes 2 times each second while a turn runs ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add a chart of TG to `Speed`, with 1 bar for each of the last 30 turns. The highest and the lowest TG are at the right edge. While a turn runs, the last bar moves with the estimate ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add the older turns of a resumed session to the chart of `Speed`, from the newest 200 messages of the session ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 
 ### Removed
 

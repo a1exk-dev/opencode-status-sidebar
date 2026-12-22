@@ -1,11 +1,13 @@
 import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import pkg from '../package.json' with { type: 'json' };
+import { collectBackgroundData } from './background-data.ts';
 import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
+import { releaseAll } from './release-all.ts';
 import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
@@ -32,12 +34,16 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
   const releases: Array<() => void> = [];
   if (options.sidebar) {
     const fold = foldState(host.storage, host.ui.toast);
+    // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
+    const background = collectBackgroundData(host);
     releases.push(
+      background.stop,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
           <SessionSidebar
             host={host}
             sessionID={input.sessionID}
+            background={background}
             fold={fold}
             provider={provider}
             git={git}
@@ -54,11 +60,7 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
       ),
     );
   }
-  return () => {
-    for (const release of releases) {
-      release();
-    }
-  };
+  return releaseAll(releases);
 }
 
 export default Plugin.define({
