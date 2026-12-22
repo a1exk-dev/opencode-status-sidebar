@@ -13,6 +13,7 @@ type HostUserMessage = Extract<HostMessage, { type: 'user' }>;
 type HostSkillMessage = Extract<HostMessage, { type: 'skill' }>;
 type HostPromptSkill = NonNullable<HostUserMessage['skills']>[number];
 type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
+type HostIdle = Extract<HostMessage, { type: 'idle' }>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 type HostSkill = NonNullable<ReturnType<Context['data']['location']['skill']['list']>>[number];
@@ -51,8 +52,15 @@ export type SessionMessage =
   | (Pick<HostSkillMessage, 'id' | 'type' | 'skill' | 'name' | 'text'> & {
       readonly time: Pick<HostSkillMessage['time'], 'created'>;
     })
+  // opencode adds it when a run ends, except when the server stops.
+  | (Pick<HostIdle, 'id' | 'type' | 'outcome'> & {
+      readonly time: Pick<HostIdle['time'], 'created'>;
+    })
   | Pick<
-      Exclude<HostMessage, HostReply | HostCompaction | HostUserMessage | HostSkillMessage>,
+      Exclude<
+        HostMessage,
+        HostReply | HostCompaction | HostUserMessage | HostSkillMessage | HostIdle
+      >,
       'id' | 'type'
     >;
 
@@ -63,7 +71,7 @@ export type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 export type Location = { readonly directory: string; readonly workspaceID?: string | undefined };
 
 // A session. While a revert is active, `revert.messageID` is its first reverted message.
-type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome'> & {
+type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome' | 'metadata'> & {
   // `busy` is the start of the last run, and `idle` is the end of a run. During a run, `outcome` and `idle` are from the run
   // before it. After the end of a run, opencode gives the new values a short time later than the status `idle`.
   readonly time: Partial<Pick<Session['time'], 'created' | 'busy' | 'idle'>>;
@@ -255,6 +263,8 @@ export type Host = {
       readonly get: (sessionID: string) => SessionInfo | undefined;
       // The IDs of all sessions in the tree of the session, also the session itself.
       readonly family: (sessionID: string) => ReadonlyArray<string>;
+      // Loads a session that opencode does not have.
+      readonly sync: Context['data']['session']['sync'];
       // Tells if opencode works in the session. It is `idle` while opencode does not know the status yet.
       readonly status: Context['data']['session']['status'];
       // `list` also gives the prompts that wait, each at the position where the user sent it.

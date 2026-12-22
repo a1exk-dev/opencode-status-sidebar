@@ -43,6 +43,8 @@ type FakeHostInput = {
   // The sessions of the session tree that have more fields than a folder, for example the subagents. A session with no
   // folder in `sessions` gets the folder `/srv/app`.
   readonly tree?: () => Readonly<Record<string, SessionFields>>;
+  // Loads a session that opencode does not have.
+  readonly syncSession?: Host['data']['session']['sync'];
   // The workspace of each session that has one.
   readonly workspaces?: () => Readonly<Record<string, string>>;
   // The first reverted message of each session with an active revert.
@@ -133,6 +135,7 @@ export function fakeHost({
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
   tree = () => ({}),
+  syncSession = () => Promise.resolve(),
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
@@ -227,6 +230,7 @@ export function fakeHost({
           [...new Set([...Object.keys(sessions()), ...Object.keys(tree())])].filter(
             (id) => rootOf(id) === rootOf(sessionID),
           ),
+        sync: syncSession,
         status: (sessionID) => statuses()[sessionID] ?? 'idle',
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
         pending: {

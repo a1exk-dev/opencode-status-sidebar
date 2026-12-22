@@ -3,7 +3,8 @@ import { createSignal, For, Show } from 'solid-js';
 import { onLeftClick } from './left-click.ts';
 import { MoreRow } from './more-row.tsx';
 
-const DEFAULT_LIMIT = 4;
+// The number of rows of a closed list when the Sidebar plugin gives no limit.
+export const DEFAULT_LIMIT = 4;
 
 // The state of a list that the parent of the list keeps.
 export type OpenState = { readonly open: boolean; readonly onToggle: () => void };

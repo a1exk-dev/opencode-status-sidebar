@@ -1,9 +1,12 @@
 import type { SessionData } from '../../session-data.ts';
 import type { BackgroundShell } from '../../shells.ts';
-import type { Subagent } from '../../subagents.ts';
+import type { Subagent, SubagentEnd } from '../../subagents.ts';
 
 // A running subagent and its level. A subagent on level 0 has no running parent above it.
 export type RunningSubagent = Subagent & { readonly level: number };
+
+// A subagent that does not run and has a result.
+export type EndedSubagent = Subagent & { readonly end: SubagentEnd };
 
 // The work that `Agents & shells` shows.
 export type WorkList = {
@@ -11,6 +14,8 @@ export type WorkList = {
   readonly subagents: ReadonlyArray<RunningSubagent>;
   // From the oldest to the newest.
   readonly shells: ReadonlyArray<BackgroundShell>;
+  // The newest end is first.
+  readonly ended: ReadonlyArray<EndedSubagent>;
 };
 
 type Started = Pick<Subagent, 'started'>;
@@ -40,7 +45,26 @@ function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningS
 export const runningCount = ({ subagents, shells }: WorkList): number =>
   subagents.length + shells.length;
 
-export const readWorkList = (session: Pick<SessionData, 'subagents' | 'shells'>): WorkList => ({
+// A subagent with no end time is after the others.
+const endOf = ({ end }: EndedSubagent): number => end.at ?? 0;
+
+const endedSubagents = (
+  subagents: ReadonlyArray<Subagent>,
+  counted: ReadonlySet<string>,
+): ReadonlyArray<EndedSubagent> =>
+  subagents
+    .filter(
+      (subagent): subagent is EndedSubagent =>
+        subagent.end !== undefined && counted.has(subagent.sessionID),
+    )
+    .toSorted((a, b) => endOf(b) - endOf(a));
+
+// `counted` has the IDs of the subagents that no revert hides. A revert hides no running work.
+export const readWorkList = (
+  session: Pick<SessionData, 'subagents' | 'shells'>,
+  counted: ReadonlySet<string>,
+): WorkList => ({
   subagents: runningTree(session.subagents()),
   shells: session.shells().toSorted(byStart),
+  ended: endedSubagents(session.subagents(), counted),
 });
