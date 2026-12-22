@@ -8,6 +8,8 @@ export type ModelRef = { readonly id: string; readonly providerID: string };
 // changes the values, so a Sidebar plugin stays the same.
 export type SessionData = {
   readonly messages: () => ReadonlyArray<SessionMessage>;
+  // The id of the first reverted message. It is undefined when no revert is active.
+  readonly revertedFrom: () => string | undefined;
   // The models that opencode offers in the session folder. It is empty until opencode has the list.
   readonly models: () => ReadonlyArray<Model>;
   // The model that the prompt has selected.
@@ -42,6 +44,7 @@ export function createSessionData(
   );
   return {
     messages: () => data.session.message.list(sessionID()),
+    revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     models: () => {
       const folder = directory();
       return (folder === undefined ? undefined : modelList.list({ directory: folder })) ?? [];

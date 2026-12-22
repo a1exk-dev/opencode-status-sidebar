@@ -15,6 +15,8 @@ type FakeHostInput = {
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The first reverted message of each session with an active revert.
+  readonly reverts?: () => Readonly<Record<string, string | undefined>>;
   // The messages of each session. The default is a new session.
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
   // The model list of each folder. A folder with no list is a folder that the host did not sync.
@@ -42,6 +44,7 @@ export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  reverts = () => ({}),
   messages = () => ({}),
   models = () => ({}),
   syncModels = () => Promise.resolve(),
@@ -79,7 +82,13 @@ export function fakeHost({
       session: {
         get: (sessionID) => {
           const directory = sessions()[sessionID];
-          return directory === undefined ? undefined : { location: { directory } };
+          const messageID = reverts()[sessionID];
+          return directory === undefined
+            ? undefined
+            : {
+                location: { directory },
+                revert: messageID === undefined ? undefined : { messageID },
+              };
         },
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
       },

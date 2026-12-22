@@ -50,6 +50,15 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply. |
 
+The title row of `Context` can also show these states:
+
+| Title row            | What it means                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compacted`          | opencode compacted the session. The next reply gives the new values.                                                                        |
+| `~124k / 200k  ~62%` | An interruption or an error stopped a later reply, so the values are from an older reply. The next complete reply gives the correct values. |
+
+While a revert is active, `Context` shows the values from before the reverted messages.
+
 ### Turn off the Plugin
 
 The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. The `/plugins` dialog shows this id. To turn off the full Plugin, add the `-a1exk-dev.opencode-status-sidebar` entry after the package entry:

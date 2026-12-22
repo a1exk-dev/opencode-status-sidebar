@@ -6,12 +6,21 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 
 // A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
 export type SessionMessage =
-  | Pick<HostReply, 'type' | 'model' | 'tokens'>
-  | Pick<Exclude<HostMessage, HostReply>, 'type'>;
+  | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
+      readonly time: Pick<HostReply['time'], 'completed'>;
+    })
+  | Pick<HostCompaction, 'id' | 'type' | 'status'>
+  | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;
+
+// A session. While a revert is active, `revert.messageID` is its first reverted message.
+type SessionInfo = Pick<Session, 'location'> & {
+  readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
+};
 
 // A model that opencode offers.
 export type Model = Pick<HostModel, 'id' | 'providerID'> & {
@@ -39,7 +48,7 @@ export type Host = {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
     readonly on: (type: EventType, handler: () => void) => () => void;
     readonly session: {
-      readonly get: (sessionID: string) => Pick<Session, 'location'> | undefined;
+      readonly get: (sessionID: string) => SessionInfo | undefined;
       readonly message: { readonly list: (sessionID: string) => ReadonlyArray<SessionMessage> };
     };
     readonly location: {
