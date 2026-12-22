@@ -7,8 +7,8 @@ import type { SessionData } from '../../session-data.ts';
 import type { SidebarTheme } from '../../theme.ts';
 import { createWidth } from '../../width.ts';
 import type { SidebarPlugin } from '../plugin.ts';
+import { shortNumber } from '../short-number.ts';
 import { barCells, sum } from './bar-cells.ts';
-import { shortNumber } from './short-number.ts';
 import type { PartTokens, Usage } from './usage.ts';
 import { contextUsage } from './usage.ts';
 
