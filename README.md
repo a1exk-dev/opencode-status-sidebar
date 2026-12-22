@@ -21,11 +21,11 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
-This entry loads the 2 parts of the Plugin: the sidebar, and a small server part that tells the sidebar if the `todowrite` tool is on. opencode loads a server part only from `opencode.json`. With the Plugin only in `cli.json`, the full sidebar works, but `Todo` cannot tell you that the tool is off.
+This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part tells the TUI part if the `todowrite` tool is on. opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, but `Todo` cannot tell you that the tool is off.
 
 ### Options
 
-To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the sidebar. With the same package name in the 2 files, opencode loads the sidebar one time, with the options in `cli.json`.
+To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the TUI part. With the same package name in the 2 files, opencode loads the TUI part one time, with the options in `cli.json`.
 
 | Option        | Values                            | What it does                                                                                                                                                                                                                                                     |
 | ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

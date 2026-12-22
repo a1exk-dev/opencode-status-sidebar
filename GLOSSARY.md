@@ -8,6 +8,14 @@ An opencode 2 plugin that replaces the opencode sidebar with its own **Sidebar**
 An npm package that opencode loads, for example this project. The word alone never names a **Sidebar plugin**.
 _Avoid_: Mod
 
+**TUI part**:
+The part of this **Plugin** that runs in the terminal UI of opencode and draws the **Sidebar**.
+_Avoid_: Sidebar part, client part
+
+**Server part**:
+The part of this **Plugin** that runs in the opencode server and gives server data to the **TUI part**. It draws nothing.
+_Avoid_: Backend, server plugin
+
 **Sidebar**:
 The area at the side of the opencode session screen that this **Plugin** draws. It holds the **Header**, the **Sidebar plugins**, and, below them, the versions footer. The Sidebar is not a **Sidebar plugin**.
 _Avoid_: Panel
