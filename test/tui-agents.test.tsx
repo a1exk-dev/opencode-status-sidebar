@@ -182,14 +182,6 @@ describe('the running subagents', () => {
     expect(await screen.frame()).toEqual(NOTHING);
     screen.destroy();
   });
-
-  test('shows nothing at the right of the folded title row', async () => {
-    const screen = await openAgents({ tree: () => named('one') });
-    await screen.frame();
-    await screen.click(3, 0);
-    expect(await screen.frame()).toEqual(['▶\uFE0E Agents & shells:']);
-    screen.destroy();
-  });
 });
 
 describe('the elapsed time of a running subagent', () => {

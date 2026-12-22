@@ -3,15 +3,12 @@ import { Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import { EndedList } from './ended-list.tsx';
 import { Group } from './group.tsx';
+import { SHELLS_ICON, SUBAGENTS_ICON } from './icons.ts';
 import { createSecondsClock } from './seconds-clock.ts';
 import { ShellRow } from './shell-row.tsx';
 import { SubagentRow } from './subagent-row.tsx';
 import type { WorkList } from './work-list.ts';
 import { runningCount } from './work-list.ts';
-
-// These icons need a Nerd Font.
-const SUBAGENTS_ICON = '\u{F06A9}';
-const SHELLS_ICON = '\u{F018D}';
 
 // The running work in groups, or a text when nothing runs. The ended subagents are below it.
 export function Body(props: {

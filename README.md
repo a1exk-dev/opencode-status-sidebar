@@ -333,6 +333,25 @@ While a revert hides the message that started a subagent, the ended subagent doe
 
 After a resume, the list first shows each ended subagent that opencode has. When the full history of the session is there, the subagents of removed messages go away. A subagent that a different subagent started can show later, because the Plugin first finds it in the messages.
 
+#### The folded title row of `Agents & shells`
+
+When you fold `Agents & shells`, the title row still shows the work and the failures:
+
+```text
+▶ Agents & shells:      󰪟 󰚩 4 󰆍 2 󰅙 1
+```
+
+This table shows the items in their sequence:
+
+| Icon | What it means                                                                     |
+| ---- | --------------------------------------------------------------------------------- |
+| `󰪟`  | A subagent or a background shell runs. This mark moves and has no number          |
+| `󰚩`  | The number of the running subagents, with those that a different subagent started |
+| `󰆍`  | The number of the background shells, with the shells of the subagents             |
+| `󰅙`  | The number of the failed subagents, as in the row of the ended subagents          |
+
+An item with the number 0 does not show. When no work runs and no subagent failed, the right side is empty.
+
 #### The toasts of the subagents and shells
 
 The Plugin shows a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails:
