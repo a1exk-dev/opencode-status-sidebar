@@ -13,6 +13,7 @@ import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
+import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -24,6 +25,7 @@ export function SessionSidebar(props: {
   };
   readonly sessionID: string;
   readonly background: BackgroundData;
+  readonly dialogs: Pick<OutputDialogs, 'open'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -68,6 +70,7 @@ export function SessionSidebar(props: {
         data: props.host.data,
         ui: props.host.ui,
         background: props.background,
+        dialogs: props.dialogs,
       },
       { sessionID: () => props.sessionID, location },
     ),

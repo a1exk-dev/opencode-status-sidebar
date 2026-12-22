@@ -304,6 +304,38 @@ The oldest shell is first. The row shows the command and the elapsed time. `@` a
 | A `!command` that you run in the prompt          | No  |
 | A shell that ended                               | No  |
 
+A left click on a shell opens a dialog with its command, its state, and its live output. While the pointer is on the row, the command has the accent color:
+
+```text
+Shell output                                  Running  esc
+
+bun test --watch
+
+PASS test/rows.test.ts
+PASS test/options.test.ts
+```
+
+The dialog reads the output each second. It stays open after the shell ends, so you can read the last lines and the state:
+
+| State             | What it means                                                  |
+| ----------------- | -------------------------------------------------------------- |
+| `Running`         | The shell runs                                                 |
+| `Exited · code 3` | The shell ended, with its exit code                            |
+| `Timed out`       | opencode stopped the shell, because the shell ran for too long |
+| `Killed`          | A user or an agent stopped the shell                           |
+
+The dialog shows the last 64 KiB of the output. When the shell wrote more, the dialog shows `Earlier output omitted · showing recent output`. The output follows the newest line until you scroll up:
+
+| Key                  | What it does                                 |
+| -------------------- | -------------------------------------------- |
+| `up`, `down`         | Scrolls 1 row. The mouse wheel also scrolls  |
+| `pageup`, `pagedown` | Scrolls 1 page                               |
+| `home`               | Goes to the oldest row                       |
+| `end`                | Goes to the newest row, and follows it again |
+| `esc`                | Closes the dialog                            |
+
+The dialog only reads. It cannot stop the shell.
+
 #### The ended subagents
 
 When a subagent ends, it moves to the list of the ended subagents. The last row of `Agents & shells` gives the number of the ended subagents and the number of the failed ones. A left click on this row opens the list, and the next left click closes it:
@@ -312,6 +344,7 @@ When a subagent ends, it moves to the list of the ended subagents. The last row 
   5 ended · 1 failed                −
   󰄳  Compare the tw… general · 3m 11s
   󰅙  Check the Windows… explore · 34s
+     Rate limit exceeded: retry afte…
   󰄳  Find the config l… explore · 48s
   󰍷  Rewrite the README general · 12s
                                ↓ more
@@ -327,11 +360,32 @@ This table shows the marks:
 
 The newest end is first. The time is the length of the last run. When a subagent runs again, it goes back to the running subagents. The row does not show until a subagent ends, and the number of the failed subagents does not show when no subagent failed.
 
-The first 4 subagents show. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+The reason of a failure shows below the name, in the error color. It has 1 row, and `…` shows that the text is longer. After a resume, the reason shows when the Plugin has loaded the messages of the subagent. The Plugin does not load the messages of a subagent that a Code Mode script started. The reason of such a subagent shows only while opencode holds its messages, or after the Plugin saw the reason.
+
+The first 4 subagents show. A reason does not count as a subagent. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent or on its reason opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
 
 While a revert hides the message that started a subagent, the ended subagent does not show and does not count. When you cancel the revert, it shows again. After a new prompt completes the revert, it stays hidden. A subagent that a Code Mode script started always shows, because no message of the session starts it.
 
 After a resume, the list first shows each ended subagent that opencode has. When the full history of the session is there, the subagents of removed messages go away. A subagent that a different subagent started can show later, because the Plugin first finds it in the messages.
+
+#### The folded title row of `Agents & shells`
+
+When you fold `Agents & shells`, the title row still shows the work and the failures:
+
+```text
+▶ Agents & shells:      󰪟 󰚩 4 󰆍 2 󰅙 1
+```
+
+This table shows the items in their sequence:
+
+| Icon | What it means                                                                     |
+| ---- | --------------------------------------------------------------------------------- |
+| `󰪟`  | A subagent or a background shell runs. This mark moves and has no number          |
+| `󰚩`  | The number of the running subagents, with those that a different subagent started |
+| `󰆍`  | The number of the background shells, with the shells of the subagents             |
+| `󰅙`  | The number of the failed subagents, as in the row of the ended subagents          |
+
+An item with the number 0 does not show. When no work runs and no subagent failed, the right side is empty.
 
 #### The toasts of the subagents and shells
 

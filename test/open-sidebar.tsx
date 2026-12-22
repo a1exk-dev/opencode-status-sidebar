@@ -27,6 +27,10 @@ export type Screen = {
   readonly selected: () => string;
   // Clicks with the left button when the test gives no button.
   readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // Clicks as a person does: the screen draws a frame between the press and the release.
+  readonly slowClick: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // Selects the text of a row from the column `x` to the column `endX`.
+  readonly select: (x: number, y: number, endX: number) => Promise<void>;
   // Moves the pointer with no button.
   readonly point: (x: number, y: number) => Promise<void>;
   // The number of redraws that the Plugin asked for.
@@ -37,19 +41,29 @@ export type Screen = {
   readonly show: (shown: boolean) => void;
   // Stops the Plugin.
   readonly release: () => void;
+  // The open dialog. The position of `fg` and `scroll` is inside its box.
+  readonly dialog: {
+    // Draws the screen and gives the rows of the dialog, with no space at the ends. It gives undefined with no open dialog.
+    readonly frame: () => Promise<ReadonlyArray<string> | undefined>;
+    readonly fg: (row: number, column: number) => RGBA | undefined;
+    readonly scroll: (direction: 'up' | 'down', row: number) => Promise<void>;
+    readonly click: (x: number, y: number) => Promise<void>;
+  };
   readonly destroy: () => void;
 };
 
 type OpenOptions = {
   readonly sessionID?: () => string;
   readonly width?: number;
+  // The size of the terminal. The default has the width of the Sidebar.
+  readonly terminal?: { readonly width: number; readonly height: number };
 };
 
 // Starts the Plugin and draws its claim on `sidebar.content` for the session.
 export async function openSidebar(
-  { host, claims, draws }: ReturnType<typeof fakeHost>,
+  { host, claims, draws, dialogs }: ReturnType<typeof fakeHost>,
   git: Parameters<typeof start>[2],
-  { sessionID = () => 'ses_1', width = 30 }: OpenOptions = {},
+  { sessionID = () => 'ses_1', width = 30, terminal = { width, height: 80 } }: OpenOptions = {},
 ): Promise<Screen> {
   const release = start(host, Pass, git);
   const [shown, setShown] = createSignal(true);
@@ -63,33 +77,70 @@ export async function openSidebar(
   const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
-      <box
-        flexShrink={0}
-        ref={(box: BoxRenderable) => {
-          area = box;
-        }}
-      >
-        <Show when={shown() && draws(content)}>{content.render(input)}</Show>
-      </box>
+      <>
+        <box
+          flexShrink={0}
+          width={width}
+          ref={(box: BoxRenderable) => {
+            area = box;
+          }}
+        >
+          <Show when={shown() && draws(content)}>{content.render(input)}</Show>
+        </box>
+        <dialogs.View />
+      </>
     ),
     // The full Sidebar has fewer rows.
-    { width, height: 80, clock },
+    { ...terminal, clock },
   );
   const hasAttribute = (row: number, column: number, attribute: number): boolean => {
     const span = cellSpan(t.captureSpans().lines, row, column);
     return span !== undefined && (span.attributes & attribute) !== 0;
   };
   const redraw = vi.spyOn(t.renderer, 'requestRender');
+  const drawRows = async (): Promise<Array<string>> => {
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    // The first pass gives each box its width. The next pass draws the rows for that width.
+    await t.renderOnce();
+    await t.renderOnce();
+    return t.captureCharFrame().split('\n');
+  };
+  const dialogBox = (): BoxRenderable => {
+    const box = dialogs.area();
+    if (box === undefined) {
+      throw new Error('The Plugin did not open a dialog.');
+    }
+    return box;
+  };
   return {
     frame: async () => {
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-      // The first pass gives each box its width. The next pass draws the rows for that width.
-      await t.renderOnce();
-      await t.renderOnce();
-      const rows = t.captureCharFrame().trimEnd().split('\n');
-      return rows.map((row) => row.trimEnd());
+      const rows = await drawRows();
+      return rows
+        .join('\n')
+        .trimEnd()
+        .split('\n')
+        .map((row) => row.trimEnd());
+    },
+    dialog: {
+      frame: async () => {
+        const rows = await drawRows();
+        if (!dialogs.isOpen()) {
+          return undefined;
+        }
+        const { x, y, width: columns, height } = dialogBox();
+        return rows.slice(y, y + height).map((row) => row.slice(x, x + columns).trim());
+      },
+      fg: (row, column) =>
+        cellColor(t.captureSpans().lines, row + dialogBox().y, column + dialogBox().x),
+      scroll: async (direction, row) => {
+        await t.mockMouse.scroll(dialogBox().x + 5, dialogBox().y + row, direction);
+      },
+      click: async (x, y) => {
+        await t.mockMouse.pressDown(dialogBox().x + x, dialogBox().y + y);
+        await t.mockMouse.release(dialogBox().x + x, dialogBox().y + y);
+      },
     },
     fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
     bold: (row, column) => hasAttribute(row, column, TextAttributes.BOLD),
@@ -98,6 +149,17 @@ export async function openSidebar(
     height: () => area?.height ?? 0,
     click: async (x, y, button) => {
       await t.mockMouse.click(x, y, button);
+    },
+    slowClick: async (x, y, button) => {
+      await t.mockMouse.pressDown(x, y, button);
+      await drawRows();
+      await t.mockMouse.release(x, y, button);
+    },
+    select: async (x, y, endX) => {
+      await t.mockMouse.pressDown(x, y);
+      await t.mockMouse.moveTo(endX, y);
+      await drawRows();
+      await t.mockMouse.release(endX, y);
     },
     point: async (x, y) => {
       await t.mockMouse.moveTo(x, y);
@@ -152,6 +214,12 @@ export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Sc
     height: () => (end ?? screen.height()) - top,
     click: async (x, y, button) => {
       await screen.click(x, y + top, button);
+    },
+    slowClick: async (x, y, button) => {
+      await screen.slowClick(x, y + top, button);
+    },
+    select: async (x, y, endX) => {
+      await screen.select(x, y + top, endX);
     },
     point: async (x, y) => {
       await screen.point(x, y + top);

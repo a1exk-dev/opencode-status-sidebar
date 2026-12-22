@@ -53,6 +53,8 @@ export function keptMessage(message: SessionMessage): SessionMessage {
         type: message.type,
         outcome: message.outcome,
         time: { created: message.time.created },
+        // The error can also hold the full answer of a provider.
+        error: message.error && { message: message.error.message },
       };
     default:
       return { id, type: message.type };

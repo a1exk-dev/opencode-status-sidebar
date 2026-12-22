@@ -19,9 +19,11 @@ import type {
 import type { RawOptions } from '../src/options.ts';
 import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
 import plugin from '../src/tui.tsx';
+import type { FakeDialogs } from './fake-dialog.tsx';
+import { fakeDialogs } from './fake-dialog.tsx';
 import type { ToastOptions } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
-import { theme } from './render.ts';
+import { dialogTheme, theme } from './render.ts';
 
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
 export const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -53,8 +55,10 @@ type FakeHostInput = {
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
   // The status of each session. Like the host, a session with no known status is idle.
   readonly statuses?: () => Readonly<Record<string, 'idle' | 'running'>>;
-  // The running background jobs of all sessions.
-  readonly jobs?: () => ReadonlyArray<FakeJob>;
+  // The running background jobs of all sessions. `absent` is a version of opencode with no `data.job`.
+  readonly jobs?: (() => ReadonlyArray<FakeJob>) | 'absent';
+  // Answers the requests for the shells. The default is a server that has no shell.
+  readonly shells?: Host['client']['shell'];
   // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
   readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
@@ -129,6 +133,15 @@ export function readPage(
   return { data, cursor: last === undefined ? {} : { next: `next:${last.id}` } };
 }
 
+// The error of the server for a shell that it does not have. Like the client, it is not an `Error`.
+export const shellNotFound = ({ id }: { readonly id: string }): Promise<never> =>
+  // oxlint-disable-next-line typescript/prefer-promise-reject-errors
+  Promise.reject({
+    _tag: 'ShellNotFoundError',
+    id,
+    message: `Shell command not found: ${id}`,
+  });
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
   options = {},
@@ -141,6 +154,7 @@ export function fakeHost({
   messages = () => ({}),
   statuses = () => ({}),
   jobs = () => [],
+  shells = { get: shellNotFound, output: shellNotFound },
   pending = () => ({}),
   loadMessages = (input) =>
     Promise.resolve(readPage(untrack(messages)[input.sessionID] ?? [], input)),
@@ -164,6 +178,7 @@ export function fakeHost({
   // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  dialogs: FakeDialogs;
   // Each page that the Plugin opened.
   opened: Array<Parameters<Host['ui']['router']['navigate']>[0]>;
   // The number of event handlers that the Plugin did not release.
@@ -185,6 +200,7 @@ export function fakeHost({
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
   const storage = fakeStorage();
+  const dialogs = fakeDialogs();
   const opened: ReturnType<typeof fakeHost>['opened'] = [];
   const rootOf = (sessionID: string): string => {
     const parentID = tree()[sessionID]?.parentID;
@@ -198,8 +214,8 @@ export function fakeHost({
     options,
     app: { version: '2.5.1' },
     renderer: { widthMethod: 'unicode' },
-    theme,
-    keymap: { commands },
+    theme: { ...theme, surface: () => dialogTheme },
+    keymap: { commands, layer: dialogs.layer },
     data: {
       on: (type, handler) => {
         const listener = (event: HostEvent): void => {
@@ -239,7 +255,10 @@ export function fakeHost({
         },
       },
       // Like the host, it gives no job of a session above the session or in a different tree.
-      job: { list: (sessionID) => jobs().filter((job) => isBelow(job.sessionID, sessionID)) },
+      job:
+        jobs === 'absent'
+          ? undefined
+          : { list: (sessionID) => jobs().filter((job) => isBelow(job.sessionID, sessionID)) },
       location: {
         model: {
           list: (location) => models()[locationKey(location)],
@@ -266,6 +285,7 @@ export function fakeHost({
       },
       config: { get: ({ location }) => readConfig(location.directory) },
       message: { list: loadMessages },
+      shell: shells,
       rpc: () => ({
         todowrite: (_input, { location }) => askTodoTool(location.directory),
         folders: (_input, { location }) => askFolders(location.directory),
@@ -282,6 +302,7 @@ export function fakeHost({
         };
       },
       toast,
+      dialog: dialogs.dialog,
       router: {
         navigate: (destination) => {
           opened.push(destination);
@@ -311,6 +332,7 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
+    dialogs,
     opened,
     handlerCount: () => listeners.size,
     emit: (type, directory) => {

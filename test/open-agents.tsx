@@ -83,6 +83,7 @@ type Setup = Omit<FakeHostInput, 'tree' | 'statuses'> & {
   // The sessions that opencode works in. The default is each session of `tree`.
   readonly running?: () => ReadonlyArray<string>;
   readonly sessionID?: () => string;
+  readonly terminal?: { readonly width: number; readonly height: number };
 };
 
 // Draws the Sidebar for the session `ses_1` and gives the rows of `Agents & shells`.
@@ -90,9 +91,14 @@ export async function openAgents({
   tree = () => ({}),
   running = () => Object.keys(tree()),
   sessionID,
+  terminal,
   ...rest
 }: Setup = {}): Promise<
-  Screen & Pick<ReturnType<typeof fakeHost>, 'opened' | 'toasts' | 'stageRevert' | 'completeRevert'>
+  Screen &
+    Pick<
+      ReturnType<typeof fakeHost>,
+      'opened' | 'dialogs' | 'toasts' | 'stageRevert' | 'completeRevert'
+    >
 > {
   const fake = fakeHost({
     ...rest,
@@ -102,10 +108,12 @@ export async function openAgents({
   const sidebar = await openSidebar(fake, fakeGit().git, {
     width: WIDTH,
     ...(sessionID && { sessionID }),
+    ...(terminal && { terminal }),
   });
   return {
     ...onlyPlugin(sidebar, 'Agents & shells'),
     opened: fake.opened,
+    dialogs: fake.dialogs,
     toasts: fake.toasts,
     stageRevert: fake.stageRevert,
     completeRevert: fake.completeRevert,

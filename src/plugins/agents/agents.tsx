@@ -6,6 +6,7 @@ import { createCountedSessions } from '../counted-sessions.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import { createCountSubagents } from './counted-subagents.ts';
+import { WorkTally } from './title-row.tsx';
 import type { WorkList } from './work-list.ts';
 import { readWorkList, runningCount } from './work-list.ts';
 
@@ -36,7 +37,11 @@ export function agentsPlugin(session: SessionData): SidebarPlugin {
       return (
         // Each session gets its own body, so its lists start closed.
         <Show when={session.sessionID()} keyed>
-          <Body list={list()} onOpenSession={session.openSession} />
+          <Body
+            list={list()}
+            onOpenSession={session.openSession}
+            onOpenOutput={session.openOutput}
+          />
         </Show>
       );
     },
@@ -47,6 +52,10 @@ export function agentsPlugin(session: SessionData): SidebarPlugin {
           {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
         </Show>
       );
+    },
+    summary: (): JSX.Element => {
+      const list = createWorkList(session);
+      return <WorkTally list={list()} />;
     },
   };
 }

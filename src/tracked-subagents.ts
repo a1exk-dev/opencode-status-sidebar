@@ -59,7 +59,7 @@ export function trackSubagents({
   };
   const shownJobs = (): ReadonlyArray<Job> => {
     const family = shownFamily();
-    return family === undefined ? [] : data.job.list(family);
+    return family === undefined ? [] : (data.job?.list?.(family) ?? []);
   };
   // The job list is the only source for a nested subagent that started before the Plugin, while opencode did not load it.
   const listed = (sessionID: string): Known | undefined => {
