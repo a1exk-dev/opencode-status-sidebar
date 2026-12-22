@@ -3,13 +3,13 @@ import { useRenderer } from '@opentui/solid';
 import { createMemo } from 'solid-js';
 import { useParts } from './context.ts';
 import type { Label } from './label.ts';
-import { gapThatFits, Labels } from './labels.tsx';
+import { gapThatFits, Labels, labelsFit, SHORT_GAP } from './labels.tsx';
 import type { ItemMark } from './mark.tsx';
 import { glyphOf } from './mark.tsx';
 import { useTitleRoom } from './title-room.ts';
 
 // A mark, and the count of the items in its state. An item with a count of 0 does not show.
-type MarkItem = { readonly mark: ItemMark; readonly count?: number };
+export type MarkItem = { readonly mark: ItemMark; readonly count?: number };
 
 // One item of a tally: a mark with or without a count, or a text with no mark.
 export type TallyItem = MarkItem | Label;
@@ -28,13 +28,15 @@ function shownItems(items: ReadonlyArray<TallyItem>): ReadonlyArray<TallyItem> {
 }
 
 // The marks and the counts of a folded Sidebar plugin, for the right side of its title row.
-// When the items do not fit next to the title, each gap is 1 column shorter.
-export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.Element {
+// When the items do not fit next to the title, each gap is 1 column shorter. When this form also does not fit, the items of
+// `short` replace all items.
+export function Tally(props: {
+  readonly items: ReadonlyArray<TallyItem>;
+  readonly short?: ReadonlyArray<TallyItem>;
+}): JSX.Element {
   const parts = useParts();
   const renderer = useRenderer();
   const room = useTitleRoom();
-  const shown = createMemo(() => shownItems(props.items));
-  parts.clock.holdWhile(() => shown().some(moves));
   const label = (item: TallyItem, gap: string): Label => {
     if (!hasMark(item)) {
       return item;
@@ -42,7 +44,17 @@ export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.
     const { glyph, color } = glyphOf(item.mark, parts);
     return { text: item.count === undefined ? glyph : glyph + gap + String(item.count), color };
   };
-  const labelsWith = (gap: string): ReadonlyArray<Label> => shown().map((item) => label(item, gap));
+  const labelsOf = (items: ReadonlyArray<TallyItem>, gap: string): ReadonlyArray<Label> =>
+    items.map((item) => label(item, gap));
+  const shown = createMemo(() => {
+    const items = shownItems(props.items);
+    return props.short === undefined ||
+      labelsFit(labelsOf(items, SHORT_GAP), SHORT_GAP, room(), renderer.widthMethod)
+      ? items
+      : shownItems(props.short);
+  });
+  parts.clock.holdWhile(() => shown().some(moves));
+  const labelsWith = (gap: string): ReadonlyArray<Label> => labelsOf(shown(), gap);
   const gap = createMemo(() => gapThatFits(labelsWith, room(), renderer.widthMethod));
   const labels = createMemo(() => labelsWith(gap()));
   return <Labels labels={labels()} gap={gap()} />;

@@ -147,7 +147,7 @@ describe('the Plugin entry', () => {
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
-      height: 25,
+      height: 30,
     });
     const rows = frame.trimEnd().split('\n');
     expect(rows.map((row) => row.trimEnd())).toEqual([
@@ -169,6 +169,11 @@ describe('the Plugin entry', () => {
       '▼ Todo:',
       '',
       '  no tasks yet',
+      '',
+      '─'.repeat(42),
+      `▼ Skills:${'0'.padStart(33)}`,
+      '',
+      '  no skills used yet',
     ]);
   });
 

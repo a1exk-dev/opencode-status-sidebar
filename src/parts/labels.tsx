@@ -8,6 +8,14 @@ import { GAP } from './mark.tsx';
 // The gap when the labels do not fit with the full gap.
 export const SHORT_GAP = ' ';
 
+// Tells if the labels fit `room` terminal columns, with `gap` between them.
+export const labelsFit = (
+  labels: ReadonlyArray<Label>,
+  gap: string,
+  room: number,
+  widthMethod: WidthMethod,
+): boolean => columnsOf(labels.map(({ text }) => text).join(gap), widthMethod) <= room;
+
 // The gap between the labels of a row with `room` terminal columns. `labelsWith` gives the labels for a gap, because the
 // gap can also be inside a label.
 export function gapThatFits(
@@ -15,10 +23,7 @@ export function gapThatFits(
   room: number,
   widthMethod: WidthMethod,
 ): string {
-  const full = labelsWith(GAP)
-    .map(({ text }) => text)
-    .join(GAP);
-  return columnsOf(full, widthMethod) <= room ? GAP : SHORT_GAP;
+  return labelsFit(labelsWith(GAP), GAP, room, widthMethod) ? GAP : SHORT_GAP;
 }
 
 // Labels next to each other, with a gap between them. The parent is a row.

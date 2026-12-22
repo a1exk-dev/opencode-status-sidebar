@@ -21,7 +21,15 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
-This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part tells the TUI part if the `todowrite` tool is on. opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, but `Todo` cannot tell you that the tool is off.
+This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 2 answers:
+
+- If the `todowrite` tool is on. `Todo` uses this answer.
+- The home, config, and cache folders of the opencode server. `Skills` uses these folders to find the source of each skill.
+
+opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 2 limits:
+
+- `Todo` cannot tell you that the tool is off.
+- `Skills` uses the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
 
 ### Options
 
@@ -53,6 +61,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                            |
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
 | `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
+| `Skills`       | The skills that the session used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                                      |
 
 The title row of `Context` can also show these states:
 
@@ -75,7 +84,7 @@ After a resume, opencode holds only the newest 20 messages of the session. The P
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before. When messages are absent after them, the Plugin loads the newest messages in pages of 200 until no message is absent. When a request fails, the Plugin keeps the messages that it has and shows no message.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages, and `Skills` shows only the skills from before them.
 
 #### Turn on the todo list
 
@@ -92,6 +101,40 @@ While the tool is off and the session has no list, `Todo` shows `todowrite is of
 `↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart, after you fold `Todo`, and after you change the session tab. A new list of the agent does not close it.
 
 After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message, and `Todo` continues to show `no tasks yet`.
+
+#### The used skills
+
+`Skills` shows 1 row for each skill that the agent loaded or that you attached to a prompt. A second use of a skill adds no row and does not move the row. `Skills` shows `no skills used yet` until the session uses a skill.
+
+This table shows the sources:
+
+| Icon | Text at the right      | Where the skill comes from                                                                                               |
+| ---- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `󰀓`  | `user`                 | Your opencode config folder, `~/.claude/skills`, or `~/.agents/skills`                                                   |
+| `󰉖`  | `project`              | `.opencode/skill`, `.opencode/skills`, `.claude/skills`, or `.agents/skills` in the session folder or in a parent folder |
+| `󰆧`  | `built-in`             | opencode                                                                                                                 |
+| `󱐥`  | The name of the server | An MCP server                                                                                                            |
+| `󰢻`  | `config`               | A path in the `skills` setting of opencode, or a different folder                                                        |
+| `󰖟`  | `url`                  | A URL in the `skills` setting of opencode                                                                                |
+| `󱨧`  | No text                | The Plugin does not know the source                                                                                      |
+
+The home, config, and cache folders are the folders of the opencode server. Until the server part gives them, `Skills` uses the folders of the TUI process.
+
+While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
+
+The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Skills`, and after you change the session tab.
+
+When folded, the title row shows the icon and the number of the used skills for each source:
+
+```text
+▶ Skills:      󰀓  2  󰉖  4  󰆧  1  󱐥  1
+```
+
+The loads in progress and the failed loads are first, each with its mark. Such a skill does not count in its source. All MCP servers have 1 count. In a narrow sidebar, the gaps get shorter. When the counts still do not fit, `󱨧` and the total replace the counts of the sources.
+
+The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
+
+After a resume, `Skills` shows only the skills in the messages that opencode holds and in the older messages that the Plugin loaded.
 
 ### Turn off the Plugin
 

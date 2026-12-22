@@ -1,6 +1,6 @@
 import { Rpc } from '@opencode/plugin/rpc';
 
-// The TUI part and the server part share only this file.
+// The TUI part and the server part share only this file and `opencode-folders.ts`.
 
 // The 2 parts have the same id, so one entry `-<id>` in a config file turns off the 2 parts.
 export const PLUGIN_ID = 'a1exk-dev.opencode-status-sidebar';
@@ -22,9 +22,24 @@ export const StatusRpc = Rpc.define({
         additionalProperties: false,
       },
     },
+    // Gives the folders in which the server finds its config, its cache, and the skills of the user.
+    folders: {
+      input: { type: 'object', additionalProperties: false },
+      output: {
+        type: 'object',
+        properties: {
+          home: { type: 'string' },
+          config: { type: 'string' },
+          cache: { type: 'string' },
+        },
+        required: ['home', 'config', 'cache'],
+        additionalProperties: false,
+      },
+    },
   },
   events: {},
 });
 
-// The answer of `todowrite` as the TUI part gets it. A JSON Schema gives no type, so the TUI part must examine the value.
+// The answers as the TUI part gets them. A JSON Schema gives no type, so the TUI part must examine each value.
 export type TodowriteAnswer = Rpc.Output<(typeof StatusRpc)['methods']['todowrite']['output']>;
+export type FoldersAnswer = Rpc.Output<(typeof StatusRpc)['methods']['folders']['output']>;
