@@ -29,6 +29,10 @@ type FakeHostInput = {
   readonly reverts?: () => Readonly<Record<string, string | undefined>>;
   // The messages of each session. The default is a new session.
   readonly messages?: () => Readonly<Record<string, ReadonlyArray<SessionMessage>>>;
+  // The status of each session. Like the host, a session with no known status is idle.
+  readonly statuses?: () => Readonly<Record<string, 'idle' | 'running'>>;
+  // The ids of the prompts that wait in each session. Such a prompt is also in `messages`.
+  readonly pending?: () => Readonly<Record<string, ReadonlyArray<string>>>;
   // Answers a request for the messages of a session. The default gives the newest messages of `messages`.
   readonly loadMessages?: Host['client']['message']['list'];
   // The model list of each location, by its `locationKey`. A location with no list is one that the host did not sync.
@@ -61,6 +65,8 @@ export function fakeHost({
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
+  statuses = () => ({}),
+  pending = () => ({}),
   loadMessages = ({ sessionID, limit = 50, order = 'desc' }) => {
     const all = untrack(messages)[sessionID] ?? [];
     return Promise.resolve({
@@ -78,8 +84,13 @@ export function fakeHost({
   // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  // The number of event handlers that the Plugin did not release.
+  handlerCount: () => number;
   // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (type: Exclude<EventType, (StreamEvent | RevertEvent)['type']>, directory: string) => void;
+  emit: (
+    type: Exclude<EventType, (StreamEvent | RevertEvent)['type']>,
+    directory: string,
+  ) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
   // Tells that a new prompt completed a revert. `to` is the first removed message.
@@ -115,7 +126,11 @@ export function fakeHost({
                 revert: messageID === undefined ? undefined : { messageID },
               };
         },
+        status: (sessionID) => statuses()[sessionID] ?? 'idle',
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
+        pending: {
+          list: (sessionID) => (pending()[sessionID] ?? []).map((id) => ({ id })),
+        },
       },
       location: {
         model: {
@@ -166,6 +181,7 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
+    handlerCount: () => [...handlers.values()].reduce((count, { size }) => count + size, 0),
     emit: (type, directory) => {
       // The host also gives the folder of the event.
       const event = { type, location: { directory } };

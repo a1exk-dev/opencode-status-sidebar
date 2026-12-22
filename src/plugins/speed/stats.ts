@@ -44,7 +44,11 @@ export function turnStats(turn: Turn, now: number): Stats {
   let ms = 0;
   const last = turn.steps.at(-1);
   for (const step of turn.steps) {
-    const output = stepOutput(step, turn.running && step === last, now);
+    const output = stepOutput(
+      step,
+      turn.running && step === last && step.completed === undefined,
+      now,
+    );
     if (output !== undefined) {
       tokens += output.tokens;
       ms += output.ms;

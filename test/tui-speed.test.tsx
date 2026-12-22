@@ -375,12 +375,24 @@ type Live = {
   readonly screen: Screen;
   readonly fake: ReturnType<typeof fakeHost>;
   readonly setMessages: (messages: ReadonlyArray<SessionMessage>) => void;
+  readonly setStatus: (status: 'idle' | 'running') => void;
+  // The ids of the prompts that wait.
+  readonly setPending: (ids: ReadonlyArray<string>) => void;
+  readonly setRevert: (messageID: string | undefined) => void;
 };
 
 // Draws the Sidebar with a running reply in the session `ses_1`.
 async function openRunning(start = RUNNING): Promise<Live> {
   const [messages, setMessages] = createSignal(start);
-  const fake = fakeHost({ messages: () => ({ ses_1: messages() }) });
+  const [status, setStatus] = createSignal<'idle' | 'running'>('running');
+  const [pending, setPending] = createSignal<ReadonlyArray<string>>([]);
+  const [revert, setRevert] = createSignal<string>();
+  const fake = fakeHost({
+    messages: () => ({ ses_1: messages() }),
+    statuses: () => ({ ses_1: status() }),
+    pending: () => ({ ses_1: pending() }),
+    reverts: () => ({ ses_1: revert() }),
+  });
   const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: 37 }), 'Speed');
   await screen.frame();
   return {
@@ -388,6 +400,15 @@ async function openRunning(start = RUNNING): Promise<Live> {
     fake,
     setMessages: (next) => {
       setMessages(next);
+    },
+    setStatus: (next) => {
+      setStatus(next);
+    },
+    setPending: (ids) => {
+      setPending(ids);
+    },
+    setRevert: (messageID) => {
+      setRevert(messageID);
     },
   };
 }
@@ -954,6 +975,94 @@ describe('the live estimate of TG', () => {
     screen.destroy();
   });
 
+  // opencode adds the next step only when its first token arrives.
+  test('keeps the estimate and the timer between 2 steps', async () => {
+    const { screen, setMessages, setStatus } = await openRunning();
+    const running = vi.getTimerCount();
+    const ended = DONE.slice(0, -1);
+    setMessages(ended);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '~70 t/s']);
+    expect(vi.getTimerCount()).toBe(running);
+    await screen.click(0, 0);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                      ~70 t/s']);
+    setMessages(DONE);
+    // The status can change after the idle message arrives.
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       70 t/s']);
+    setMessages(ended);
+    setStatus('idle');
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       70 t/s']);
+    expect(vi.getTimerCount()).toBe(running - 1);
+    screen.destroy();
+  });
+
+  test('gives no estimate for a failed step while the session still runs', async () => {
+    const { screen, fake, setMessages } = await openRunning();
+    fake.stream('session.text.delta', text(400));
+    setMessages([user(), step({ created: 0, firstToken: 1000, completed: 1100 })]);
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await values(screen)).toEqual(['1.0s', '–', '–']);
+    screen.destroy();
+  });
+
+  // opencode reads the status from the server after it connects.
+  test('shows the estimate of a running step before opencode knows the status', async () => {
+    const { screen, fake, setStatus } = await openRunning();
+    setStatus('idle');
+    fake.stream('session.text.delta', text(400));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~100 t/s']);
+    screen.destroy();
+  });
+
+  test('shows no estimate for the last turn before a revert while the session runs', async () => {
+    const { screen, setMessages, setRevert } = await openRunning();
+    // The user sent the second prompt during the reply, so no idle message separates the 2 turns.
+    setMessages([...DONE.slice(0, -1), user('msg_2'), step({ created: 3000, firstToken: 3500 })]);
+    setRevert('msg_2');
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '70 t/s']);
+    screen.destroy();
+  });
+
+  test('starts no turn at a prompt that waits until the reply ends', async () => {
+    vi.setSystemTime(21_000);
+    const older = turns([20, 40]);
+    const start = user('msg_new');
+    const waiting = user('msg_waiting');
+    const running = step({ created: 20_000, firstToken: 21_000 });
+    const { screen, fake, setMessages, setPending } = await openRunning([...older, start, running]);
+    const timers = vi.getTimerCount();
+    setPending(['msg_waiting']);
+    setMessages([...older, start, running, waiting]);
+    fake.stream('session.text.delta', text(120, 'msg_step_20000'));
+    vi.advanceTimersByTime(1000);
+    expect(await values(screen)).toEqual(['1.0s', '–', '~30 t/s']);
+    expect(screen.fg(7, 4)).toEqual(accent);
+    expect(vi.getTimerCount()).toBe(timers);
+    // opencode adds the next step after the prompt that waits.
+    const first = step(
+      { created: 20_000, firstToken: 21_000, streamed: 22_000, completed: 22_000 },
+      tokens(500, 30),
+    );
+    const second = step(
+      { created: 22_000, firstToken: 23_000, streamed: 24_000, completed: 24_000 },
+      tokens(500, 50),
+    );
+    setMessages([...older, start, first, waiting, second]);
+    // 80 tokens in 2 s.
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '~40 t/s']);
+    // The delivery moves the prompt to the end.
+    setPending([]);
+    setMessages([...older, start, first, second, idle, waiting]);
+    expect(await values(screen)).toEqual(['–', '–', '–']);
+    expect(await chart(screen)).toEqual([
+      chartRow(' ██', '40'),
+      chartRow(' ██'),
+      chartRow('▁██', '20'),
+    ]);
+    expect(screen.fg(7, 4)).toEqual(muted);
+    screen.destroy();
+  });
+
   test('runs 1 timer after a fold and after an unfold', async () => {
     const { screen } = await openRunning();
     const running = vi.getTimerCount();
@@ -974,6 +1083,16 @@ describe('the live estimate of TG', () => {
     expect(vi.getTimerCount()).toBeGreaterThan(0);
     stop(screen);
     expect(vi.getTimerCount()).toBe(0);
+    screen.destroy();
+  });
+
+  test('releases each event handler when the Plugin stops', async () => {
+    const { screen, fake } = await openRunning();
+    screen.show(false);
+    // The Plugin counts the text and applies the reverts also while the Sidebar is hidden.
+    expect(fake.handlerCount()).toBeGreaterThan(0);
+    screen.release();
+    expect(fake.handlerCount()).toBe(0);
     screen.destroy();
   });
 

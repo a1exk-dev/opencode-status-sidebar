@@ -6,6 +6,7 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
 
@@ -77,7 +78,12 @@ export type Host = {
     readonly on: (type: EventType, handler: (event: HostEvent) => void) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
+      // Tells if opencode works in the session. It is `idle` while opencode does not know the status yet.
+      readonly status: Context['data']['session']['status'];
+      // `list` also gives the prompts that wait, each at the position where the user sent it.
       readonly message: { readonly list: (sessionID: string) => ReadonlyArray<SessionMessage> };
+      // The inputs that wait for their delivery. A prompt has the id of its user message.
+      readonly pending: { readonly list: (sessionID: string) => ReadonlyArray<PendingInput> };
     };
     readonly location: {
       readonly model: {
