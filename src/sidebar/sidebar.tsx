@@ -13,9 +13,12 @@ import {
   untrack,
 } from 'solid-js';
 import { columnsOf } from '../columns.ts';
+import type { GitState } from '../header/git-state.ts';
+import { Header } from '../header/header.tsx';
 import { createMovingClock } from '../parts/clock.ts';
 import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
+import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
 import type { SidebarTheme } from '../theme.ts';
@@ -34,6 +37,10 @@ const TITLE_GAP = 1;
 export type SidebarPluginProvider = (props: { readonly children: JSX.Element }) => JSX.Element;
 
 export type SidebarProps = {
+  // The path of the session folder for the Header. It is undefined when opencode does not have the session.
+  readonly path: string | undefined;
+  // The git state for the Header. It is undefined when there is no repo and when there is no git result.
+  readonly git: GitState | undefined;
   readonly plugins: ReadonlyArray<SidebarPlugin>;
   readonly folded: () => Folded;
   readonly onToggle: (id: string, folded: boolean) => void;
@@ -52,45 +59,44 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     },
   };
   return (
-    <Show when={rows().length > 0}>
+    <box width="100%">
+      <Header path={props.path} git={props.git} theme={props.theme} />
       <PartsProvider value={parts}>
-        <box width="100%">
-          <Index each={rows()}>
-            {(row): JSX.Element => {
-              // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
-              // change does not draw the body again.
-              const plugin = untrack(row).plugin;
-              const block = {
-                plugin,
-                theme: props.theme,
-                get folded(): boolean {
-                  return row().folded;
-                },
-                onToggle: (): void => {
-                  props.onToggle(plugin.id, !row().folded);
-                },
-              };
-              const fallback = (error: unknown): JSX.Element => (
-                <PluginBlock {...block} failure={{ error }} />
-              );
-              return (
-                <>
-                  <Show when={row().ruleAbove}>
-                    <Rule color={props.theme.border.base} />
-                  </Show>
-                  {/* The boundary holds the title row too, because the title row calls count and summary. */}
-                  <ErrorBoundary fallback={fallback}>
-                    <props.provider>
-                      <PluginBlock {...block} />
-                    </props.provider>
-                  </ErrorBoundary>
-                </>
-              );
-            }}
-          </Index>
-        </box>
+        <Index each={rows()}>
+          {(row): JSX.Element => {
+            // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
+            // change does not draw the body again.
+            const plugin = untrack(row).plugin;
+            const block = {
+              plugin,
+              theme: props.theme,
+              get folded(): boolean {
+                return row().folded;
+              },
+              onToggle: (): void => {
+                props.onToggle(plugin.id, !row().folded);
+              },
+            };
+            const fallback = (error: unknown): JSX.Element => (
+              <PluginBlock {...block} failure={{ error }} />
+            );
+            return (
+              <>
+                <Show when={row().ruleAbove}>
+                  <Rule glyph="─" color={props.theme.border.base} />
+                </Show>
+                {/* The boundary holds the title row too, because the title row calls count and summary. */}
+                <ErrorBoundary fallback={fallback}>
+                  <props.provider>
+                    <PluginBlock {...block} />
+                  </props.provider>
+                </ErrorBoundary>
+              </>
+            );
+          }}
+        </Index>
       </PartsProvider>
-    </Show>
+    </box>
   );
 }
 
@@ -134,16 +140,6 @@ function PluginError(props: { readonly error: unknown; readonly color: RGBA }): 
   const message = (): string =>
     props.error instanceof Error ? props.error.message : String(props.error);
   return <text fg={props.color}>Error: {message()}</text>;
-}
-
-// A rule across the full width.
-function Rule(props: { readonly color: RGBA }): JSX.Element {
-  const measured = createWidth(0);
-  return (
-    <box width="100%" onSizeChange={measured.onSizeChange}>
-      <text fg={props.color}>{'─'.repeat(measured.width())}</text>
-    </box>
-  );
 }
 
 function TitleRow(props: {

@@ -9,8 +9,12 @@ An npm package that opencode loads, for example this project. The word alone nev
 _Avoid_: Mod
 
 **Sidebar**:
-The area at the side of the opencode session screen that this **Plugin** draws. It holds the **Sidebar plugins** and, below them, the versions footer. The Sidebar is not a **Sidebar plugin**.
+The area at the side of the opencode session screen that this **Plugin** draws. It holds the **Header**, the **Sidebar plugins**, and, below them, the versions footer. The Sidebar is not a **Sidebar plugin**.
 _Avoid_: Panel
+
+**Header**:
+The fixed rows at the top of the **Sidebar** that show the path and the git state. The Header has no title row and does not fold. It is not a **Sidebar plugin**.
+_Avoid_: Git plugin, git section
 
 **Sidebar plugin**:
 One foldable widget in the **Sidebar**, with a title row and a body, for example the todo list or the context window.

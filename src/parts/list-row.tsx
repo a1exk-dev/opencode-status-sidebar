@@ -2,7 +2,7 @@ import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { Show } from 'solid-js';
 import { createWidth } from '../width.ts';
-import { cutEnd } from './cut-end.ts';
+import { cutEnd } from './cut.ts';
 import type { Label } from './label.ts';
 import type { ItemMark } from './mark.tsx';
 import { Mark } from './mark.tsx';

@@ -1,15 +1,12 @@
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
-import { createMemo, Index } from 'solid-js';
-import { columnsOf } from '../columns.ts';
+import { createMemo } from 'solid-js';
 import { useParts } from './context.ts';
 import type { Label } from './label.ts';
+import { gapThatFits, Labels } from './labels.tsx';
 import type { ItemMark } from './mark.tsx';
-import { GAP, glyphOf } from './mark.tsx';
+import { glyphOf } from './mark.tsx';
 import { useTitleRoom } from './title-room.ts';
-
-// The gap when the items do not fit next to the title.
-const SHORT_GAP = ' ';
 
 // A mark, and the count of the items in its state. An item with a count of 0 does not show.
 type MarkItem = { readonly mark: ItemMark; readonly count?: number };
@@ -42,25 +39,8 @@ export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.
     const { glyph, color } = glyphOf(item.mark, parts);
     return { text: item.count === undefined ? glyph : glyph + gap + String(item.count), color };
   };
-  const gap = createMemo(() => {
-    const full = shown()
-      .map((item) => label(item, GAP).text)
-      .join(GAP);
-    const columns = columnsOf(full, renderer.widthMethod);
-    return columns <= room() ? GAP : SHORT_GAP;
-  });
-  return (
-    <Index each={shown()}>
-      {(item, index): JSX.Element => (
-        <text
-          flexShrink={0}
-          marginLeft={index === 0 ? 0 : gap().length}
-          wrapMode="none"
-          fg={label(item(), gap()).color}
-        >
-          {label(item(), gap()).text}
-        </text>
-      )}
-    </Index>
-  );
+  const labelsWith = (gap: string): ReadonlyArray<Label> => shown().map((item) => label(item, gap));
+  const gap = createMemo(() => gapThatFits(labelsWith, room(), renderer.widthMethod));
+  const labels = createMemo(() => labelsWith(gap()));
+  return <Labels labels={labels()} gap={gap()} />;
 }

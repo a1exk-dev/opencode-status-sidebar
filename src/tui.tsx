@@ -1,14 +1,14 @@
 import { Plugin, PluginContextProvider } from '@opencode/plugin/tui';
 import type { JSX } from '@opentui/solid';
 import pkg from '../package.json' with { type: 'json' };
-import { animationsOn } from './animations.ts';
+import type { RunGit } from './header/run-git.ts';
+import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
-import { builtinPlugins } from './plugins/registry.ts';
 import { foldState } from './sidebar/fold-state.ts';
+import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
-import { Sidebar } from './sidebar/sidebar.tsx';
 import { VersionsFooter } from './sidebar/versions.tsx';
 import { TOAST_TITLE } from './toast.ts';
 
@@ -23,8 +23,8 @@ function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRende
   return mode === 'replace' ? { replace: path, render } : { append: path, render };
 }
 
-// `provider` gives the Plugin Context to each Sidebar plugin.
-export function start(host: Host, provider: SidebarPluginProvider): () => void {
+// `provider` gives the Plugin Context to each Sidebar plugin. `git` runs the git commands of the Header.
+export function start(host: Host, provider: SidebarPluginProvider, git: RunGit): () => void {
   const options = parseOptions(host.options);
   for (const message of options.warnings) {
     host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });
@@ -34,14 +34,13 @@ export function start(host: Host, provider: SidebarPluginProvider): () => void {
     const fold = foldState(host.storage, host.ui.toast);
     releases.push(
       host.ui.slot(
-        sidebarClaim(options.sidebarMode, 'sidebar.content', (): JSX.Element => (
-          <Sidebar
-            plugins={builtinPlugins}
-            folded={fold.folded}
-            onToggle={fold.toggle}
-            theme={host.theme}
-            animations={() => animationsOn(host.keymap.commands())}
+        sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
+          <SessionSidebar
+            host={host}
+            sessionID={input.sessionID}
+            fold={fold}
             provider={provider}
+            git={git}
           />
         )),
       ),
@@ -65,7 +64,11 @@ export function start(host: Host, provider: SidebarPluginProvider): () => void {
 export default Plugin.define({
   id: PLUGIN_ID,
   setup: (context) =>
-    start(context, (props): JSX.Element => (
-      <PluginContextProvider value={context}>{props.children}</PluginContextProvider>
-    )),
+    start(
+      context,
+      (props): JSX.Element => (
+        <PluginContextProvider value={context}>{props.children}</PluginContextProvider>
+      ),
+      runGit,
+    ),
 });

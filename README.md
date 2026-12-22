@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the state marks of the Sidebar plugins look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the state marks of the Sidebar plugins look incorrect.
 
 ## Install
 
@@ -25,10 +25,10 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 To give options, write the Plugin entry in the object form.
 
-| Option        | Values                            | What it does                                                                                                                                                                   |
-| ------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sidebar`     | `true` (default), `false`         | Draws the Sidebar plugins and the versions footer in the sidebar. `false` removes the two and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
-| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Sidebar plugins and the versions footer.                  |
+| Option        | Values                            | What it does                                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. With `false`, the Plugin ignores `sidebarMode`. |
+| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                           |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 

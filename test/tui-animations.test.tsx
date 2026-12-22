@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { Mark } from '../src/parts/mark.tsx';
 import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
+import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim } from './fake-host.ts';
 import { drawColors } from './render.ts';
 
@@ -22,16 +23,16 @@ test('stops the moving mark when the title of the opencode command changes', asy
   const { host, claims } = fakeHost({
     commands: () => [{ id: 'app.toggle.animations', title: title(), run: () => undefined }],
   });
-  start(host, Pass);
+  start(host, Pass, fakeGit().git);
   const content = findClaim(claims, 'sidebar.content');
   const draw = async (change?: () => void): Promise<string | undefined> =>
     (
       await drawColors(
         (): JSX.Element => content.render({ sessionID: 'ses_1' }),
-        { width: 30, height: 4 },
+        { width: 30, height: 8 },
         change,
       )
-    ).rows[2];
+    ).rows[6];
   expect(await draw()).not.toBe(`  ${STILL}`);
   expect(
     await draw(() => {

@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
 import type { SlotClaim as Claim } from '../src/host.ts';
 import plugin, { start } from '../src/tui.tsx';
+import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim, STORAGE_SEGMENT } from './fake-host.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
@@ -34,7 +35,7 @@ describe('the Plugin entry', () => {
 
   test('claims replace on sidebar.content and sidebar.footer with no options', () => {
     const { host, claims } = fakeHost();
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
   });
 
@@ -43,19 +44,19 @@ describe('the Plugin entry', () => {
     ['append', ['append sidebar.content', 'append sidebar.footer']],
   ])('claims the sidebar slots for sidebarMode %o', (sidebarMode, expected) => {
     const { host, claims } = fakeHost({ options: { sidebarMode } });
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(claims.map(placement)).toEqual(expected);
   });
 
   test('shows no toast on the first setup', () => {
     const { host, toasts } = fakeHost();
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(toasts).toEqual([]);
   });
 
   test('shows a warning toast for an incorrect sidebarMode and claims replace', () => {
     const { host, claims, toasts } = fakeHost({ options: { sidebarMode: 'hide' } });
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(toasts).toEqual([
       {
         variant: 'warning',
@@ -70,7 +71,7 @@ describe('the Plugin entry', () => {
     const { host, claims, toasts } = fakeHost({
       options: { sidebar: false, sidebarMode: 'append' },
     });
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(toasts).toEqual([
       {
         variant: 'warning',
@@ -83,13 +84,13 @@ describe('the Plugin entry', () => {
 
   test('claims no sidebar slot with sidebar: false', () => {
     const { host, claims } = fakeHost({ options: { sidebar: false } });
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(claims.map(placement).filter((p) => p.includes('sidebar.'))).toEqual([]);
   });
 
   test('shows a warning toast for an incorrect value and claims the sidebar footer', () => {
     const { host, claims, toasts } = fakeHost({ options: { sidebar: 'no' } });
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     expect(toasts).toEqual([
       {
         variant: 'warning',
@@ -102,7 +103,7 @@ describe('the Plugin entry', () => {
 
   test('draws the opencode version and the opencode-status-sidebar version in the sidebar footer', async () => {
     const { host, claims } = fakeHost();
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     const footer = findClaim(claims, 'sidebar.footer');
     const frame = await drawFrame((): JSX.Element => footer.render({ sessionID: 'ses_1' }), {
       width: 60,
@@ -115,7 +116,7 @@ describe('the Plugin entry', () => {
 
   test('draws the sidebar footer in the colors of the opencode theme', async () => {
     const { host, claims } = fakeHost();
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     const footer = findClaim(claims, 'sidebar.footer');
     const { rows, fg } = await drawColors(
       (): JSX.Element => footer.render({ sessionID: 'ses_1' }),
@@ -140,20 +141,21 @@ describe('the Plugin entry', () => {
     });
   });
 
-  test('draws no row in sidebar.content with the empty registry of Built-in Sidebar plugins', async () => {
+  test('draws only the Header in sidebar.content with the empty registry of Built-in Sidebar plugins', async () => {
     const { host, claims } = fakeHost();
-    start(host, Pass);
+    start(host, Pass, fakeGit().git);
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
-      height: 2,
+      height: 6,
     });
-    expect(frame.trim()).toBe('');
+    const rows = frame.trimEnd().split('\n');
+    expect(rows.map((row) => row.trimEnd())).toEqual(['/srv/app', '', '═'.repeat(42)]);
   });
 
   test('releases each claim on cleanup', () => {
     const { host, claims, released } = fakeHost();
-    const cleanup = start(host, Pass);
+    const cleanup = start(host, Pass, fakeGit().git);
     cleanup();
     expect(released).toEqual(claims);
   });
@@ -171,7 +173,7 @@ describe('the Plugin entry', () => {
         },
       },
     };
-    start(context, Pass);
+    start(context, Pass, fakeGit().git);
     expect(layers).toEqual([]);
   });
 });
