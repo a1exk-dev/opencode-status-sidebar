@@ -1,6 +1,8 @@
-import { createSignal } from 'solid-js';
+import { createEffect, createSignal, onCleanup } from 'solid-js';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, SessionMessage } from './host.ts';
+import type { Start } from './join-messages.ts';
+import { beforeNewer, hasGap, olderThanHeld } from './join-messages.ts';
 import { messagesBefore } from './messages-before.ts';
 import { releaseAll } from './release-all.ts';
 
@@ -8,26 +10,32 @@ type Messages = ReadonlyArray<SessionMessage>;
 
 // The messages that the Plugin loads from the server. After a resume, opencode holds only the newest messages.
 export type LoadedMessages = {
-  // Asks for the first page of a session, which has the newest messages. Only the first call for a session sends a request.
-  readonly load: (sessionID: string) => void;
+  // Loads the first page of a session, which has the newest messages, one time. Until the Solid owner ends, it also closes
+  // each gap between the loaded messages and the messages that opencode holds. A gap appears when opencode dropped the
+  // messages of the session and then holds only the newest ones again.
+  readonly follow: (sessionID: string) => void;
   // Asks for the next older page of a session. It sends a request only while the state is `partial`.
   readonly loadMore: (sessionID: string) => void;
-  // The loaded messages of a session, from old to new. A Solid reader gets them when they arrive.
+  // The loaded messages of a session that are older than the messages that opencode holds, from old to new. A Solid reader
+  // gets them when they arrive.
   readonly list: (sessionID: string) => Messages;
   readonly state: (sessionID: string) => HistoryState;
   readonly stop: () => void;
 };
 
 // What the Plugin knows of the history of a session:
-// - `loading`: a request runs, or the first request did not start yet.
+// - `loading`: a request runs, also a request that closes a gap, or the first request did not start yet.
 // - `partial`: the server can have older messages than the loaded ones.
-// - `complete`: the Plugin loaded all messages up to the start of the session.
+// - `complete`: the Plugin loaded all messages up to the start of the session. New messages do not change this state.
 // - `failed`: a request failed. The Plugin sends no other request for the session.
 export type HistoryState = 'loading' | 'partial' | 'complete' | 'failed';
 
 type History = {
   readonly state: HistoryState;
+  // They have no gap.
   readonly messages: Messages;
+  // The loaded messages after a gap. The list is empty when no gap is open.
+  readonly newer: Messages;
   // `cursor` gives the page after the loaded messages. With no cursor, the next page is the first one.
   readonly cursor?: string | undefined;
   // The id of the oldest message that the server gave. It is undefined while `messages` is empty. `cursor` is correct only while the server has this message.
@@ -38,13 +46,25 @@ type History = {
 type Removal = { readonly to: string; readonly held: Messages };
 
 // A request for a page. `removals` has the completed reverts during a request for the first page, because the result can be
-// from before them.
-type Request = { removals: ReadonlyArray<Removal> };
+// from before them. After a completed revert, a request that closes a gap starts again.
+type Request = { readonly closesGap: boolean; removals: ReadonlyArray<Removal> };
+
+type Page = {
+  readonly messages: Messages;
+  // It is undefined for the last page.
+  readonly cursor: string | undefined;
+};
 
 // The size of a page, which is the maximum of the server. A smaller page is the last one.
 const LIMIT = 200;
 const NO_MESSAGES: Messages = [];
-const NOT_LOADED: History = { state: 'loading', messages: NO_MESSAGES };
+const NOT_LOADED: History = { state: 'loading', messages: NO_MESSAGES, newer: NO_MESSAGES };
+const NO_PAGE: Page = { messages: NO_MESSAGES, cursor: undefined };
+// Tells that the next message that opencode holds directly follows the loaded messages.
+const ANY = Symbol('any');
+
+const stateAt = (cursor: string | undefined): HistoryState =>
+  cursor === undefined ? 'complete' : 'partial';
 
 // The part of `loaded` that stays after opencode removed the message `to` and all messages after it. `held` has the messages
 // that opencode held before the removal. The ids of opencode do not always increase with the time, so only the position
@@ -61,12 +81,47 @@ function historyAfter(history: History, removal: Removal): History {
   }
   const messages = beforeRemoved(history.messages, removal);
   if (messages.some(({ id }) => id === history.oldest)) {
-    return { ...history, messages };
+    return { ...history, messages, newer: NO_MESSAGES };
   }
-  return { state: history.state === 'failed' ? 'failed' : 'partial', messages: NO_MESSAGES };
+  return {
+    state: history.state === 'failed' ? 'failed' : 'partial',
+    messages: NO_MESSAGES,
+    newer: NO_MESSAGES,
+  };
 }
 
-// Keeps the messages of all sessions, so a return to a session tab loads no page again. Until `stop`, a completed
+// The history after the newest pages arrived, or undefined while a gap is still there. `next` is the id of the message that
+// directly follows the messages of `history`.
+function historyWith(
+  history: History,
+  next: string | undefined,
+  { messages: newer, cursor }: Page,
+): History | undefined {
+  const start = { messages: history.messages, next };
+  const older = beforeNewer(start, newer);
+  if (older !== undefined) {
+    // A loaded message can be from a time when its reply still ran, so the new page replaces it.
+    return {
+      state: stateAt(history.cursor),
+      messages: [...older, ...newer],
+      newer: NO_MESSAGES,
+      cursor: history.cursor,
+      oldest: history.oldest ?? newer[0]?.id,
+    };
+  }
+  // The new pages start before the loaded messages, or they have the full session.
+  return cursor === undefined || !hasGap(start, newer)
+    ? {
+        state: stateAt(cursor),
+        messages: newer,
+        newer: NO_MESSAGES,
+        cursor,
+        oldest: newer[0]?.id,
+      }
+    : undefined;
+}
+
+// Keeps the messages of all sessions, so a return to a session tab loads only the pages of a gap. Until `stop`, a completed
 // revert removes its messages, also in a session that is not on the screen.
 export function createLoadedMessages({
   client,
@@ -90,23 +145,33 @@ export function createLoadedMessages({
     // opencode changes the same list, so the Plugin keeps a copy.
     heldBefore.set(sessionID, [...deliveredMessages(data.session, sessionID)]);
   };
-  const read = async (sessionID: string, { cursor }: History): Promise<History> => {
+  // The id of the message that directly follows the loaded messages of each session, when the Plugin saw it. It is `ANY` after
+  // the newest page arrived and after a completed revert, because no message can be absent then. opencode can hold only
+  // messages that are not in the loaded messages, for example a new prompt. This id then tells that there is no gap.
+  const nextIDs = new Map<string, string | typeof ANY>();
+  const startOf = (sessionID: string): Start => {
+    const next = nextIDs.get(sessionID);
+    return {
+      messages: historyOf(sessionID).messages,
+      next: next === ANY ? undefined : next,
+    };
+  };
+  const isApart = (sessionID: string, held: Messages): boolean =>
+    nextIDs.get(sessionID) !== ANY && hasGap(startOf(sessionID), held);
+  const read = async (sessionID: string, cursor: string | undefined): Promise<Page> => {
     // There is no filter for the message type, because the user messages separate the turns.
     const page = await client.message.list({
       sessionID,
       limit: LIMIT,
       ...(cursor === undefined ? { order: 'desc' } : { cursor }),
     });
-    const next = page.data.length < LIMIT ? undefined : (page.cursor.next ?? undefined);
     return {
-      state: next === undefined ? 'complete' : 'partial',
       messages: page.data.toReversed(),
-      cursor: next,
-      oldest: page.data.at(-1)?.id,
+      cursor: page.data.length < LIMIT ? undefined : (page.cursor.next ?? undefined),
     };
   };
   const loadPage = async (sessionID: string, request: Request): Promise<void> => {
-    const result = await read(sessionID, historyOf(sessionID)).catch(() => undefined);
+    const result = await read(sessionID, historyOf(sessionID).cursor).catch(() => undefined);
     if (requests.get(sessionID) !== request) {
       return;
     }
@@ -120,20 +185,102 @@ export function createLoadedMessages({
       setHistory(sessionID, { ...history, state: 'failed' });
       return;
     }
-    const page = request.removals.reduce(historyAfter, result);
+    const page = request.removals.reduce<History>(historyAfter, {
+      ...result,
+      state: stateAt(result.cursor),
+      newer: NO_MESSAGES,
+      oldest: result.messages[0]?.id,
+    });
+    if (history.oldest === undefined) {
+      nextIDs.set(sessionID, ANY);
+    }
     // A revert can be active from before the start of the Plugin.
     noteHeld(sessionID);
     setHistory(sessionID, {
       ...page,
       messages: [...olderThanHeld(page.messages, history.messages), ...history.messages],
+      newer: history.newer,
       oldest: page.oldest ?? history.oldest,
     });
   };
-  const startRequest = (sessionID: string, history: History): void => {
-    const request: Request = { removals: [] };
+  // Loads the newest pages until they reach the loaded messages.
+  const loadNewest = async (sessionID: string, request: Request, loaded: Page): Promise<void> => {
+    const page = await read(sessionID, loaded.cursor).catch(() => undefined);
+    if (requests.get(sessionID) !== request) {
+      return;
+    }
+    const history = historyOf(sessionID);
+    if (page === undefined) {
+      requests.delete(sessionID);
+      setHistory(sessionID, { ...history, state: 'failed' });
+      return;
+    }
+    noteHeld(sessionID);
+    const pages = { messages: [...page.messages, ...loaded.messages], cursor: page.cursor };
+    const joined = historyWith(history, startOf(sessionID).next, pages);
+    const held = deliveredMessages(data.session, sessionID);
+    if (joined === undefined && held.length > 0 && !isApart(sessionID, held)) {
+      // The user scrolled up to the loaded messages, so opencode holds the messages of the gap.
+      requests.delete(sessionID);
+      setHistory(sessionID, { ...history, state: stateAt(history.cursor), newer: NO_MESSAGES });
+      return;
+    }
+    if (joined === undefined) {
+      setHistory(sessionID, { ...history, newer: pages.messages });
+      await loadNewest(sessionID, request, pages);
+      return;
+    }
+    requests.delete(sessionID);
+    nextIDs.set(sessionID, ANY);
+    setHistory(sessionID, joined);
+  };
+  const startRequest = (sessionID: string, history: History, closesGap = false): void => {
+    const request: Request = { closesGap, removals: [] };
     requests.set(sessionID, request);
     setHistory(sessionID, { ...history, state: 'loading' });
-    void loadPage(sessionID, request);
+    void (closesGap ? loadNewest(sessionID, request, NO_PAGE) : loadPage(sessionID, request));
+  };
+  // Starts to close a gap when there is one. Else it keeps the id of the message after the loaded messages.
+  const closeGap = (sessionID: string): void => {
+    const history = historyOf(sessionID);
+    const canStart =
+      history.state === 'complete' || (history.state === 'partial' && history.oldest !== undefined);
+    const held = deliveredMessages(data.session, sessionID);
+    if (!canStart || held.length === 0) {
+      return;
+    }
+    if (isApart(sessionID, held)) {
+      noteHeld(sessionID);
+      startRequest(sessionID, history, true);
+      return;
+    }
+    const newest = history.messages.at(-1)?.id;
+    const position = held.findIndex(({ id }) => id === newest);
+    // With no common message, `held` starts directly after the loaded messages.
+    const next = held[position + 1];
+    if (next !== undefined && (position !== -1 || nextIDs.get(sessionID) === ANY)) {
+      nextIDs.set(sessionID, next.id);
+    }
+  };
+  // Applies a completed revert while a gap is open and the loaded messages before the gap stay. Tells if it did that.
+  const removeAfterGap = (sessionID: string, { to, held }: Removal): boolean => {
+    const history = historyOf(sessionID);
+    if (!isApart(sessionID, held) || messagesBefore(history.messages, to) !== undefined) {
+      return false;
+    }
+    // When `to` is not here, it is in the gap or older than all loaded messages. The Plugin cannot know which of the 2.
+    const newer = messagesBefore([...olderThanHeld(history.newer, held), ...held], to);
+    if (newer === undefined) {
+      return false;
+    }
+    const left = { ...history, newer };
+    if (requests.get(sessionID)?.closesGap === true) {
+      // The result can be from before the revert, and the server can have no message for the cursor.
+      startRequest(sessionID, left, true);
+    } else {
+      setHistory(sessionID, left);
+    }
+    return true;
   };
   const stop = releaseAll([
     data.on('session.revert.staged', ({ data: { sessionID } }) => {
@@ -147,12 +294,19 @@ export function createLoadedMessages({
         return;
       }
       const removal = { to, held };
-      const history = historyOf(sessionID);
+      if (removeAfterGap(sessionID, removal)) {
+        return;
+      }
       const request = requests.get(sessionID);
-      if (request !== undefined && history.cursor === undefined) {
+      let history = historyOf(sessionID);
+      if (request?.closesGap === true) {
+        // The revert removed the gap.
+        history = { ...history, state: stateAt(history.cursor) };
+      } else if (request !== undefined && history.cursor === undefined) {
         request.removals = [...request.removals, removal];
         return;
       }
+      nextIDs.set(sessionID, ANY);
       const next = historyAfter(history, removal);
       if (next.state !== 'loading') {
         // The cursor of a request that runs is no longer correct, so its result does not count.
@@ -160,13 +314,35 @@ export function createLoadedMessages({
       }
       setHistory(sessionID, next);
     }),
+    // The result of a request that runs then starts no other request.
+    () => requests.clear(),
   ]);
   return {
-    load: (sessionID) => {
+    follow: (sessionID) => {
       if (!histories().has(sessionID)) {
         noteHeld(sessionID);
         startRequest(sessionID, NOT_LOADED);
       }
+      if (nextIDs.get(sessionID) === ANY) {
+        // The Plugin did not see the messages since the last time.
+        nextIDs.delete(sessionID);
+      }
+      let active = true;
+      onCleanup(() => {
+        active = false;
+      });
+      createEffect(() => {
+        // These reads start the effect again after each change.
+        historyOf(sessionID);
+        deliveredMessages(data.session, sessionID);
+        // opencode can remove the messages of a completed revert before it tells the Plugin. The microtask runs after the 2
+        // changes, so the revert does not look like a gap.
+        queueMicrotask(() => {
+          if (active) {
+            closeGap(sessionID);
+          }
+        });
+      });
     },
     loadMore: (sessionID) => {
       const history = historyOf(sessionID);
@@ -174,23 +350,12 @@ export function createLoadedMessages({
         startRequest(sessionID, history);
       }
     },
-    list: (sessionID) => historyOf(sessionID).messages,
+    list: (sessionID) => {
+      const { messages, newer } = historyOf(sessionID);
+      const held = deliveredMessages(data.session, sessionID);
+      return [...olderThanHeld(messages, held), ...olderThanHeld(newer, held)];
+    },
     state: (sessionID) => historyOf(sessionID).state,
     stop,
   };
-}
-
-// The part of `loaded` that is older than the oldest message of `held`. The 2 lists go from old to new.
-export function olderThanHeld(loaded: Messages, held: Messages): Messages {
-  const oldest = held[0];
-  if (oldest === undefined) {
-    return loaded;
-  }
-  const older = messagesBefore(loaded, oldest.id);
-  if (older !== undefined) {
-    return older;
-  }
-  // opencode loads more messages when the user scrolls up. `held` can then start before `loaded`.
-  const heldIDs = new Set(held.map(({ id }) => id));
-  return loaded.some(({ id }) => heldIDs.has(id)) ? NO_MESSAGES : loaded;
 }

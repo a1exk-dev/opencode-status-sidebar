@@ -55,3 +55,4 @@
 
 - Fix the invisible versions footer in a light opencode theme, so that the footer takes its colors from the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
 - Fix the blank rows of a Section in the terminal default color, so that these rows use the base text color of the opencode theme ([#60](https://github.com/a1exk-dev/opencode-status-sidebar/pull/60)) (Aliaksandr Katkou)
+- Fix the absent turns in `Speed` and the old list in `Todo` after the return to a session whose messages opencode dropped. The Plugin now loads the absent messages again (Aliaksandr Katkou)

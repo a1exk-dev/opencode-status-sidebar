@@ -73,6 +73,8 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
 
 After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus asks opencode for the newest 200 messages, and `Speed` adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
 
+opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before. When messages are absent after them, the Plugin loads the newest messages in pages of 200 until no message is absent. When a request fails, the Plugin keeps the messages that it has and shows no message.
+
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages.
 
 #### Turn on the todo list

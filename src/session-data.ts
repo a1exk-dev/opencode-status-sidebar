@@ -3,7 +3,6 @@ import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
 import type { HistoryState } from './loaded-messages.ts';
-import { olderThanHeld } from './loaded-messages.ts';
 import type { TodoToolState } from './todo-tool.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
@@ -69,7 +68,7 @@ export function createSessionData(
       }
     }),
   );
-  createEffect(on(sessionID, loaded.load));
+  createEffect(on(sessionID, loaded.follow));
   createEffect(() => {
     const current = location();
     if (current !== undefined) {
@@ -78,7 +77,7 @@ export function createSessionData(
   });
   const messages = (): ReadonlyArray<SessionMessage> =>
     deliveredMessages(data.session, sessionID());
-  const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
+  const olderMessages = createMemo(() => loaded.list(sessionID()));
   return {
     sessionID,
     messages,
