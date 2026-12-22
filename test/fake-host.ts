@@ -23,12 +23,21 @@ import { theme } from './render.ts';
 // The host saves each store under the file name `plugin.<id>.<key>`. It throws for a name that does not match this rule.
 export const STORAGE_SEGMENT = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
+// The fields of a session that the Sidebar shows for a subagent.
+export type SessionFields = Omit<
+  NonNullable<ReturnType<Host['data']['session']['get']>>,
+  'location' | 'revert'
+>;
+
 type FakeHostInput = {
   readonly options?: RawOptions;
   // The reachable commands of opencode.
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
   readonly sessions?: () => Readonly<Record<string, string>>;
+  // The sessions of the session tree that have more fields than a folder, for example the subagents. A session with no
+  // folder in `sessions` gets the folder `/srv/app`.
+  readonly tree?: () => Readonly<Record<string, SessionFields>>;
   // The workspace of each session that has one.
   readonly workspaces?: () => Readonly<Record<string, string>>;
   // The first reverted message of each session with an active revert.
@@ -109,6 +118,7 @@ export function fakeHost({
   options = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
+  tree = () => ({}),
   workspaces = () => ({}),
   reverts = () => ({}),
   messages = () => ({}),
@@ -135,6 +145,8 @@ export function fakeHost({
   // Tells if the host draws a claim. The host stops when the Plugin releases the claim.
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
+  // Each page that the Plugin opened.
+  opened: Array<Parameters<Host['ui']['router']['navigate']>[0]>;
   // The number of event handlers that the Plugin did not release.
   handlerCount: () => number;
   // Sends an event of opencode from a folder to each handler of the Plugin.
@@ -152,6 +164,11 @@ export function fakeHost({
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
   const storage = fakeStorage();
+  const opened: ReturnType<typeof fakeHost>['opened'] = [];
+  const rootOf = (sessionID: string): string => {
+    const parentID = tree()[sessionID]?.parentID;
+    return parentID === undefined ? sessionID : rootOf(parentID);
+  };
   const host: Host = {
     options,
     app: { version: '2.5.1' },
@@ -171,15 +188,23 @@ export function fakeHost({
       },
       session: {
         get: (sessionID) => {
-          const directory = sessions()[sessionID];
+          const fields = tree()[sessionID];
+          const directory = sessions()[sessionID] ?? (fields && '/srv/app');
           const messageID = reverts()[sessionID];
           return directory === undefined
             ? undefined
             : {
+                time: {},
+                ...fields,
                 location: { directory, workspaceID: workspaces()[sessionID] },
                 revert: messageID === undefined ? undefined : { messageID },
               };
         },
+        // Like the host, it gives the full tree, with the session itself and in no sequence of time.
+        family: (sessionID) =>
+          [...new Set([...Object.keys(sessions()), ...Object.keys(tree())])].filter(
+            (id) => rootOf(id) === rootOf(sessionID),
+          ),
         status: (sessionID) => statuses()[sessionID] ?? 'idle',
         message: { list: (sessionID) => messages()[sessionID] ?? [] },
         pending: {
@@ -228,6 +253,11 @@ export function fakeHost({
         };
       },
       toast,
+      router: {
+        navigate: (destination) => {
+          opened.push(destination);
+        },
+      },
       model: { current: selectedModel },
     },
     storage: {
@@ -251,6 +281,7 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
+    opened,
     handlerCount: () => listeners.size,
     emit: (type, directory) => {
       // The host also gives the folder of the event.

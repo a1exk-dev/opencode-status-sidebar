@@ -20,7 +20,7 @@ import { Sidebar } from './sidebar.tsx';
 // The Sidebar for the current session tab.
 export function SessionSidebar(props: {
   readonly host: Pick<Host, 'client' | 'data' | 'keymap' | 'theme'> & {
-    readonly ui: Pick<Host['ui'], 'model'>;
+    readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   };
   readonly sessionID: string;
   readonly background: BackgroundData;

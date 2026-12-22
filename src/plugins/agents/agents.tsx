@@ -1,0 +1,39 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { JSX } from '@opentui/solid';
+import { createMemo, Show } from 'solid-js';
+import type { SessionData } from '../../session-data.ts';
+import type { SidebarPlugin } from '../plugin.ts';
+import { Body } from './body.tsx';
+import type { WorkList } from './work-list.ts';
+import { readWorkList } from './work-list.ts';
+
+// An equal list draws nothing again.
+const createWorkList = (session: SessionData): (() => WorkList) =>
+  createMemo(() => readWorkList(session), undefined, { equals: isDeepStrictEqual });
+
+// The running subagents of the session.
+export function agentsPlugin(session: SessionData): SidebarPlugin {
+  // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
+  // error in the list stays inside that boundary.
+  return {
+    id: 'agents',
+    title: 'Agents & shells',
+    render: (): JSX.Element => {
+      const list = createWorkList(session);
+      return (
+        // Each session gets its own body, so its lists start closed.
+        <Show when={session.sessionID()} keyed>
+          <Body list={list()} onOpenSession={session.openSession} />
+        </Show>
+      );
+    },
+    count: (): JSX.Element => {
+      const list = createWorkList(session);
+      return (
+        <Show when={list().subagents.length}>
+          {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
+        </Show>
+      );
+    },
+  };
+}

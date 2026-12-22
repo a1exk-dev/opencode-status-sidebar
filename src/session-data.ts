@@ -16,6 +16,8 @@ import type {
 import type { McpConfigPaths } from './mcp-config.ts';
 import type { OpencodeFolders } from './opencode-folders.ts';
 import { opencodeFolders } from './opencode-folders.ts';
+import type { Subagent } from './subagents.ts';
+import { readSubagents } from './subagents.ts';
 import type { TodoToolState } from './todo-tool.ts';
 import type { ToolCounts } from './tool-counts.ts';
 
@@ -49,11 +51,15 @@ export type SubagentWork = SessionWork & {
 };
 
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
-// `subagent`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
+// `subagent`, `openSession`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
+  // The subagents that opencode has in the session tree, of each level and in no sequence.
+  readonly subagents: () => ReadonlyArray<Subagent>;
+  // Shows a different session on the screen.
+  readonly openSession: (sessionID: string) => void;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -85,7 +91,7 @@ export type SessionData = SessionWork & {
 
 type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'location'>;
-  readonly ui: Pick<Host['ui'], 'model'>;
+  readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   readonly background: BackgroundData;
 };
 
@@ -166,6 +172,10 @@ export function createSessionData(
       ...workOf(() => id),
       follow: (newestCall) => loaded.follow(id, { whenDropped: 'load', newestCall }),
     }),
+    subagents: () => readSubagents(data.session, sessionID()),
+    openSession: (id) => {
+      ui.router.navigate({ type: 'session', sessionID: id });
+    },
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
     selectedModel: () => {

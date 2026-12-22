@@ -147,7 +147,7 @@ describe('the Plugin entry', () => {
     const content = findClaim(claims, 'sidebar.content');
     const frame = await drawFrame((): JSX.Element => content.render({ sessionID: 'ses_1' }), {
       width: 42,
-      height: 30,
+      height: 40,
     });
     const rows = frame.trimEnd().split('\n');
     expect(rows.map((row) => row.trimEnd())).toEqual([
@@ -179,6 +179,11 @@ describe('the Plugin entry', () => {
       '▼ MCP:',
       '',
       '  no calls yet',
+      '',
+      '─'.repeat(42),
+      '▼ Agents & shells:',
+      '',
+      '  nothing running',
     ]);
   });
 

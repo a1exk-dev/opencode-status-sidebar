@@ -1,4 +1,5 @@
 import type { SessionData } from '../session-data.ts';
+import { agentsPlugin } from './agents/agents.tsx';
 import { contextPlugin } from './context/context.tsx';
 import { mcpPlugin } from './mcp/mcp.tsx';
 import type { SidebarPlugin } from './plugin.ts';
@@ -13,4 +14,5 @@ export const builtinPlugins = (session: SessionData): ReadonlyArray<SidebarPlugi
   todoPlugin(session),
   skillsPlugin(session),
   mcpPlugin(session),
+  agentsPlugin(session),
 ];

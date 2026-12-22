@@ -27,6 +27,8 @@ export type Screen = {
   readonly selected: () => string;
   // Clicks with the left button when the test gives no button.
   readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // Moves the pointer with no button.
+  readonly point: (x: number, y: number) => Promise<void>;
   // The number of redraws that the Plugin asked for.
   readonly redraws: () => number;
   // Moves the time of the moving marks and gives the number of frames that the renderer draws in that time.
@@ -97,6 +99,9 @@ export async function openSidebar(
     click: async (x, y, button) => {
       await t.mockMouse.click(x, y, button);
     },
+    point: async (x, y) => {
+      await t.mockMouse.moveTo(x, y);
+    },
     redraws: () => redraw.mock.calls.length,
     advance: createAdvance(t.renderer, clock),
     show: (value) => {
@@ -112,9 +117,9 @@ const HEADER_RULE = /^═+$/;
 const RULE = /^─+$/;
 
 // The Built-in Sidebar plugins in the sequence of the Sidebar.
-const SEQUENCE = ['Context', 'Speed', 'Todo', 'Skills', 'MCP'] as const;
+const SEQUENCE = ['Context', 'Speed', 'Todo', 'Skills', 'MCP', 'Agents & shells'] as const;
 
-// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, `struck`, and `click` is its title row. `height`
+// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, `struck`, `click`, and `point` is its title row. `height`
 // counts the rows from the title row to the next rule or to the end of the Sidebar. The position comes from the last frame, so call `frame`
 // before the other functions.
 export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Screen {
@@ -147,6 +152,9 @@ export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Sc
     height: () => (end ?? screen.height()) - top,
     click: async (x, y, button) => {
       await screen.click(x, y + top, button);
+    },
+    point: async (x, y) => {
+      await screen.point(x, y + top);
     },
   };
 }

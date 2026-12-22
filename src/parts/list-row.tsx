@@ -24,6 +24,8 @@ const shownDetails = (detail: Label | ReadonlyArray<Label> = []): ReadonlyArray<
 // One item of a Sidebar plugin: the mark, then the name, and 1 or more details at the right edge. A row with no mark starts
 // with the name.
 export function ListRow(props: {
+  // A text before the mark, for example `└ ` for an item that belongs to the item above it.
+  readonly lead?: Label | undefined;
   readonly mark?: ItemMark;
   readonly name: Label;
   // Strikes through the name, for example for a cancelled item.
@@ -38,6 +40,13 @@ export function ListRow(props: {
   const details = createMemo(() => shownDetails(props.detail));
   return (
     <box flexDirection="row" width="100%" height={1}>
+      <Show when={props.lead}>
+        {(lead: () => Label): JSX.Element => (
+          <text flexShrink={0} wrapMode="none" fg={lead().color}>
+            {lead().text}
+          </text>
+        )}
+      </Show>
       <Show when={props.mark}>{(mark: () => ItemMark): JSX.Element => <Mark mark={mark()} />}</Show>
       <box
         flexGrow={1}

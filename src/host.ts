@@ -63,7 +63,10 @@ export type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 export type Location = { readonly directory: string; readonly workspaceID?: string | undefined };
 
 // A session. While a revert is active, `revert.messageID` is its first reverted message.
-type SessionInfo = {
+type SessionInfo = Pick<Session, 'parentID' | 'title' | 'agent' | 'outcome'> & {
+  // `busy` is the start of the last run, and `idle` is the end of a run. During a run, `outcome` and `idle` are from the run
+  // before it. After the end of a run, opencode gives the new values a short time later than the status `idle`.
+  readonly time: Partial<Pick<Session['time'], 'created' | 'busy' | 'idle'>>;
   readonly location: Location;
   readonly revert?: Pick<NonNullable<Session['revert']>, 'messageID'> | undefined;
 };
@@ -153,6 +156,7 @@ export type Host = {
   readonly options: Context['options'];
   readonly app: Pick<Context['app'], 'version'>;
   readonly ui: Pick<Context['ui'], 'slot' | 'toast'> & {
+    readonly router: Pick<Context['ui']['router'], 'navigate'>;
     readonly model: Pick<Context['ui']['model'], 'current'>;
   };
   readonly theme: SidebarTheme;
@@ -166,6 +170,8 @@ export type Host = {
     ) => () => void;
     readonly session: {
       readonly get: (sessionID: string) => SessionInfo | undefined;
+      // The IDs of all sessions in the tree of the session, also the session itself.
+      readonly family: (sessionID: string) => ReadonlyArray<string>;
       // Tells if opencode works in the session. It is `idle` while opencode does not know the status yet.
       readonly status: Context['data']['session']['status'];
       // `list` also gives the prompts that wait, each at the position where the user sent it.
