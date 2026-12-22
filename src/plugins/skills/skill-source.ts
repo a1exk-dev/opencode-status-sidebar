@@ -1,8 +1,9 @@
 import type { OpencodeFolders } from '../../opencode-folders.ts';
 
-export type SourceKind = 'user' | 'project' | 'built-in' | 'mcp' | 'path' | 'url';
+// Where a skill comes from. `configured` is a path in the `skills` setting of opencode, or a different folder.
+export type SourceKind = 'user' | 'project' | 'built-in' | 'mcp' | 'configured' | 'url';
 
-// Where a skill comes from. `text` is the text that the user sees.
+// The source of a skill. `text` is the text that the user sees.
 export type Source = { readonly kind: SourceKind; readonly text: string };
 
 // The folders that tell the source of a path. `session` is the session folder. It is undefined when opencode does not have the
@@ -77,5 +78,5 @@ export function skillSource(path: string, folders: SourceFolders): Source {
   }
   return isProjectSkill(path, folders)
     ? { kind: 'project', text: 'project' }
-    : { kind: 'path', text: 'config' };
+    : { kind: 'configured', text: 'config' };
 }

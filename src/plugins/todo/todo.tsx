@@ -1,15 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
-import { useRenderer } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
-import { onLeftClick } from '../../parts/left-click.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
+import { useToggleClick } from '../../parts/toggle-click.ts';
 import type { SessionData } from '../../session-data.ts';
-import { beforeRevert } from '../before-revert.ts';
-import { knownMessages } from '../known-messages.ts';
+import { countedMessages, knownMessages } from '../known-messages.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
 import { OpenList } from './open-list.tsx';
@@ -23,9 +21,7 @@ const NO_ITEMS: ReadonlyArray<TodoItem> = [];
 // messages have no list, `createList` loads older messages.
 function createList(session: SessionData): () => ReadonlyArray<TodoItem> | undefined {
   const list = createMemo(
-    () =>
-      // The first reverted message can be in each of the 2 lists.
-      newestTodoList(beforeRevert(knownMessages(session), session.revertedFrom())),
+    () => newestTodoList(countedMessages(session)),
     undefined,
     // The messages change many times while a reply runs. The same list draws nothing again.
     { equals: isDeepStrictEqual },
@@ -115,20 +111,13 @@ function Body(props: {
   readonly emptyText: string;
 }): JSX.Element {
   const parts = useParts();
-  const renderer = useRenderer();
   // The list starts closed. The Plugin does not store this state, and a new list from the agent does not change it.
   const [open, setOpen] = createSignal(false);
+  const onToggle = useToggleClick(() => setOpen(!open()));
   return (
     <>
       {props.items.length > 0 ? (
-        <box
-          width="100%"
-          onMouseDown={onLeftClick(() => {
-            setOpen(!open());
-            // A second fast click at the same position selects a word of the body.
-            renderer.clearSelection();
-          })}
-        >
+        <box width="100%" onMouseDown={onToggle}>
           <Strip statuses={props.items.map(({ status }) => status)} />
           <box width="100%" marginTop={1}>
             {open() ? (

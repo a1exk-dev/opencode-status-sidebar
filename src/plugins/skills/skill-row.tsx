@@ -5,10 +5,10 @@ import { ListRow } from '../../parts/list-row.tsx';
 import type { Glyph, ItemMark } from '../../parts/mark.tsx';
 import type { SidebarTheme } from '../../theme.ts';
 import type { ListedSkill, ShownSkill } from './skill-list.ts';
-import { NO_SOURCE_GLYPH, SOURCE_GLYPHS } from './source-glyphs.ts';
+import { sourceGlyph } from './source-glyphs.ts';
 
 const iconOf = ({ source }: ListedSkill, { text }: SidebarTheme): Glyph => ({
-  glyph: source === undefined ? NO_SOURCE_GLYPH : SOURCE_GLYPHS[source.kind],
+  glyph: sourceGlyph(source?.kind),
   color: text.muted,
 });
 

@@ -4,7 +4,7 @@ import type { MarkItem } from '../../parts/tally.tsx';
 import type { SidebarTheme } from '../../theme.ts';
 import type { ShownSkill } from './skill-list.ts';
 import type { SourceKind } from './skill-source.ts';
-import { NO_SOURCE_GLYPH, SOURCE_GLYPHS } from './source-glyphs.ts';
+import { sourceGlyph } from './source-glyphs.ts';
 
 // The sequence of the sources in the folded title row. The skills with no known source are last.
 const SEQUENCE: ReadonlyArray<SourceKind | undefined> = [
@@ -12,13 +12,13 @@ const SEQUENCE: ReadonlyArray<SourceKind | undefined> = [
   'project',
   'built-in',
   'mcp',
-  'path',
+  'configured',
   'url',
   undefined,
 ];
 
 const sourceMark = (kind: SourceKind | undefined, color: RGBA): ItemMark => ({
-  glyph: kind === undefined ? NO_SOURCE_GLYPH : SOURCE_GLYPHS[kind],
+  glyph: sourceGlyph(kind),
   color,
 });
 

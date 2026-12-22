@@ -2,9 +2,8 @@ import { createMemo } from 'solid-js';
 import type { SessionMessage, ToolCall } from '../host.ts';
 import type { SessionData, SessionWork } from '../session-data.ts';
 import { SUBAGENT_TOOL } from '../subagent-tool.ts';
-import { beforeRevert } from './before-revert.ts';
 import { loadFullHistory, loadSubagentHistories } from './full-history.ts';
-import { knownMessages } from './known-messages.ts';
+import { countedMessages } from './known-messages.ts';
 
 // A call that starts a subagent or continues it. Each call can give a different agent to the same subagent.
 export type SubagentCall = {
@@ -47,8 +46,7 @@ type Found = Omit<CountedSession, 'calls'>;
 
 const foundSession = (sessionID: string, work: SessionWork): Found => ({
   sessionID,
-  // The first reverted message can be in each of the 2 message lists.
-  messages: beforeRevert(knownMessages(work), work.revertedFrom()),
+  messages: countedMessages(work),
   running: work.running(),
 });
 

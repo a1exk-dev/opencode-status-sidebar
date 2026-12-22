@@ -1,9 +1,8 @@
 import type { JSX } from '@opentui/solid';
-import { useRenderer } from '@opentui/solid';
 import { Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
-import { onLeftClick } from '../../parts/left-click.ts';
 import { GAP } from '../../parts/mark.tsx';
+import { useToggleClick } from '../../parts/toggle-click.ts';
 
 // The columns before the name of a skill: the icon and its gap.
 const INDENT = 1 + GAP.length;
@@ -18,18 +17,13 @@ export function DescribedSkill(props: {
   readonly children: JSX.Element;
 }): JSX.Element {
   const parts = useParts();
-  const renderer = useRenderer();
+  const onToggle = useToggleClick(() => {
+    if (props.description !== undefined) {
+      props.onToggle();
+    }
+  });
   return (
-    <box
-      width="100%"
-      onMouseDown={onLeftClick(() => {
-        if (props.description !== undefined) {
-          props.onToggle();
-        }
-        // A second fast click at the same position selects a word.
-        renderer.clearSelection();
-      })}
-    >
+    <box width="100%" onMouseDown={onToggle}>
       {props.children}
       <Show when={props.open && props.description}>
         {(description: () => string): JSX.Element => (
