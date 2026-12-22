@@ -6,14 +6,27 @@ type Session = NonNullable<ReturnType<Context['data']['session']['get']>>;
 
 type HostMessage = ReturnType<Context['data']['session']['message']['list']>[number];
 type HostReply = Extract<HostMessage, { type: 'assistant' }>;
+type HostTool = Extract<HostReply['content'][number], { type: 'tool' }>;
+type HostCompletedState = Extract<HostTool['state'], { status: 'completed' }>;
 type PendingInput = Pick<ReturnType<Context['data']['session']['pending']['list']>[number], 'id'>;
 type HostCompaction = Extract<HostMessage, { type: 'compaction' }>;
 type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['list']>>[number];
+
+// One call of a tool. The Plugin reads the input only of a completed call. The model writes the input.
+export type ToolCall = Pick<HostTool, 'type' | 'name'> & {
+  readonly state:
+    | Pick<HostCompletedState, 'status' | 'input'>
+    | Pick<Exclude<HostTool['state'], HostCompletedState>, 'status'>;
+};
+
+// A part of a reply: a call of a tool, or a text that the Plugin does not read.
+type ReplyPart = ToolCall | Pick<Exclude<HostReply['content'][number], HostTool>, 'type'>;
 
 // A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
 export type SessionMessage =
   | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
       readonly time: Pick<HostReply['time'], 'created' | 'firstToken' | 'streamed' | 'completed'>;
+      readonly content: ReadonlyArray<ReplyPart>;
     })
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
   | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;

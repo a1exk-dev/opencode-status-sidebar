@@ -50,6 +50,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                       |
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG. |
+| `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status.         |
 
 The title row of `Context` can also show these states:
 
@@ -70,7 +71,19 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
 
 After a resume, opencode holds only the newest 20 messages of the session. `Speed` thus asks opencode one time for the newest 200 messages, and adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
 
-While a revert is active, `Context` and `Speed` show the values from before the reverted messages.
+While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages.
+
+#### Turn on the todo list
+
+`Todo` shows the list that the agent writes with the `todowrite` tool of opencode. The tool is off by default. To turn it on, set `experimental.todo` to `true` in `~/.config/opencode/opencode.json`:
+
+```json
+{ "experimental": { "todo": true } }
+```
+
+`Todo` shows `no tasks yet` until the agent writes a list, and after the agent clears the list. The total does not count cancelled items. When no item is in progress, `Todo` shows the first pending item. The mark of the item in progress moves only while opencode works in the session.
+
+After a resume, `Todo` finds the list only in the newest 20 messages, which are the messages that opencode holds.
 
 ### Turn off the Plugin
 

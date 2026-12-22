@@ -1,11 +1,12 @@
 import type { BoxRenderable, RGBA } from '@opentui/core';
 import { TextAttributes } from '@opentui/core';
+import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { createSignal, Show } from 'solid-js';
 import { vi } from 'vitest';
 import { start } from '../src/tui.tsx';
-import { Pass } from './draw-sidebar.tsx';
+import { createAdvance, Pass } from './draw-sidebar.tsx';
 import type { fakeHost } from './fake-host.ts';
 import { findClaim } from './fake-host.ts';
 import { cellColor, cellSpan } from './render.ts';
@@ -22,6 +23,8 @@ export type Screen = {
   readonly click: (x: number, y: number) => Promise<void>;
   // The number of redraws that the Plugin asked for.
   readonly redraws: () => number;
+  // Moves the time of the moving marks and gives the number of frames that the renderer draws in that time.
+  readonly advance: (ms: number) => Promise<number>;
   // Hides the Sidebar or shows it again, as opencode does on a narrow screen.
   readonly show: (shown: boolean) => void;
   // Stops the Plugin.
@@ -49,6 +52,7 @@ export async function openSidebar(
     },
   };
   let area: BoxRenderable | undefined;
+  const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
       <box
@@ -61,7 +65,7 @@ export async function openSidebar(
       </box>
     ),
     // The full Sidebar has fewer rows.
-    { width, height: 30 },
+    { width, height: 80, clock },
   );
   const redraw = vi.spyOn(t.renderer, 'requestRender');
   return {
@@ -85,6 +89,7 @@ export async function openSidebar(
       await t.mockMouse.click(x, y);
     },
     redraws: () => redraw.mock.calls.length,
+    advance: createAdvance(t.renderer, clock),
     show: (value) => {
       setShown(value);
     },
@@ -98,13 +103,14 @@ const HEADER_RULE = /^═+$/;
 const RULE = /^─+$/;
 
 // The Built-in Sidebar plugins in the sequence of the Sidebar.
-const SEQUENCE = ['Context', 'Speed'] as const;
+const SEQUENCE = ['Context', 'Speed', 'Todo'] as const;
 
 // Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, and `click` is its title row. `height`
-// counts the rows from the title row to the end of the Sidebar. The position comes from the last frame, so call `frame`
+// counts the rows from the title row to the next rule or to the end of the Sidebar. The position comes from the last frame, so call `frame`
 // before the other functions.
 export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Screen {
   let top = 0;
+  let end: number | undefined;
   return {
     ...screen,
     frame: async () => {
@@ -121,13 +127,14 @@ export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Sc
       }
       top = start;
       const next = starts[position + 1];
-      const own = rows.slice(top, next === undefined ? undefined : next - 1);
+      end = next === undefined ? undefined : next - 1;
+      const own = rows.slice(top, end);
       // An expanded Sidebar plugin has a blank row before the rule.
       return own.at(-1) === '' ? own.slice(0, -1) : own;
     },
     fg: (row, column) => screen.fg(row + top, column),
     bold: (row, column) => screen.bold(row + top, column),
-    height: () => screen.height() - top,
+    height: () => (end ?? screen.height()) - top,
     click: async (x, y) => {
       await screen.click(x, y + top);
     },

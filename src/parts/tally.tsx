@@ -16,7 +16,10 @@ export type TallyItem = MarkItem | Label;
 
 const hasMark = (item: TallyItem): item is MarkItem => 'mark' in item;
 
-const inProgress = (item: TallyItem): boolean => hasMark(item) && item.mark === 'in-progress';
+const moves = (item: TallyItem): boolean => hasMark(item) && item.mark === 'in-progress';
+
+const inProgress = (item: TallyItem): boolean =>
+  moves(item) || (hasMark(item) && item.mark === 'in-progress-still');
 
 // The items that show. The work in progress is first, and the other items keep their sequence.
 function shownItems(items: ReadonlyArray<TallyItem>): ReadonlyArray<TallyItem> {
@@ -31,7 +34,7 @@ export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.
   const renderer = useRenderer();
   const room = useTitleRoom();
   const shown = createMemo(() => shownItems(props.items));
-  parts.clock.holdWhile(() => shown().some(inProgress));
+  parts.clock.holdWhile(() => shown().some(moves));
   const label = (item: TallyItem, gap: string): Label => {
     if (!hasMark(item)) {
       return item;

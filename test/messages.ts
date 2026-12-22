@@ -1,4 +1,4 @@
-import type { Reply, SessionMessage } from '../src/host.ts';
+import type { Reply, SessionMessage, ToolCall } from '../src/host.ts';
 
 export type Tokens = NonNullable<Reply['tokens']>;
 
@@ -31,7 +31,28 @@ export const assistant = (
   type: 'assistant',
   model,
   time,
+  content: [],
   ...(used === undefined ? null : { tokens: used }),
+});
+
+// One item of a todo list. A test can give a status that opencode does not know.
+export type TodoItem = { readonly content: string; readonly status: string };
+
+// One call of the tool `todowrite`.
+export const todoCall = (
+  todos: ReadonlyArray<TodoItem>,
+  status: ToolCall['state']['status'] = 'completed',
+): ToolCall => ({
+  type: 'tool',
+  name: 'todowrite',
+  // Like the host, a call that runs and a failed call also have the input.
+  state: { status, input: { todos: [...todos] } },
+});
+
+// A reply with the calls of tools.
+export const callReply = (id: string, ...content: Reply['content']): Reply => ({
+  ...assistant(id, { created: 0, completed: 1000 }),
+  content,
 });
 
 export const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
