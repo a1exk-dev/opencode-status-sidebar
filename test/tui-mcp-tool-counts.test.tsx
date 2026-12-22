@@ -1,21 +1,27 @@
 import { createSignal } from 'solid-js';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ToolCountsAnswer } from '../src/rpc.ts';
-import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { CONNECTED, OFF } from './glyphs.ts';
 import { heldBack } from './held-back.ts';
-import { APP, config, otherRow, server, servers, WIDTH } from './open-mcp.tsx';
+import type { FakeHost, FakeHostInput } from './open-mcp.tsx';
+import {
+  APP,
+  clickNotUsed,
+  config,
+  drawMcp,
+  otherRow,
+  others,
+  PROJECT_CONFIG,
+  server,
+  servers,
+} from './open-mcp.tsx';
 import type { Screen } from './open-sidebar.tsx';
-import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { stubOpencodeEnv } from './opencode-env.ts';
 import { theme } from './render.ts';
 
-type FakeHost = ReturnType<typeof fakeHost>;
-type FakeHostInput = NonNullable<Parameters<typeof fakeHost>[0]>;
 type Opened = { readonly screen: Screen; readonly fake: FakeHost };
 
-const PROJECT_CONFIG = `${APP}/opencode.json`;
 const SITE = '/srv/site';
 
 // Draws the servers `github` and `linear`, with the source `project` for `github`. The list of the servers is closed.
@@ -25,27 +31,16 @@ async function open(rest: FakeHostInput, sessionID: () => string = () => 'ses_1'
     readConfig: () => Promise.resolve([config(PROJECT_CONFIG, 'github')]),
     ...rest,
   });
-  const screen = onlyPlugin(
-    await openSidebar(fake, fakeGit().git, { width: WIDTH, sessionID }),
-    'MCP',
-  );
+  const screen = await drawMcp(fake, { sessionID });
   await screen.frame();
   return { screen, fake };
 }
 
-const clickList = async (screen: Screen): Promise<void> => {
-  await screen.click(8, 4);
-};
-
 async function openList(rest: FakeHostInput): Promise<Opened> {
   const opened = await open(rest);
-  await clickList(opened.screen);
+  await clickNotUsed(opened.screen);
   return opened;
 }
-
-// The rows of the servers that are not used, below their row.
-const others = async (screen: Screen): Promise<ReadonlyArray<string>> =>
-  (await screen.frame()).slice(5);
 
 const heldBackCounts = (): ReturnType<typeof heldBack<string, ToolCountsAnswer>> =>
   heldBack<string, ToolCountsAnswer>('RPC is unavailable');
@@ -150,13 +145,13 @@ describe('the calls for the tool counts', () => {
     const calls = heldBackCounts();
     const { screen } = await open({ askToolCounts: calls.send });
     expect(calls.inputs).toEqual([APP]);
-    await clickList(screen);
+    await clickNotUsed(screen);
     await screen.frame();
     expect(calls.inputs).toEqual([APP, APP]);
-    await clickList(screen);
+    await clickNotUsed(screen);
     await screen.frame();
     expect(calls.inputs).toEqual([APP, APP]);
-    await clickList(screen);
+    await clickNotUsed(screen);
     await screen.frame();
     expect(calls.inputs).toEqual([APP, APP, APP]);
     // The answer of an older call can arrive last.
@@ -225,11 +220,11 @@ describe('the calls for the tool counts', () => {
       },
       sessionID,
     );
-    await clickList(screen);
+    await clickNotUsed(screen);
     expect(await others(screen)).toEqual([otherRow(CONNECTED, 'github', '2 tools')]);
     setSessionID('ses_2');
     await screen.frame();
-    await clickList(screen);
+    await clickNotUsed(screen);
     expect(await others(screen)).toEqual([otherRow(CONNECTED, 'github', '8 tools')]);
     expect(asked).toEqual([APP, APP, SITE, SITE]);
     screen.destroy();

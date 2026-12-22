@@ -6,6 +6,7 @@ import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 
 export const APP = '/srv/app';
 export const WIDTH = 37;
+export const PROJECT_CONFIG = `${APP}/opencode.json`;
 
 type State = McpServer['status']['status'];
 
@@ -57,7 +58,8 @@ export const MORE = `${' '.repeat(WIDTH - 6)}↓ more`;
 export const LESS = `${' '.repeat(WIDTH - 6)}↑ less`;
 export const NO_CALLS = '  no calls yet';
 
-type FakeHostInput = NonNullable<Parameters<typeof fakeHost>[0]>;
+export type FakeHost = ReturnType<typeof fakeHost>;
+export type FakeHostInput = NonNullable<Parameters<typeof fakeHost>[0]>;
 
 type Setup = Pick<FakeHostInput, 'commands' | 'statuses' | 'syncMcpServers'> & {
   readonly messages?: () => ReadonlyArray<SessionMessage>;
@@ -69,6 +71,25 @@ type Setup = Pick<FakeHostInput, 'commands' | 'statuses' | 'syncMcpServers'> & {
   readonly width?: number;
 };
 
+// Draws the Sidebar of the fake host and gives the rows of `MCP`.
+export const drawMcp = async (
+  fake: FakeHost,
+  { sessionID, width = WIDTH }: { readonly sessionID?: () => string; readonly width?: number } = {},
+): Promise<Screen> =>
+  onlyPlugin(
+    await openSidebar(fake, fakeGit().git, { width, ...(sessionID && { sessionID }) }),
+    'MCP',
+  );
+
+// Clicks the row of the servers that are not used. Above it is 1 row: a server or the text for no call.
+export const clickNotUsed = async (screen: Screen): Promise<void> => {
+  await screen.click(8, 4);
+};
+
+// The rows of the servers that are not used, below their row. Above it is 1 row, as for `clickNotUsed`.
+export const others = async (screen: Screen): Promise<ReadonlyArray<string>> =>
+  (await screen.frame()).slice(5);
+
 // Draws the Sidebar for the session `ses_1` and gives the rows of `MCP`.
 export async function openMcp({
   messages = () => [],
@@ -76,7 +97,7 @@ export async function openMcp({
   revert = () => undefined,
   width = WIDTH,
   ...rest
-}: Setup = {}): Promise<Screen & Pick<ReturnType<typeof fakeHost>, 'toasts'>> {
+}: Setup = {}): Promise<Screen & Pick<FakeHost, 'toasts'>> {
   const fake = fakeHost({
     ...rest,
     sessions: () => ({ ses_1: APP }),
@@ -84,6 +105,5 @@ export async function openMcp({
     mcpServers: () => ({ [APP]: list() }),
     reverts: () => ({ ses_1: revert() }),
   });
-  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width }), 'MCP');
-  return { ...screen, toasts: fake.toasts };
+  return { ...(await drawMcp(fake, { width })), toasts: fake.toasts };
 }

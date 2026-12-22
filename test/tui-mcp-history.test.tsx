@@ -3,15 +3,14 @@ import { runInNewContext } from 'node:vm';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Reply, SessionMessage, ToolCall } from '../src/host.ts';
-import { fakeGit } from './fake-git.ts';
 import { fakeHost, revertWith } from './fake-host.ts';
 import { CONNECTED, FIRST, SECOND, STILL } from './glyphs.ts';
 import { heldBackRequests } from './held-back.ts';
 import { executeCall, executed, failedCall, ownCall, row } from './mcp-calls.ts';
 import { assistant, callReply, skillCall, subagentCall, user } from './messages.ts';
-import { APP, innerRow, NO_CALLS, serverRow, servers } from './open-mcp.tsx';
+import type { FakeHost } from './open-mcp.tsx';
+import { APP, drawMcp, innerRow, NO_CALLS, serverRow, servers } from './open-mcp.tsx';
 import type { Screen } from './open-sidebar.tsx';
-import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
 type Messages = ReadonlyArray<SessionMessage>;
@@ -19,7 +18,6 @@ type Messages = ReadonlyArray<SessionMessage>;
 type Sessions = Readonly<Record<string, Messages>>;
 type Statuses = Readonly<Record<string, 'idle' | 'running'>>;
 
-const WIDTH = 37;
 const FRAME_MS = 100;
 // The number of messages that opencode holds after a resume.
 const HELD = 20;
@@ -28,7 +26,7 @@ const SERVER_ROW = 2;
 
 type Opened = {
   readonly screen: Screen;
-  readonly fake: ReturnType<typeof fakeHost>;
+  readonly fake: FakeHost;
   readonly requests: ReturnType<typeof heldBackRequests>;
   // Changes the messages that opencode holds for the given sessions.
   readonly hold: (sessions: Sessions) => void;
@@ -56,7 +54,7 @@ async function open(start: Sessions, startStatuses: Statuses = {}): Promise<Open
     loadMessages: requests.loadMessages,
     mcpServers: () => ({ [APP]: servers('github', 'linear') }),
   });
-  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: WIDTH }), 'MCP');
+  const screen = await drawMcp(fake);
   await screen.frame();
   return {
     screen,
@@ -227,7 +225,7 @@ describe('the calls in the older messages', () => {
       loadMessages: () =>
         Promise.resolve({ data: [withInput('msg_2'), withInput('msg_1')], cursor: {} }),
     });
-    const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: WIDTH }), 'MCP');
+    const screen = await drawMcp(fake);
     await screen.frame();
     // opencode drops the messages of the session.
     setHeld([]);

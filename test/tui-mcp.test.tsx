@@ -9,6 +9,7 @@ import { executeCall, executed, ownCall, row } from './mcp-calls.ts';
 import { callReply } from './messages.ts';
 import {
   APP,
+  drawMcp,
   LESS,
   MORE,
   NO_CALLS,
@@ -20,7 +21,7 @@ import {
   title,
   WIDTH,
 } from './open-mcp.tsx';
-import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
 test('shows each state of a server with its mark, its text, and its colors', async () => {
@@ -271,10 +272,7 @@ test('shows the calls of the new session with a closed list after a change of th
     }),
     mcpServers: () => ({ [APP]: servers(...names) }),
   });
-  const screen = onlyPlugin(
-    await openSidebar(fake, fakeGit().git, { sessionID, width: WIDTH }),
-    'MCP',
-  );
+  const screen = await drawMcp(fake, { sessionID });
   await screen.frame();
   await screen.click(33, 6);
   expect((await screen.frame()).at(-1)).toBe(LESS);

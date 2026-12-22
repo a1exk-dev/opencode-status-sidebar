@@ -1,46 +1,36 @@
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { ConfigEntry, McpServer, SessionMessage } from '../src/host.ts';
-import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { CONNECTED, OFF } from './glyphs.ts';
 import { heldBack } from './held-back.ts';
 import { executed } from './mcp-calls.ts';
+import type { FakeHost, FakeHostInput } from './open-mcp.tsx';
 import {
   APP,
+  clickNotUsed,
   config,
+  drawMcp,
   NO_CALLS,
   notUsedRow,
   otherRow,
+  others,
+  PROJECT_CONFIG,
   server,
   serverRow,
   servers,
   title,
-  WIDTH,
 } from './open-mcp.tsx';
 import type { Screen } from './open-sidebar.tsx';
-import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { HOME, stubOpencodeEnv } from './opencode-env.ts';
 import { theme } from './render.ts';
-
-type FakeHost = ReturnType<typeof fakeHost>;
-type FakeHostInput = NonNullable<Parameters<typeof fakeHost>[0]>;
-
-const draw = async (fake: FakeHost, sessionID?: () => string): Promise<Screen> =>
-  onlyPlugin(
-    await openSidebar(fake, fakeGit().git, {
-      width: WIDTH,
-      ...(sessionID && { sessionID }),
-    }),
-    'MCP',
-  );
 
 const drawServers = async (
   list: () => ReadonlyArray<McpServer>,
   messages: () => ReadonlyArray<SessionMessage> = () => [],
   rest: FakeHostInput = {},
 ): Promise<Screen> =>
-  await draw(
+  await drawMcp(
     fakeHost({
       mcpServers: () => ({ [APP]: list() }),
       messages: () => ({ ses_1: messages() }),
@@ -56,7 +46,7 @@ describe('the servers that are not used', () => {
     );
     const closed = [title('5/6'), '', serverRow(CONNECTED, 'github', '×1'), ''];
     expect(await screen.frame()).toEqual([...closed, notUsedRow(5, '+')]);
-    await screen.click(8, 4);
+    await clickNotUsed(screen);
     expect(await screen.frame()).toEqual([
       ...closed,
       notUsedRow(5, '−'),
@@ -104,7 +94,7 @@ describe('the servers that are not used', () => {
     const [messages, setMessages] = createSignal<ReadonlyArray<SessionMessage>>([]);
     const screen = await drawServers(() => servers('github', 'linear'), messages);
     await screen.frame();
-    await screen.click(8, 4);
+    await clickNotUsed(screen);
     expect((await screen.frame()).slice(4)).toEqual([
       notUsedRow(2, '−'),
       otherRow(CONNECTED, 'github'),
@@ -122,15 +112,15 @@ describe('the servers that are not used', () => {
 
   test('are closed after a change of the session tab', async () => {
     const [sessionID, setSessionID] = createSignal('ses_1');
-    const screen = await draw(
+    const screen = await drawMcp(
       fakeHost({
         sessions: () => ({ ses_1: APP, ses_2: APP }),
         mcpServers: () => ({ [APP]: servers('github') }),
       }),
-      sessionID,
+      { sessionID },
     );
     await screen.frame();
-    await screen.click(8, 4);
+    await clickNotUsed(screen);
     expect((await screen.frame())[4]).toBe(notUsedRow(1, '−'));
     setSessionID('ses_2');
     expect((await screen.frame()).slice(4)).toEqual([notUsedRow(1, '+')]);
@@ -141,7 +131,6 @@ describe('the servers that are not used', () => {
 });
 
 const USER_CONFIG = `${HOME}/.config/opencode/opencode.json`;
-const PROJECT_CONFIG = `${APP}/opencode.json`;
 
 // Draws the servers with their list open.
 async function openList(
@@ -150,18 +139,14 @@ async function openList(
   sessionID?: () => string,
 ): Promise<{ readonly screen: Screen; readonly fake: FakeHost }> {
   const fake = fakeHost({ mcpServers: () => ({ [APP]: servers(...names) }), ...rest });
-  const screen = await draw(fake, sessionID);
+  const screen = await drawMcp(fake, sessionID && { sessionID });
   await screen.frame();
-  await screen.click(8, 4);
+  await clickNotUsed(screen);
   return { screen, fake };
 }
 
 const heldBackConfig = (): ReturnType<typeof heldBack<string, ReadonlyArray<ConfigEntry>>> =>
   heldBack<string, ReadonlyArray<ConfigEntry>>('The server does not answer.');
-
-// The rows of the servers that are not used, below their row.
-const others = async (screen: Screen): Promise<ReadonlyArray<string>> =>
-  (await screen.frame()).slice(5);
 
 describe('the source of a server that is not used', () => {
   stubOpencodeEnv();
@@ -293,7 +278,7 @@ describe('the source of a server that is not used', () => {
     await screen.frame();
     requests.answer(1, () => [config(PROJECT_CONFIG, 'github')]);
     await screen.frame();
-    await screen.click(8, 4);
+    await clickNotUsed(screen);
     expect(await others(screen)).toEqual([otherRow(CONNECTED, 'github', 'config')]);
     setSessionID('ses_3');
     await screen.frame();

@@ -1,13 +1,13 @@
 import { createSignal } from 'solid-js';
 import { expect, test } from 'vitest';
 import type { McpServer, ToolCall } from '../src/host.ts';
-import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { CONNECTED, CONNECTING, FAILED, FIRST, SIGN_IN } from './glyphs.ts';
 import { executeCall, executed, failedCall, ownCall, row } from './mcp-calls.ts';
 import { callReply } from './messages.ts';
 import {
   APP,
+  drawMcp,
   innerRow,
   LESS,
   MORE,
@@ -15,10 +15,8 @@ import {
   server,
   serverRow,
   servers,
-  WIDTH,
 } from './open-mcp.tsx';
 import type { Screen } from './open-sidebar.tsx';
-import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
 // The rows below the title row and its blank row. Row 0 is row 2 of the screen.
@@ -304,10 +302,7 @@ test('folds each server after a change of the session tab', async () => {
     }),
     mcpServers: () => ({ [APP]: servers('github') }),
   });
-  const screen = onlyPlugin(
-    await openSidebar(fake, fakeGit().git, { sessionID, width: WIDTH }),
-    'MCP',
-  );
+  const screen = await drawMcp(fake, { sessionID });
   await screen.frame();
   await screen.click(8, 2);
   expect(await body(screen)).toHaveLength(2);
