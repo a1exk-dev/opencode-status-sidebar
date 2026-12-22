@@ -21,7 +21,15 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 
 2. Start opencode. The Plugin replaces the opencode sidebar items and the opencode `<directory>:<branch>` row with its own sidebar and its versions footer.
 
-This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part tells the TUI part if the `todowrite` tool is on. opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, but `Todo` cannot tell you that the tool is off.
+This entry loads the 2 parts of the Plugin: the TUI part, which draws the Sidebar, and the server part. The server part gives the TUI part 2 answers:
+
+- If the `todowrite` tool is on. `Todo` uses this answer.
+- The home, config, and cache folders of the opencode server. `Skills` uses these folders to find the source of each skill.
+
+opencode loads the server part only from `opencode.json`. With the Plugin only in `cli.json`, the full Sidebar works, with 2 limits:
+
+- `Todo` cannot tell you that the tool is off.
+- `Skills` uses the folders of the TUI process. A source can be incorrect when the opencode server has different folders, for example on a remote machine or with a different `OPENCODE_CONFIG_DIR`.
 
 ### Options
 
@@ -107,6 +115,8 @@ This table shows the sources:
 | `󰢻`  | `config`               | A path in the `skills` setting of opencode, or a different folder                                                        |
 | `󰖟`  | `url`                  | A URL in the `skills` setting of opencode                                                                                |
 | `󱨧`  | No text                | The Plugin does not know the source                                                                                      |
+
+The home, config, and cache folders are the folders of the opencode server. Until the server part gives them, `Skills` uses the folders of the TUI process.
 
 While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
 
