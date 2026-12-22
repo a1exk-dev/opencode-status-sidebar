@@ -1,5 +1,5 @@
 import type { MouseEvent, RGBA } from '@opentui/core';
-import { measureEditText } from '@opentui/core';
+import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import {
@@ -12,20 +12,20 @@ import {
   Show,
   untrack,
 } from 'solid-js';
+import { columnsOf } from '../columns.ts';
 import { createMovingClock } from '../parts/clock.ts';
 import type { Parts } from '../parts/context.ts';
 import { PartsProvider } from '../parts/context.ts';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
+import type { SidebarTheme } from '../theme.ts';
+import { createWidth } from '../width.ts';
 import type { Folded } from './rows.ts';
 import { pluginRows } from './rows.ts';
-import type { SidebarTheme } from './theme.ts';
-import { createWidth } from './width.ts';
 
 const EXPANDED = '▼';
-// U+FE0E asks for the text form, so no font draws the mark as an emoji.
+// U+FE0E asks for the text form, so no font draws the marker as an emoji.
 const FOLDED = '▶\uFE0E';
-const LEFT_BUTTON = 0;
 // The columns between the title and the right side of a title row.
 const TITLE_GAP = 1;
 
@@ -161,7 +161,7 @@ function TitleRow(props: {
   const marker = (): string => (props.folded ? FOLDED : EXPANDED);
   const title = (): string => ` ${props.plugin.title}:`;
   const room = createMemo(() => {
-    const used = measureEditText(marker() + title(), { widthMethod: renderer.widthMethod });
+    const used = columnsOf(marker() + title(), renderer.widthMethod);
     return measured.width() - used - TITLE_GAP;
   });
   // `children` calls the function one time for each change, and also resolves a component that returns a string.
@@ -182,7 +182,7 @@ function TitleRow(props: {
       width="100%"
       onSizeChange={measured.onSizeChange}
       onMouseDown={(event: MouseEvent): void => {
-        if (event.button === LEFT_BUTTON) {
+        if (event.button === MouseButton.LEFT) {
           props.onToggle();
         }
       }}

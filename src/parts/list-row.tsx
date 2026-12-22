@@ -1,21 +1,18 @@
-import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
-import type { ComponentProps } from 'solid-js';
 import { Show } from 'solid-js';
-import { createWidth } from '../sidebar/width.ts';
+import { createWidth } from '../width.ts';
 import { cutEnd } from './cut-end.ts';
+import type { Label } from './label.ts';
+import type { ItemMark } from './mark.tsx';
 import { Mark } from './mark.tsx';
-
-// A text and its color. The Sidebar plugin gives the two.
-export type Label = { readonly text: string; readonly color: RGBA };
 
 // A name can hold line breaks, for example a shell command. The row has only 1 line.
 const oneLine = (text: string): string => text.replaceAll(/\s*[\n\r\t]\s*/g, ' ');
 
 // One item of a Sidebar plugin: the mark, then the name, and the detail at the right edge.
 export function ListRow(props: {
-  readonly mark: ComponentProps<typeof Mark>['mark'];
+  readonly mark: ItemMark;
   readonly name: Label;
   readonly detail?: Label;
 }): JSX.Element {

@@ -1,10 +1,10 @@
-import { measureEditText } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
-import { createEffect, createMemo, Index } from 'solid-js';
+import { createMemo, Index } from 'solid-js';
+import { columnsOf } from '../columns.ts';
 import { useParts } from './context.ts';
-import type { Label } from './list-row.tsx';
-import type { Glyph, State } from './mark.tsx';
+import type { Label } from './label.ts';
+import type { ItemMark } from './mark.tsx';
 import { GAP, glyphOf } from './mark.tsx';
 import { useTitleRoom } from './title-room.ts';
 
@@ -12,16 +12,18 @@ import { useTitleRoom } from './title-room.ts';
 const SHORT_GAP = ' ';
 
 // A mark, and the count of the items in its state. An item with a count of 0 does not show.
-type MarkItem = { readonly mark: State | Glyph; readonly count?: number };
+type MarkItem = { readonly mark: ItemMark; readonly count?: number };
 
 // One item of a tally: a mark with or without a count, or a text with no mark.
 export type TallyItem = MarkItem | Label;
 
-const inProgress = (item: TallyItem): boolean => 'mark' in item && item.mark === 'in-progress';
+const hasMark = (item: TallyItem): item is MarkItem => 'mark' in item;
+
+const inProgress = (item: TallyItem): boolean => hasMark(item) && item.mark === 'in-progress';
 
 // The items that show. The work in progress is first, and the other items keep their sequence.
 function shownItems(items: ReadonlyArray<TallyItem>): ReadonlyArray<TallyItem> {
-  const shown = items.filter((item) => !('mark' in item) || item.count !== 0);
+  const shown = items.filter((item) => !hasMark(item) || item.count !== 0);
   return [...shown.filter(inProgress), ...shown.filter((item) => !inProgress(item))];
 }
 
@@ -32,14 +34,9 @@ export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.
   const renderer = useRenderer();
   const room = useTitleRoom();
   const shown = createMemo(() => shownItems(props.items));
-  const moving = createMemo(() => shown().some(inProgress));
-  createEffect(() => {
-    if (moving()) {
-      parts.clock.hold();
-    }
-  });
+  parts.clock.holdWhile(() => shown().some(inProgress));
   const label = (item: TallyItem, gap: string): Label => {
-    if (!('mark' in item)) {
+    if (!hasMark(item)) {
       return item;
     }
     const { glyph, color } = glyphOf(item.mark, parts);
@@ -49,7 +46,7 @@ export function Tally(props: { readonly items: ReadonlyArray<TallyItem> }): JSX.
     const full = shown()
       .map((item) => label(item, GAP).text)
       .join(GAP);
-    const columns = measureEditText(full, { widthMethod: renderer.widthMethod });
+    const columns = columnsOf(full, renderer.widthMethod);
     return columns <= room() ? GAP : SHORT_GAP;
   });
   return (

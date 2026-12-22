@@ -1,5 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import type { SidebarTheme } from './sidebar/theme.ts';
+import type { SidebarTheme } from './theme.ts';
 
 type Context = Plugin.Context;
 

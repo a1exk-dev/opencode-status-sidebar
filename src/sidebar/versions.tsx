@@ -1,7 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { For } from 'solid-js';
-import { createWidth } from './width.ts';
+import { createWidth } from '../width.ts';
 
 export type Versions = {
   readonly opencode: string;
