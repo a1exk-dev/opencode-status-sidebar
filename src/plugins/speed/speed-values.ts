@@ -12,12 +12,15 @@ export type SpeedValues = { readonly last: Stats; readonly bars: Bars };
 export function speedValues(
   {
     messages,
+    olderMessages,
     revertedFrom,
     streamedLength,
-  }: Pick<SessionData, 'messages' | 'revertedFrom' | 'streamedLength'>,
+  }: Pick<SessionData, 'messages' | 'olderMessages' | 'revertedFrom' | 'streamedLength'>,
   now: number,
 ): SpeedValues {
-  const turns = turnsFromMessages(beforeRevert(messages(), revertedFrom()), streamedLength);
+  // The first reverted message can be in each of the 2 lists.
+  const counted = beforeRevert([...olderMessages(), ...messages()], revertedFrom());
+  const turns = turnsFromMessages(counted, streamedLength);
   const last = turnStats(turns.last, now);
   // A last turn with no user message has no older turn, so the chart does not show its bar.
   const older = turns.older.flatMap((turn) => turnStats(turn, now).tg ?? []);

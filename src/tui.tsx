@@ -4,6 +4,7 @@ import pkg from '../package.json' with { type: 'json' };
 import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
+import { createLoadedMessages } from './loaded-messages.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
 import { foldState } from './sidebar/fold-state.ts';
@@ -33,16 +34,19 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
   const releases: Array<() => void> = [];
   if (options.sidebar) {
     const fold = foldState(host.storage, host.ui.toast);
-    // The count continues while the Sidebar is hidden, so it is not a part of the Sidebar.
+    // These 2 continue while the Sidebar is hidden, so they are not a part of the Sidebar.
     const streamed = countStreamedText(host.data);
+    const loaded = createLoadedMessages(host);
     releases.push(
       streamed.stop,
+      loaded.stop,
       host.ui.slot(
         sidebarClaim(options.sidebarMode, 'sidebar.content', (input): JSX.Element => (
           <SessionSidebar
             host={host}
             sessionID={input.sessionID}
             streamed={streamed}
+            loaded={loaded}
             fold={fold}
             provider={provider}
             git={git}

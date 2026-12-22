@@ -575,6 +575,263 @@ describe('the chart of TG', () => {
   });
 });
 
+// The chart rows of 2 turns when the second turn has the higher TG.
+const rising = (low: number, high: number): ReadonlyArray<string> => [
+  chartRow(' █', `${high}`),
+  chartRow(' █'),
+  chartRow('▁█', `${low}`),
+];
+
+type LoadMessages = NonNullable<NonNullable<Parameters<typeof fakeHost>[0]>['loadMessages']>;
+type Answer = Awaited<ReturnType<LoadMessages>>;
+
+// The requests for the messages of a session. A test gives each answer when it wants.
+function heldBackRequests(): {
+  readonly loadMessages: LoadMessages;
+  readonly inputs: Array<Parameters<LoadMessages>[0]>;
+  // Answers a request with messages from old to new. The server gives the newest message first.
+  readonly answer: (index: number, messages: ReadonlyArray<SessionMessage>) => void;
+  readonly fail: (index: number) => void;
+} {
+  const inputs: Array<Parameters<LoadMessages>[0]> = [];
+  const requests: Array<PromiseWithResolvers<Answer>> = [];
+  return {
+    inputs,
+    loadMessages: (input) => {
+      const request = Promise.withResolvers<Answer>();
+      inputs.push(input);
+      requests.push(request);
+      return request.promise;
+    },
+    answer: (index, messages) => requests[index]?.resolve({ data: messages.toReversed() }),
+    fail: (index) => requests[index]?.reject(new Error('The server does not answer.')),
+  };
+}
+
+type Resumed = {
+  readonly screen: Screen;
+  readonly fake: ReturnType<typeof fakeHost>;
+  readonly requests: ReturnType<typeof heldBackRequests>;
+  readonly setHeld: (messages: ReadonlyArray<SessionMessage>) => void;
+  readonly setRevert: (messageID: string | undefined) => void;
+};
+
+// Draws the Sidebar after a resume of the session `ses_1`. opencode holds only the messages `start`.
+async function openResumed(start: ReadonlyArray<SessionMessage>): Promise<Resumed> {
+  const [held, setHeld] = createSignal(start);
+  const [revert, setRevert] = createSignal<string>();
+  const requests = heldBackRequests();
+  const fake = fakeHost({
+    messages: () => ({ ses_1: held() }),
+    reverts: () => ({ ses_1: revert() }),
+    loadMessages: requests.loadMessages,
+  });
+  const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: 37 }), 'Speed');
+  return {
+    screen,
+    fake,
+    requests,
+    setHeld: (messages) => {
+      setHeld(messages);
+    },
+    setRevert: (messageID) => {
+      setRevert(messageID);
+    },
+  };
+}
+
+describe('the older turns after a resume', () => {
+  test('shows the held turns first, and adds the turns of the newest 200 messages later', async () => {
+    const all = turns([30, 10, 20]);
+    const { screen, requests } = await openResumed(all.slice(3));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    expect(requests.inputs).toEqual([{ sessionID: 'ses_1', limit: 200, order: 'desc' }]);
+    requests.answer(0, all);
+    expect(await chart(screen)).toEqual([
+      chartRow('█', '30'),
+      chartRow('█ ▅'),
+      chartRow('█▁█', '10'),
+    ]);
+    expect([screen.fg(7, 2), screen.fg(7, 4)]).toEqual([muted, accent]);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '20 t/s']);
+    expect(requests.inputs).toHaveLength(1);
+    screen.destroy();
+  });
+
+  test('keeps the values after a failed request, with no toast', async () => {
+    const { screen, fake, requests } = await openResumed(turns([10, 20]));
+    await screen.frame();
+    requests.fail(0);
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '20 t/s']);
+    expect(fake.toasts).toEqual([]);
+    expect(requests.inputs).toHaveLength(1);
+    screen.destroy();
+  });
+
+  test('sends 1 request for each session, and keeps each result in its session', async () => {
+    const [sessionID, setSessionID] = createSignal('ses_1');
+    const requests = heldBackRequests();
+    const fake = fakeHost({
+      sessions: () => ({ ses_1: '/srv/app', ses_2: '/srv/site' }),
+      messages: () => ({ ses_1: turns([10, 20]).slice(3), ses_2: turns([30, 40]) }),
+      loadMessages: requests.loadMessages,
+    });
+    const sidebar = await openSidebar(fake, fakeGit().git, { sessionID, width: 37 });
+    const screen = onlyPlugin(sidebar, 'Speed');
+    expect(await chart(screen)).toEqual([]);
+    setSessionID('ses_2');
+    expect(await chart(screen)).toEqual(rising(30, 40));
+    requests.answer(0, turns([10, 20]));
+    requests.fail(1);
+    expect(await chart(screen)).toEqual(rising(30, 40));
+    setSessionID('ses_1');
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    setSessionID('ses_2');
+    expect(await chart(screen)).toEqual(rising(30, 40));
+    expect(requests.inputs.map((input) => input.sessionID)).toEqual(['ses_1', 'ses_2']);
+    screen.destroy();
+  });
+
+  test('counts a message of the 2 sources 1 time, with the data of opencode', async () => {
+    const { screen, requests } = await openResumed(turn(20, 1));
+    await screen.frame();
+    requests.answer(0, turns([10, 90]));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '20 t/s']);
+    screen.destroy();
+  });
+
+  // opencode loads more messages when the user scrolls up.
+  test('adds no message when opencode holds older messages than the result', async () => {
+    const { screen, requests } = await openResumed(turns([10, 20]));
+    await screen.frame();
+    requests.answer(0, turn(20, 1));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    screen.destroy();
+  });
+
+  test('shows TTFT and PP when the user message of the last turn arrives', async () => {
+    const { screen, requests } = await openResumed(EXAMPLE.slice(1));
+    expect(await values(screen)).toEqual(['–', '–', '48 t/s']);
+    requests.answer(0, EXAMPLE);
+    expect(await values(screen)).toEqual(['1.2s', '9.4k t/s', '48 t/s']);
+    screen.destroy();
+  });
+
+  test('draws no bar for the first turn when the result starts in the middle of it', async () => {
+    const all = turns([90, 10, 20]);
+    const { screen, requests } = await openResumed(all.slice(6));
+    expect(await chart(screen)).toEqual([]);
+    requests.answer(0, all.slice(1));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    screen.destroy();
+  });
+
+  test('shows only TG when the user message of the last turn is in neither source', async () => {
+    const steps = [
+      step({ created: 0, firstToken: 500, streamed: 1500, completed: 1500 }, tokens(100, 30)),
+      step({ created: 2000, firstToken: 2500, streamed: 3500, completed: 3500 }, tokens(100, 50)),
+    ];
+    const { screen, requests } = await openResumed(steps.slice(1));
+    expect(await values(screen)).toEqual(['–', '–', '50 t/s']);
+    requests.answer(0, steps);
+    // 80 tokens in 2 s.
+    expect(await values(screen)).toEqual(['–', '–', '40 t/s']);
+    screen.destroy();
+  });
+
+  test('applies a revert to a message that is only in the result, and its cancel', async () => {
+    const all = turns([10, 20, 30, 40]);
+    const { screen, requests, setRevert } = await openResumed(all.slice(9));
+    setRevert('msg_user_2');
+    expect(await values(screen)).toEqual(['–', '–', '–']);
+    requests.answer(0, all);
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '20 t/s']);
+    setRevert(undefined);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '40 t/s']);
+    expect((await chart(screen))[2]).toBe(chartRow('▁███', '10'));
+    screen.destroy();
+  });
+
+  test.each([
+    ['before', true],
+    ['after', false],
+  ])(
+    'does not show the reverted turns again when the result arrives %s the new prompt',
+    async (_case, early) => {
+      const all = turns([10, 20, 30, 40]);
+      const { screen, fake, requests, setHeld, setRevert } = await openResumed(all.slice(9));
+      setRevert('msg_user_2');
+      await screen.frame();
+      if (early) {
+        requests.answer(0, all);
+        await screen.frame();
+      }
+      setRevert(undefined);
+      fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_2' });
+      // opencode drops the messages that it held, and holds the new turn.
+      setHeld(turn(5, 9));
+      if (!early) {
+        await screen.frame();
+        requests.answer(0, all);
+      }
+      expect(await chart(screen)).toEqual([
+        chartRow(' █', '20'),
+        chartRow('▁█'),
+        chartRow('██▁', '5'),
+      ]);
+      screen.destroy();
+    },
+  );
+
+  test('shows no loaded turn after a revert to a message that is older than the result', async () => {
+    const all = turns([10, 20, 30]);
+    const { screen, fake, requests, setHeld } = await openResumed(all.slice(6));
+    await screen.frame();
+    requests.answer(0, all.slice(3));
+    expect(await chart(screen)).toEqual(rising(20, 30));
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_0' });
+    setHeld(turn(40, 9));
+    expect(await chart(screen)).toEqual([]);
+    expect(await values(screen)).toEqual(['1.0s', '500 t/s', '40 t/s']);
+    screen.destroy();
+  });
+
+  test('keeps the older turns after a revert to a message that is newer than the result', async () => {
+    const { screen, fake, requests, setHeld } = await openResumed(turn(20, 1));
+    await screen.frame();
+    requests.answer(0, turns([10, 20]));
+    await screen.frame();
+    setHeld([...turn(20, 1), ...turn(90, 2)]);
+    await screen.frame();
+    fake.completeRevert({ sessionID: 'ses_1', to: 'msg_user_2' });
+    setHeld(turn(20, 1));
+    expect(await chart(screen)).toEqual(rising(10, 20));
+    screen.destroy();
+  });
+
+  test('does not change Context', async () => {
+    const [revert, setRevert] = createSignal<string>();
+    const requests = heldBackRequests();
+    const fake = fakeHost({
+      messages: () => ({ ses_1: [user('msg_new')] }),
+      reverts: () => ({ ses_1: revert() }),
+      loadMessages: requests.loadMessages,
+    });
+    const sidebar = await openSidebar(fake, fakeGit().git, { width: 37 });
+    const context = onlyPlugin(sidebar, 'Context');
+    const before = await context.frame();
+    requests.answer(0, [...turns([10, 20]), user('msg_new')]);
+    expect(await context.frame()).toEqual(before);
+    expect(await chart(onlyPlugin(sidebar, 'Speed'))).toEqual(rising(10, 20));
+    setRevert('msg_user_1');
+    expect(await context.frame()).toEqual(before);
+    sidebar.destroy();
+  });
+});
+
 describe('the live estimate of TG', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: CLOCK, now: 1000 });

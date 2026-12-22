@@ -1,5 +1,7 @@
 import { createEffect, createMemo, on } from 'solid-js';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
+import type { LoadedMessages } from './loaded-messages.ts';
+import { olderThanHeld } from './loaded-messages.ts';
 import type { StreamedText } from './streamed-text.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
@@ -8,7 +10,10 @@ export type ModelRef = { readonly id: string; readonly providerID: string };
 // The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
 // changes the values, so a Sidebar plugin stays the same.
 export type SessionData = {
+  // The messages that opencode holds, from old to new. After a resume, these are only the newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
+  // The loaded messages that are older than all of `messages`, from old to new. They arrive after the first draw.
+  readonly olderMessages: () => ReadonlyArray<SessionMessage>;
   // The id of the first reverted message. It is undefined when no revert is active.
   readonly revertedFrom: () => string | undefined;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
@@ -24,6 +29,7 @@ type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model'>;
   readonly streamed: Pick<StreamedText, 'length'>;
+  readonly loaded: Pick<LoadedMessages, 'load' | 'list'>;
 };
 
 type CurrentSession = {
@@ -33,7 +39,7 @@ type CurrentSession = {
 };
 
 export function createSessionData(
-  { data, ui, streamed }: SessionSource,
+  { data, ui, streamed, loaded }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
@@ -50,8 +56,12 @@ export function createSessionData(
       }
     }),
   );
+  createEffect(() => loaded.load(sessionID()));
+  const messages = (): ReadonlyArray<SessionMessage> => data.session.message.list(sessionID());
+  const olderMessages = createMemo(() => olderThanHeld(loaded.list(sessionID()), messages()));
   return {
-    messages: () => data.session.message.list(sessionID()),
+    messages,
+    olderMessages,
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => {

@@ -38,6 +38,7 @@
 - Add the Built-in Sidebar plugin `Speed` below `Context`, with TTFT, PP, and TG of the last turn. When folded, the title row shows TG ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add a live estimate of TG to `Speed`, for example `~45 t/s`, that changes 2 times each second while a reply runs ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add a chart of TG to `Speed`, with 1 bar for each of the last 30 turns and the highest and the lowest TG at the right edge. While a reply runs, the last bar moves with the estimate ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add the older turns of a resumed session to the chart of `Speed`, from the newest 200 messages of the session ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 
 ### Removed
 
