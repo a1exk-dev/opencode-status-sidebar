@@ -1,13 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
-import { createMemo, Show } from 'solid-js';
+import { createMemo, createSignal, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
 import type { SessionData } from '../../session-data.ts';
 import type { SidebarPlugin } from '../plugin.ts';
-import type { ShownSkill, SkillList } from './skill-list.ts';
+import { AvailableSkills } from './available-skills.tsx';
+import { DescribedSkill } from './described-skill.tsx';
+import type { ListedSkill, SkillList } from './skill-list.ts';
 import { readSkillList } from './skill-list.ts';
-import { SkillRow } from './skill-row.tsx';
+import { AvailableSkillRow, SkillRow } from './skill-row.tsx';
 
 // The messages change many times while a reply runs. The same skills draw nothing again.
 const createSkillList = (session: SessionData): (() => SkillList) =>
@@ -23,9 +25,9 @@ export function skillsPlugin(session: SessionData): SidebarPlugin {
     render: (): JSX.Element => {
       const list = createSkillList(session);
       return (
-        // Each session gets its own body, so its list starts closed.
+        // Each session gets its own body, so its lists and its description start closed.
         <Show when={session.sessionID()} keyed>
-          <Body used={list().used} />
+          <Body used={list().used} available={list().available} />
         </Show>
       );
     },
@@ -40,15 +42,33 @@ export function skillsPlugin(session: SessionData): SidebarPlugin {
   };
 }
 
-function Body(props: { readonly used: ReadonlyArray<ShownSkill> }): JSX.Element {
+function Body(props: Pick<SkillList, 'used' | 'available'>): JSX.Element {
   const parts = useParts();
+  // The skill with the open description. Only 1 description is open, also with the 2 lists.
+  const [openID, setOpenID] = createSignal<string>();
+  const described = (skill: ListedSkill, row: () => JSX.Element): JSX.Element => (
+    <DescribedSkill
+      description={skill.description}
+      open={openID() === skill.id}
+      onToggle={() => setOpenID(openID() === skill.id ? undefined : skill.id)}
+    >
+      {row()}
+    </DescribedSkill>
+  );
   return (
     <>
       {props.used.length > 0 ? (
-        <LongList each={props.used}>{(skill): JSX.Element => <SkillRow skill={skill} />}</LongList>
+        <LongList each={props.used}>
+          {(skill): JSX.Element => described(skill, (): JSX.Element => <SkillRow skill={skill} />)}
+        </LongList>
       ) : (
         <text fg={parts.theme.text.muted}>no skills used yet</text>
       )}
+      <AvailableSkills each={props.available}>
+        {(skill): JSX.Element =>
+          described(skill, (): JSX.Element => <AvailableSkillRow skill={skill} />)
+        }
+      </AvailableSkills>
     </>
   );
 }
