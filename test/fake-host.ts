@@ -64,6 +64,26 @@ const hasType = <Type extends EventType>(
   type: Type,
 ): event is HostEvent & HostEvents[Type] => event.type === type;
 
+type LoadMessages = Host['client']['message']['list'];
+
+// Gives a page of `messages`, which go from old to new. The page starts with the newest message. Like the server, a cursor
+// names the last message of a page, also of the last page. A cursor of a removed message gives an empty page.
+export function readPage(
+  messages: ReadonlyArray<SessionMessage>,
+  { limit = 50, cursor, order }: Parameters<LoadMessages>[0],
+): Awaited<ReturnType<LoadMessages>> {
+  if (cursor !== undefined && order !== undefined) {
+    throw new Error('Cursor cannot be combined with order');
+  }
+  const end =
+    cursor === undefined
+      ? messages.length
+      : messages.findIndex(({ id }) => `next:${id}` === cursor);
+  const data = messages.slice(0, Math.max(end, 0)).toReversed().slice(0, limit);
+  const last = data.at(-1);
+  return { data, cursor: last === undefined ? {} : { next: `next:${last.id}` } };
+}
+
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
   options = {},
@@ -74,12 +94,8 @@ export function fakeHost({
   messages = () => ({}),
   statuses = () => ({}),
   pending = () => ({}),
-  loadMessages = ({ sessionID, limit = 50, order = 'desc' }) => {
-    const all = untrack(messages)[sessionID] ?? [];
-    return Promise.resolve({
-      data: order === 'desc' ? all.toReversed().slice(0, limit) : all.slice(0, limit),
-    });
-  },
+  loadMessages = (input) =>
+    Promise.resolve(readPage(untrack(messages)[input.sessionID] ?? [], input)),
   models = () => ({}),
   syncModels = () => Promise.resolve(),
   selectedModel = () => undefined,

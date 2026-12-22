@@ -88,9 +88,10 @@ export type HostEvents = {
     : { readonly type: Type };
 };
 
+// The server rejects a request that has `order` and `cursor` together.
 type MessageListInput = Pick<
   Parameters<Context['client']['message']['list']>[0],
-  'sessionID' | 'limit' | 'order'
+  'sessionID' | 'limit' | 'order' | 'cursor'
 >;
 
 // The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
@@ -134,6 +135,8 @@ export type Host = {
       // Reads the messages from the server. The result does not change the messages that opencode holds.
       readonly list: (input: MessageListInput) => Promise<{
         readonly data: ReadonlyArray<SessionMessage>;
+        // `next` gives the page after this one. The last page also has it.
+        readonly cursor: { readonly next?: string | null | undefined };
       }>;
     };
   };

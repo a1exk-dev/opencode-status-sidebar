@@ -3,7 +3,7 @@ import type { MouseEvent } from '@opentui/core';
 import { MouseButton } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
@@ -17,14 +17,27 @@ import { Strip } from './strip.tsx';
 import type { Status, TodoItem } from './todo-list.ts';
 import { newestTodoList } from './todo-list.ts';
 
-// The items of the current todo list. A session with no list and a cleared list have no items.
+const NO_ITEMS: ReadonlyArray<TodoItem> = [];
+
+// The items of the current todo list. A session with no list and a cleared list have no items. While the messages have no
+// list, it loads older messages.
 function createItems(session: SessionData): () => ReadonlyArray<TodoItem> {
-  return createMemo(
-    () => newestTodoList(beforeRevert(session.messages(), session.revertedFrom())) ?? [],
-    [],
+  const list = createMemo(
+    () =>
+      // The first reverted message can be in each of the 2 lists.
+      newestTodoList(
+        beforeRevert([...session.olderMessages(), ...session.messages()], session.revertedFrom()),
+      ),
+    undefined,
     // The messages change many times while a reply runs. The same list draws nothing again.
     { equals: isDeepStrictEqual },
   );
+  createEffect(() => {
+    if (list() === undefined && session.historyState() === 'partial') {
+      session.loadOlderMessages();
+    }
+  });
+  return () => list() ?? NO_ITEMS;
 }
 
 const countOf = (items: ReadonlyArray<TodoItem>, status: Status): number =>

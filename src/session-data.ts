@@ -2,6 +2,7 @@ import { createEffect, createMemo, on } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
+import type { HistoryState } from './loaded-messages.ts';
 import { olderThanHeld } from './loaded-messages.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
@@ -15,6 +16,12 @@ export type SessionData = {
   readonly messages: () => ReadonlyArray<SessionMessage>;
   // The loaded messages that are older than all of `messages`, from old to new. They arrive after the first draw.
   readonly olderMessages: () => ReadonlyArray<SessionMessage>;
+  // Tells if the server can have more messages than `olderMessages` and `messages`. A complete history and a failed request
+  // are 2 different states.
+  readonly historyState: () => HistoryState;
+  // Loads the next older page into `olderMessages`. It does nothing when `historyState` is not `partial`, so more than one
+  // Sidebar plugin can call it.
+  readonly loadOlderMessages: () => void;
   // The id of the first reverted message. It is undefined when no revert is active.
   readonly revertedFrom: () => string | undefined;
   // True while opencode works in the session, also between 2 replies. It is false while opencode does not know the status.
@@ -65,6 +72,8 @@ export function createSessionData(
   return {
     messages,
     olderMessages,
+    historyState: () => loaded.state(sessionID()),
+    loadOlderMessages: () => loaded.loadMore(sessionID()),
     revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
     running: () => data.session.status(sessionID()) === 'running',
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),

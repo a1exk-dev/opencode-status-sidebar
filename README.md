@@ -69,7 +69,7 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. `Speed` thus asks opencode one time for the newest 200 messages, and adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus asks opencode for the newest 200 messages, and `Speed` adds the older turns to the chart when they arrive. In a session with more messages, the chart can have fewer than 30 turns.
 
 While a revert is active, `Context` and `Speed` show the values from before the reverted messages. `Todo` shows the list from before these messages.
 
@@ -85,7 +85,7 @@ While a revert is active, `Context` and `Speed` show the values from before the 
 
 `↓ more` at the bottom of `Todo` tells that the full list is closed. A left click on the strip, on a name, or on `↓ more` opens the full list. The next left click closes it. The full list shows 1 row for each item in the sequence of the agent, and strikes through the cancelled items. The end of a long name gets shorter, with `…`. The full list starts closed after a restart and after you fold `Todo`.
 
-After a resume, `Todo` finds the list only in the newest 20 messages, which are the messages that opencode holds.
+After a resume, `Todo` finds the list also when it is in an older message. When the newest 200 messages have no list, the Plugin loads the next 200 messages, and so on, up to the start of the session. `Todo` shows `no tasks yet` until the list arrives. When a request fails, the search stops with no message.
 
 ### Turn off the Plugin
 

@@ -41,6 +41,7 @@
 - Add the older turns of a resumed session to the chart of `Speed`, from the newest 200 messages of the session ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add the Built-in Sidebar plugin `Todo` below `Speed`, with a strip that has 1 part for each item of the todo list, and the complete name of the item in progress. When folded, the title row shows a mark and a count for each status ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Add the full list to `Todo`. A left click on the body opens it with 1 row for each item, and the next left click closes it. Cancelled items are struck through ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
+- Add the last todo list of a resumed session to `Todo`, also when the list is older than the newest 200 messages. The chart of `Speed` can then show older turns ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 
 ### Removed
 

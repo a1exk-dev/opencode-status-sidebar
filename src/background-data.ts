@@ -7,7 +7,7 @@ import { countStreamedText } from './streamed-text.ts';
 // The data that the Plugin collects for all sessions, also while the Sidebar is hidden.
 export type BackgroundData = {
   readonly streamed: Pick<StreamedText, 'length'>;
-  readonly loaded: Pick<LoadedMessages, 'load' | 'list'>;
+  readonly loaded: Omit<LoadedMessages, 'stop'>;
 };
 
 // Collects the data until `stop`.
