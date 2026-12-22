@@ -37,8 +37,8 @@ export type SubagentWork = SessionWork & {
   readonly follow: (newestCall: () => number) => void;
 };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`. A
-// change of the session tab changes the values, so a Sidebar plugin stays the same.
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`
+// and `subagent`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
   // Gives the work of a subagent by the ID of its session.

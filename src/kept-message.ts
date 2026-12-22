@@ -2,8 +2,8 @@ import type { SessionMessage } from './host.ts';
 import { folderLineOf } from './skill-text.ts';
 import { keptCall } from './tool-calls.ts';
 
-// A copy of a message with only the fields that the Plugin reads. The Plugin keeps the full history of a session, and the
-// results of the tools and the texts of the skills take most of the memory.
+// A copy of a message with only the fields that the Plugin reads. The Plugin keeps the full history of a session. The
+// results of the tools and the texts of the skills take most of the memory, so the copy does not have them.
 export function keptMessage(message: SessionMessage): SessionMessage {
   const { id } = message;
   switch (message.type) {

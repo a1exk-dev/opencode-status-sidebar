@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
-// The folders in which opencode finds its config, its cache, and the skills of the user. This file must not import OpenTUI,
-// Solid, or a module of the Sidebar, so that the 2 parts of the Plugin can use the same rules.
+// The folders in which opencode finds its config, its cache, and the skills of the user. The 2 parts of the
+// Plugin use the same rules. Thus this file must not import OpenTUI, Solid, or a module of the Sidebar.
 export type OpencodeFolders = {
   readonly home: string;
   readonly config: string;
