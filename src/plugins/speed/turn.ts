@@ -1,6 +1,4 @@
-import type { SessionMessage } from '../../host.ts';
-
-type Reply = Extract<SessionMessage, { type: 'assistant' }>;
+import type { Reply, SessionMessage } from '../../host.ts';
 
 // One model step: one assistant message. `chars` is the length of the streamed text and reasoning.
 export type Step = Pick<Reply['time'], 'created' | 'firstToken' | 'streamed' | 'completed'> &

@@ -1,6 +1,8 @@
 import { createSignal } from 'solid-js';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, SessionMessage } from './host.ts';
+import { messagesBefore } from './messages-before.ts';
+import { releaseAll } from './release-all.ts';
 
 type Messages = ReadonlyArray<SessionMessage>;
 
@@ -25,9 +27,7 @@ const NO_MESSAGES: Messages = [];
 // that opencode held before the removal. The ids of opencode do not always increase with the time, so only the position
 // of `to` tells which messages are older. When `to` is in neither list, it is older than all of them.
 function beforeRemoved(loaded: Messages, { to, held }: Removal): Messages {
-  const known = [...olderThanHeld(loaded, held), ...held];
-  const end = known.findIndex(({ id }) => id === to);
-  return end === -1 ? NO_MESSAGES : known.slice(0, end);
+  return messagesBefore([...olderThanHeld(loaded, held), ...held], to) ?? NO_MESSAGES;
 }
 
 // Keeps the messages of all sessions, so a return to a session tab sends no second request. Until `stop`, a completed
@@ -59,17 +59,13 @@ export function createLoadedMessages({
     noteHeld(sessionID);
     setLoaded((all) => new Map(all).set(sessionID, messages));
   };
-  const releases = [
-    data.on('session.revert.staged', (event) => {
-      if (event.type === 'session.revert.staged' && heldBefore.has(event.data.sessionID)) {
-        noteHeld(event.data.sessionID);
+  const stop = releaseAll([
+    data.on('session.revert.staged', ({ data: { sessionID } }) => {
+      if (heldBefore.has(sessionID)) {
+        noteHeld(sessionID);
       }
     }),
-    data.on('session.revert.committed', (event) => {
-      if (event.type !== 'session.revert.committed') {
-        return;
-      }
-      const { sessionID, to } = event.data;
+    data.on('session.revert.committed', ({ data: { sessionID, to } }) => {
       const held = heldBefore.get(sessionID);
       if (held === undefined) {
         return;
@@ -83,7 +79,7 @@ export function createLoadedMessages({
         removals.set(sessionID, [...waiting, removal]);
       }
     }),
-  ];
+  ]);
   return {
     load: (sessionID) => {
       if (!requested.has(sessionID)) {
@@ -97,11 +93,7 @@ export function createLoadedMessages({
       }
     },
     list: (sessionID) => loaded().get(sessionID) ?? NO_MESSAGES,
-    stop: () => {
-      for (const release of releases) {
-        release();
-      }
-    },
+    stop,
   };
 }
 
@@ -111,9 +103,9 @@ export function olderThanHeld(loaded: Messages, held: Messages): Messages {
   if (oldest === undefined) {
     return loaded;
   }
-  const end = loaded.findIndex(({ id }) => id === oldest.id);
-  if (end !== -1) {
-    return loaded.slice(0, end);
+  const older = messagesBefore(loaded, oldest.id);
+  if (older !== undefined) {
+    return older;
   }
   // opencode loads more messages when the user scrolls up. `held` can then start before `loaded`.
   const heldIDs = new Set(held.map(({ id }) => id));

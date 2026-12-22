@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createMemo } from 'solid-js';
 import { animationsOn } from '../animations.ts';
+import type { BackgroundData } from '../background-data.ts';
 import { createGitState } from '../header/git-state.ts';
 import { isWorktree } from '../header/is-worktree.ts';
 import { readGitState } from '../header/read-git-state.ts';
@@ -10,10 +11,8 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
-import type { LoadedMessages } from '../loaded-messages.ts';
 import { builtinPlugins } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
-import type { StreamedText } from '../streamed-text.ts';
 import type { FoldState } from './fold-state.ts';
 import type { SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -24,8 +23,7 @@ export function SessionSidebar(props: {
     readonly ui: Pick<Host['ui'], 'model'>;
   };
   readonly sessionID: string;
-  readonly streamed: Pick<StreamedText, 'length'>;
-  readonly loaded: Pick<LoadedMessages, 'load' | 'list'>;
+  readonly background: BackgroundData;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -69,8 +67,7 @@ export function SessionSidebar(props: {
       {
         data: props.host.data,
         ui: props.host.ui,
-        streamed: props.streamed,
-        loaded: props.loaded,
+        background: props.background,
       },
       { sessionID: () => props.sessionID, location },
     ),

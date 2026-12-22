@@ -1,4 +1,5 @@
-import type { Host, HostEvent } from './host.ts';
+import type { Host, StreamEvent } from './host.ts';
+import { releaseAll } from './release-all.ts';
 
 // The length of the text and the reasoning that each session streamed.
 export type StreamedText = {
@@ -14,28 +15,22 @@ type Streamed = { readonly messageID: string; readonly length: number };
 export function countStreamedText(data: Pick<Host['data'], 'on'>): StreamedText {
   // A session streams one reply at a time, so the count of its newest reply is sufficient.
   const newest = new Map<string, Streamed>();
-  const count = (event: HostEvent): void => {
-    if (event.type !== 'session.text.delta' && event.type !== 'session.reasoning.delta') {
-      return;
-    }
-    const { sessionID, assistantMessageID: messageID, delta } = event.data;
+  const count = ({
+    data: { sessionID, assistantMessageID: messageID, delta },
+  }: StreamEvent): void => {
     const last = newest.get(sessionID);
     const before = last?.messageID === messageID ? last.length : 0;
     newest.set(sessionID, { messageID, length: before + delta.length });
   };
-  const releases = [
+  const stop = releaseAll([
     data.on('session.text.delta', count),
     data.on('session.reasoning.delta', count),
-  ];
+  ]);
   return {
     length: (sessionID, messageID) => {
       const last = newest.get(sessionID);
       return last?.messageID === messageID ? last.length : 0;
     },
-    stop: () => {
-      for (const release of releases) {
-        release();
-      }
-    },
+    stop,
   };
 }

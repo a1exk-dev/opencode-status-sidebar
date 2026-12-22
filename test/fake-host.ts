@@ -1,8 +1,9 @@
 import { createSignal, untrack } from 'solid-js';
 import type {
   SlotClaim as Claim,
+  EventType,
   Host,
-  HostEvent,
+  HostEvents,
   Model,
   RevertEvent,
   SessionMessage,
@@ -55,8 +56,13 @@ type SessionLocation = Parameters<Host['data']['location']['model']['list']>[0];
 export const locationKey = ({ directory, workspaceID }: SessionLocation): string =>
   workspaceID === undefined ? directory : `${workspaceID}:${directory}`;
 
-type EventType = Parameters<Host['data']['on']>[0];
-type EventHandler = Parameters<Host['data']['on']>[1];
+type DataEvent = StreamEvent | RevertEvent | StagedRevertEvent;
+type HostEvent = DataEvent | { readonly type: Exclude<EventType, DataEvent['type']> };
+
+const hasType = <Type extends EventType>(
+  event: HostEvent,
+  type: Type,
+): event is HostEvent & HostEvents[Type] => event.type === type;
 
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
@@ -88,10 +94,7 @@ export function fakeHost({
   // The number of event handlers that the Plugin did not release.
   handlerCount: () => number;
   // Sends an event of opencode from a folder to each handler of the Plugin.
-  emit: (
-    type: Exclude<EventType, (StreamEvent | RevertEvent | StagedRevertEvent)['type']>,
-    directory: string,
-  ) => void;
+  emit: (type: Exclude<EventType, DataEvent['type']>, directory: string) => void;
   // Sends a new piece of the text or of the reasoning of a reply.
   stream: (type: StreamEvent['type'], data: StreamEvent['data']) => void;
   // Tells that a user started a revert.
@@ -99,7 +102,7 @@ export function fakeHost({
   // Tells that a new prompt completed a revert. `to` is the first removed message.
   completeRevert: (data: RevertEvent['data']) => void;
 } {
-  const handlers = new Map<EventType, Set<EventHandler>>();
+  const listeners = new Set<(event: HostEvent) => void>();
   const claims: Array<Claim> = [];
   const [drawn, setDrawn] = createSignal<ReadonlyArray<Claim>>([]);
   const released: Array<Claim> = [];
@@ -112,10 +115,14 @@ export function fakeHost({
     keymap: { commands },
     data: {
       on: (type, handler) => {
-        const listeners = handlers.get(type) ?? new Set();
-        handlers.set(type, listeners.add(handler));
+        const listener = (event: HostEvent): void => {
+          if (hasType(event, type)) {
+            handler(event);
+          }
+        };
+        listeners.add(listener);
         return () => {
-          listeners.delete(handler);
+          listeners.delete(listener);
         };
       },
       session: {
@@ -174,8 +181,8 @@ export function fakeHost({
     },
   };
   const send = (event: HostEvent): void => {
-    for (const handler of handlers.get(event.type) ?? []) {
-      handler(event);
+    for (const listener of listeners) {
+      listener(event);
     }
   };
   return {
@@ -184,7 +191,7 @@ export function fakeHost({
     released,
     draws: (claim) => drawn().includes(claim),
     toasts,
-    handlerCount: () => [...handlers.values()].reduce((count, { size }) => count + size, 0),
+    handlerCount: () => listeners.size,
     emit: (type, directory) => {
       // The host also gives the folder of the event.
       const event = { type, location: { directory } };

@@ -1,9 +1,8 @@
 import { createEffect, createMemo, on } from 'solid-js';
+import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { Host, Location, Model, SessionMessage } from './host.ts';
-import type { LoadedMessages } from './loaded-messages.ts';
 import { olderThanHeld } from './loaded-messages.ts';
-import type { StreamedText } from './streamed-text.ts';
 
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
@@ -32,8 +31,7 @@ export type SessionData = {
 type SessionSource = {
   readonly data: Pick<Host['data'], 'session' | 'location'>;
   readonly ui: Pick<Host['ui'], 'model'>;
-  readonly streamed: Pick<StreamedText, 'length'>;
-  readonly loaded: Pick<LoadedMessages, 'load' | 'list'>;
+  readonly background: BackgroundData;
 };
 
 type CurrentSession = {
@@ -43,7 +41,7 @@ type CurrentSession = {
 };
 
 export function createSessionData(
-  { data, ui, streamed, loaded }: SessionSource,
+  { data, ui, background: { streamed, loaded } }: SessionSource,
   { sessionID, location }: CurrentSession,
 ): SessionData {
   const modelList = data.location.model;
