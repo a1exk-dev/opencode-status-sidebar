@@ -21,6 +21,14 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
     }
   });
   createEffect(() => {
+    // The owner of a shell can be a subagent with no known call. The list shows the agent name of the owner.
+    for (const { ownerID } of session.shells()) {
+      if (ownerID !== session.sessionID()) {
+        controls.loadSubagent(ownerID);
+      }
+    }
+  });
+  createEffect(() => {
     for (const sessionID of revertedSubagents(session)) {
       controls.reverted.add(sessionID);
     }

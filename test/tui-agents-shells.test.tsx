@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FakeJob } from './fake-host.ts';
 import { FIRST, SECOND } from './glyphs.ts';
 import { user } from './messages.ts';
+import type { Tree } from './open-agents.tsx';
 import {
   groupRow,
   LESS,
@@ -106,6 +107,32 @@ describe('the background shells', () => {
     expect((await screen.frame())[3]).toBe(workRow('npm test', '9s'));
     setLoaded(true);
     expect((await screen.frame())[3]).toBe(workRow('npm test', '@explore  9s'));
+    screen.destroy();
+  });
+
+  test('asks 1 time for the session of an owner that opencode does not have', async () => {
+    const [tree, setTree] = createSignal<Tree>({});
+    const [jobs, setJobs] = createSignal([shell('one', 9, 'ses_a'), shell('two', 8, 'ses_a')]);
+    const asked: Array<string> = [];
+    const all = {
+      ses_a: subagent('Map', 'explore', 50, { parentID: 'ses_b' }),
+      ses_b: subagent('Script', 'general', 60),
+    };
+    const screen = await openAgents({
+      tree,
+      running: () => [],
+      jobs,
+      syncSession: async (id) => {
+        asked.push(id);
+        await Promise.resolve();
+        setTree(all);
+      },
+    });
+    await screen.frame();
+    expect((await screen.frame())[3]).toBe(workRow('one', '@explore  9s'));
+    setJobs([shell('one', 9, 'ses_a')]);
+    await screen.frame();
+    expect(asked).toEqual(['ses_a']);
     screen.destroy();
   });
 

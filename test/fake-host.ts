@@ -210,6 +210,10 @@ export function fakeHost({
     const parentID = tree()[sessionID]?.parentID;
     return sessionID === topID || (parentID !== undefined && isBelow(parentID, topID));
   };
+  // The server gives the jobs of the full tree of a main session, also when the host does not have their session. All such jobs
+  // are in the tree of `ses_1`.
+  const isUnknown = (sessionID: string): boolean =>
+    tree()[sessionID] === undefined && sessions()[sessionID] === undefined;
   const host: Host = {
     options,
     app: { version: '2.5.1' },
@@ -258,7 +262,14 @@ export function fakeHost({
       job:
         jobs === 'absent'
           ? undefined
-          : { list: (sessionID) => jobs().filter((job) => isBelow(job.sessionID, sessionID)) },
+          : {
+              list: (sessionID) =>
+                jobs().filter(
+                  (job) =>
+                    isBelow(job.sessionID, sessionID) ||
+                    (sessionID === 'ses_1' && isUnknown(job.sessionID)),
+                ),
+            },
       location: {
         model: {
           list: (location) => models()[locationKey(location)],
