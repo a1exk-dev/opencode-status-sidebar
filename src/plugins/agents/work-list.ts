@@ -45,6 +45,10 @@ function runningTree(subagents: ReadonlyArray<Subagent>): ReadonlyArray<RunningS
 export const runningCount = ({ subagents, shells }: WorkList): number =>
   subagents.length + shells.length;
 
+// The number of the ended subagents that failed.
+export const failedCount = (ended: ReadonlyArray<EndedSubagent>): number =>
+  ended.filter(({ end }) => end.outcome === 'failed').length;
+
 // A subagent with no end time is after the others.
 const endOf = ({ end }: EndedSubagent): number => end.at ?? 0;
 
