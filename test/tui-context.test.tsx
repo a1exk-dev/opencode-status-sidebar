@@ -4,13 +4,10 @@ import type { Model, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost, locationKey } from './fake-host.ts';
 import type { Screen } from './open-sidebar.tsx';
-import { openSidebar } from './open-sidebar.tsx';
+import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
 
 const APP = '/srv/app';
-
-// The rows of the Header: the path, a blank row, the rule, and a blank row.
-const HEADER_ROWS = 4;
 
 type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 type Tokens = NonNullable<Reply['tokens']>;
@@ -32,7 +29,7 @@ const reply = (used?: Tokens, id = 'opus', providerID = 'anthropic'): Reply => (
   id: 'msg_reply',
   type: 'assistant',
   model: { id, providerID },
-  time: used === undefined ? {} : { completed: 1 },
+  time: used === undefined ? { created: 0 } : { created: 0, completed: 1 },
   ...(used === undefined ? null : { tokens: used }),
 });
 
@@ -40,7 +37,7 @@ const reply = (used?: Tokens, id = 'opus', providerID = 'anthropic'): Reply => (
 const idle: SessionMessage = { id: 'msg_idle', type: 'idle' };
 
 // A reply that ended with no tokens. An interrupted step can have no completed time.
-const failedReply: Reply = { ...reply(), time: { completed: 1 } };
+const failedReply: Reply = { ...reply(), time: { created: 0, completed: 1 } };
 const interrupted: ReadonlyArray<SessionMessage> = [reply(), idle];
 
 const user = (id = 'msg_user'): SessionMessage => ({ id, type: 'user' });
@@ -93,17 +90,8 @@ async function open({
     messages: () => ({ ses_1: messages() }),
     models: () => ({ [APP]: models() }),
   });
-  return belowHeader(await openSidebar(fake, fakeGit().git, { width }));
+  return onlyPlugin(await openSidebar(fake, fakeGit().git, { width }), 'Context');
 }
-
-const belowHeader = (screen: Screen): Screen => ({
-  ...screen,
-  frame: async () => (await screen.frame()).slice(HEADER_ROWS),
-  fg: (row, column) => screen.fg(row + HEADER_ROWS, column),
-  click: async (x, y) => {
-    await screen.click(x, y + HEADER_ROWS);
-  },
-});
 
 describe('the Sidebar plugin Context', () => {
   test('shows the title row, the bar, and a row for each part', async () => {
@@ -363,7 +351,7 @@ describe('the Sidebar plugin Context', () => {
         return Promise.resolve();
       },
     });
-    const screen = belowHeader(await openSidebar(fake, fakeGit().git, { width: 37 }));
+    const screen = onlyPlugin(await openSidebar(fake, fakeGit().git, { width: 37 }), 'Context');
     expect((await screen.frame())[0]).toBe('▼ Context:           124k / 200k  62%');
     expect(asked).toEqual([location]);
     screen.destroy();
@@ -585,7 +573,10 @@ describe('the Sidebar plugin Context', () => {
       messages: () => ({ ses_1: [reply(EXAMPLE)], ses_2: [reply(tokens(500, 0, 0))] }),
       models: () => ({ [APP]: [model(200_000)], '/srv/site': [model(1000)] }),
     });
-    const screen = belowHeader(await openSidebar(fake, fakeGit().git, { sessionID, width: 37 }));
+    const screen = onlyPlugin(
+      await openSidebar(fake, fakeGit().git, { sessionID, width: 37 }),
+      'Context',
+    );
     expect((await screen.frame())[0]).toBe('▼ Context:           124k / 200k  62%');
     setSessionID('ses_2');
     expect((await screen.frame())[0]).toBe('▼ Context:              500 / 1k  50%');
@@ -597,7 +588,7 @@ describe('the Sidebar plugin Context', () => {
     async (sidebarMode) => {
       const fake = fakeHost({ options: { sidebarMode } });
       const screen = await openSidebar(fake, fakeGit().git, { width: 37 });
-      expect(await screen.frame()).toEqual([
+      expect((await screen.frame()).slice(0, 7)).toEqual([
         APP,
         '',
         '═'.repeat(37),

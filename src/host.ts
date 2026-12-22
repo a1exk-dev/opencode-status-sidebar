@@ -12,7 +12,7 @@ type HostModel = NonNullable<ReturnType<Context['data']['location']['model']['li
 // A message of a session. A reply is one assistant message, and it has `tokens` only after it ends.
 export type SessionMessage =
   | (Pick<HostReply, 'id' | 'type' | 'model' | 'tokens'> & {
-      readonly time: Pick<HostReply['time'], 'completed'>;
+      readonly time: Pick<HostReply['time'], 'created' | 'firstToken' | 'streamed' | 'completed'>;
     })
   | Pick<HostCompaction, 'id' | 'type' | 'status'>
   | Pick<Exclude<HostMessage, HostReply | HostCompaction>, 'id' | 'type'>;

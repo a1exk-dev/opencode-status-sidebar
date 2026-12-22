@@ -19,20 +19,31 @@ export const theme = {
   border: { base: RGBA.fromHex('#444444') },
 };
 
+type Span = CapturedFrame['lines'][number]['spans'][number];
+
+// The span that covers the cell at a row and a column, or undefined when no span covers the cell.
+export function cellSpan(
+  lines: CapturedFrame['lines'],
+  row: number,
+  column: number,
+): Span | undefined {
+  let start = 0;
+  for (const span of lines[row]?.spans ?? []) {
+    if (column < start + span.width) {
+      return span;
+    }
+    start += span.width;
+  }
+  return undefined;
+}
+
 // The fg of the cell at a row and a column, or undefined when no span covers the cell.
 export function cellColor(
   lines: CapturedFrame['lines'],
   row: number,
   column: number,
 ): RGBA | undefined {
-  let start = 0;
-  for (const span of lines[row]?.spans ?? []) {
-    if (column < start + span.width) {
-      return span.fg;
-    }
-    start += span.width;
-  }
-  return undefined;
+  return cellSpan(lines, row, column)?.fg;
 }
 
 type Size = { readonly width: number; readonly height: number };

@@ -1,4 +1,5 @@
 import type { RGBA } from '@opentui/core';
+import { TextAttributes } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
 import { createSignal, Show } from 'solid-js';
@@ -7,13 +8,15 @@ import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
 import type { fakeHost } from './fake-host.ts';
 import { findClaim } from './fake-host.ts';
-import { cellColor } from './render.ts';
+import { cellColor, cellSpan } from './render.ts';
 
 export type Screen = {
   // Lets each result that is ready arrive, draws the Sidebar, and gives its rows.
   readonly frame: () => Promise<Array<string>>;
   // The fg of a cell in the last frame, or undefined when no span covers the cell.
   readonly fg: (row: number, column: number) => RGBA | undefined;
+  // Tells if the cell is bold in the last frame.
+  readonly bold: (row: number, column: number) => boolean;
   readonly click: (x: number, y: number) => Promise<void>;
   // The number of redraws that the Plugin asked for.
   readonly redraws: () => number;
@@ -60,6 +63,10 @@ export async function openSidebar(
       return rows.map((row) => row.trimEnd());
     },
     fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
+    bold: (row, column) => {
+      const span = cellSpan(t.captureSpans().lines, row, column);
+      return span !== undefined && (span.attributes & TextAttributes.BOLD) !== 0;
+    },
     click: async (x, y) => {
       await t.mockMouse.click(x, y);
     },
@@ -69,5 +76,44 @@ export async function openSidebar(
     },
     release,
     destroy: () => t.renderer.destroy(),
+  };
+}
+
+// The rule below the Header, and the rule between 2 Sidebar plugins.
+const HEADER_RULE = /^═+$/;
+const RULE = /^─+$/;
+
+// The Built-in Sidebar plugins in the sequence of the Sidebar.
+const SEQUENCE = ['Context', 'Speed'] as const;
+
+// Gives only the rows of one Sidebar plugin. Row 0 of `frame`, `fg`, `bold`, and `click` is its title row. The position
+// comes from the last frame, so call `frame` before the other functions.
+export function onlyPlugin(screen: Screen, title: (typeof SEQUENCE)[number]): Screen {
+  let top = 0;
+  return {
+    ...screen,
+    frame: async () => {
+      const rows = await screen.frame();
+      // A narrow title row does not show the title, so the rules give the position. A blank row follows the Header rule.
+      const starts = [
+        rows.findIndex((row) => HEADER_RULE.test(row)) + 2,
+        ...rows.flatMap((row, index) => (RULE.test(row) ? [index + 1] : [])),
+      ];
+      const position = SEQUENCE.indexOf(title);
+      const start = starts[position];
+      if (start === undefined) {
+        throw new Error(`The Sidebar does not show ${title}.`);
+      }
+      top = start;
+      const next = starts[position + 1];
+      const own = rows.slice(top, next === undefined ? undefined : next - 1);
+      // An expanded Sidebar plugin has a blank row before the rule.
+      return own.at(-1) === '' ? own.slice(0, -1) : own;
+    },
+    fg: (row, column) => screen.fg(row + top, column),
+    bold: (row, column) => screen.bold(row + top, column),
+    click: async (x, y) => {
+      await screen.click(x, y + top);
+    },
   };
 }
