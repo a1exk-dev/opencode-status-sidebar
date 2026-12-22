@@ -1,4 +1,5 @@
 import type { RGBA } from '@opentui/core';
+import type { MouseButton } from '@opentui/core/testing';
 import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
@@ -33,7 +34,8 @@ export type Draw = {
   readonly frame: () => Promise<Array<string>>;
   // The fg of a cell in the last frame, or undefined when no span covers the cell.
   readonly fg: (row: number, column: number) => RGBA | undefined;
-  readonly click: (x: number, y: number) => Promise<void>;
+  // A left click, or a click with a different button.
+  readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
   // Moves the time of the renderer and gives the number of frames that the renderer draws in that time.
   readonly advance: (ms: number) => Promise<number>;
   readonly destroy: () => void;
@@ -70,8 +72,8 @@ export async function drawSidebar(
       .split('\n')
       .map((row) => row.trimEnd());
   };
-  const click = async (x: number, y: number): Promise<void> => {
-    await t.mockMouse.click(x, y);
+  const click = async (x: number, y: number, button?: MouseButton): Promise<void> => {
+    await t.mockMouse.click(x, y, button);
   };
   let drawn = 0;
   t.renderer.setFrameCallback(() => {
