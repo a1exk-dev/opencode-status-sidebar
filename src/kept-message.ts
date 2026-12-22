@@ -1,6 +1,7 @@
 import type { SessionMessage, ToolCall } from './host.ts';
 import { TODO_TOOL } from './rpc.ts';
 import { folderLineOf, SKILL_TOOL } from './skill-text.ts';
+import { SUBAGENT_TOOL } from './subagent-tool.ts';
 
 type StartedState = Exclude<ToolCall['state'], { readonly status: 'streaming' }>;
 type Values = StartedState['input'];
@@ -13,6 +14,7 @@ const NO_FIELDS: Fields = { input: [], metadata: [] };
 const READ_FIELDS: ReadonlyMap<string, Fields> = new Map([
   [TODO_TOOL, { input: ['todos'], metadata: [] }],
   [SKILL_TOOL, { input: ['id'], metadata: ['name', 'directory'] }],
+  [SUBAGENT_TOOL, { input: ['agent'], metadata: ['sessionID'] }],
 ]);
 
 const pick = (values: Values | undefined, keys: ReadonlyArray<string>): Values =>

@@ -75,6 +75,18 @@ export const skillCall = (
   },
 });
 
+// One call of the tool `subagent`. Like the host, the call has the session of the subagent also while it runs.
+export const subagentCall = (
+  sessionID: string,
+  agent = 'review',
+  status: 'running' | 'completed' | 'error' = 'completed',
+): ToolCall => ({
+  type: 'tool',
+  name: 'subagent',
+  time: { created: 0 },
+  state: { status, input: { agent, prompt: 'Read the code' }, metadata: { sessionID } },
+});
+
 // A completed call with `count` pending items.
 export const pendingCall = (count: number): ToolCall =>
   todoCall(Array.from({ length: count }, () => ({ content: 'Read', status: 'pending' })));

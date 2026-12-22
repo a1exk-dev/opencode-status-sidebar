@@ -23,10 +23,12 @@ const markOf = (skill: ShownSkill, theme: SidebarTheme): ItemMark =>
 const detailOf = (skill: ShownSkill, theme: SidebarTheme): Label =>
   skill.state === 'failed'
     ? { text: 'failed', color: theme.text.feedback.error.base }
-    : sourceText(skill, theme);
+    : skill.agent === undefined
+      ? sourceText(skill, theme)
+      : { text: `@${skill.agent}`, color: theme.text.muted };
 
-// A used skill: the icon of its source, its name, and the text of its source. A load in progress and a failed load have the
-// mark of their state.
+// A used skill: the icon of its source, its name, and the text of its source. The agent name replaces the text of the source
+// when only a subagent used the skill. A load in progress and a failed load have the mark of their state.
 export function SkillRow(props: { readonly skill: ShownSkill }): JSX.Element {
   const parts = useParts();
   return (

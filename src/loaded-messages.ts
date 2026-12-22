@@ -14,7 +14,7 @@ export type LoadedMessages = {
   // Loads the first page of a session, which has the newest messages, one time. Until the Solid owner ends, it also closes
   // each gap between the loaded messages and the messages that opencode holds. A gap appears when opencode dropped the
   // messages of the session and then holds only the newest ones again.
-  readonly follow: (sessionID: string) => void;
+  readonly follow: (sessionID: string, whenDropped: WhenDropped) => void;
   // Asks for the next older page of a session. It sends a request only while the state is `partial`. When a gap is open, the
   // request closes the gap first, because the gap has the newest messages.
   readonly loadMore: (sessionID: string) => void;
@@ -25,12 +25,18 @@ export type LoadedMessages = {
   readonly stop: () => void;
 };
 
+// What the Plugin does while opencode holds no message of a session, but had messages that are not in the loaded ones:
+// - `wait`: opencode loads the newest messages again, as for the session on the screen.
+// - `load`: opencode does not load them again, as for a subagent, so the Plugin loads them.
+export type WhenDropped = 'wait' | 'load';
+
 // What the Plugin knows of the history of a session:
-// - `loading`: a request runs, also a request that closes a gap, or the first request did not start yet.
+// - `not-started`: the Plugin did not send the first request.
+// - `loading`: a request runs, also a request that closes a gap.
 // - `partial`: the server can have older messages than the loaded ones.
 // - `complete`: the Plugin loaded all messages up to the start of the session. New messages do not change this state.
 // - `failed`: a request failed. The Plugin sends no other request for the session.
-export type HistoryState = 'loading' | 'partial' | 'complete' | 'failed';
+export type HistoryState = 'not-started' | 'loading' | 'partial' | 'complete' | 'failed';
 
 type History = {
   readonly state: HistoryState;
@@ -60,10 +66,12 @@ type Page = {
 // The size of a page, which is the maximum of the server. A smaller page is the last one.
 const LIMIT = 200;
 const NO_MESSAGES: Messages = [];
-const NOT_LOADED: History = { state: 'loading', messages: NO_MESSAGES, newer: NO_MESSAGES };
+const NOT_LOADED: History = { state: 'not-started', messages: NO_MESSAGES, newer: NO_MESSAGES };
 const NO_PAGE: Page = { messages: NO_MESSAGES, cursor: undefined };
 // Tells that the next message that opencode holds directly follows the loaded messages.
 const ANY = Symbol('any');
+// Tells that opencode worked in the session while the Plugin did not follow it, so the next message is not known.
+const UNSEEN = Symbol('unseen');
 
 const stateAt = (cursor: string | undefined): HistoryState =>
   cursor === undefined ? 'complete' : 'partial';
@@ -150,16 +158,22 @@ export function createLoadedMessages({
   // The id of the message that directly follows the loaded messages of each session, when the Plugin saw it. It is `ANY` after
   // the newest page arrived and after a completed revert, because no message can be absent then. opencode can hold only
   // messages that are not in the loaded messages, for example a new prompt. This id then tells that there is no gap.
-  const nextIDs = new Map<string, string | typeof ANY>();
+  const nextIDs = new Map<string, string | typeof ANY | typeof UNSEEN>();
   const startOf = (sessionID: string): Start => {
     const next = nextIDs.get(sessionID);
     return {
       messages: historyOf(sessionID).messages,
-      next: next === ANY ? undefined : next,
+      next: typeof next === 'string' ? next : undefined,
     };
   };
   const isApart = (sessionID: string, held: Messages): boolean =>
     nextIDs.get(sessionID) !== ANY && hasGap(startOf(sessionID), held);
+  // Tells if the session has or can have messages after the loaded ones. While opencode holds no message of the session, these
+  // messages are absent.
+  const hasNext = (sessionID: string): boolean => {
+    const next = nextIDs.get(sessionID);
+    return next !== undefined && next !== ANY;
+  };
   const read = async (sessionID: string, cursor: string | undefined): Promise<Page> => {
     // There is no filter for the message type, because the user messages separate the turns.
     const page = await client.message.list({
@@ -243,15 +257,16 @@ export function createLoadedMessages({
     void (closesGap ? loadNewest(sessionID, request, NO_PAGE) : loadPage(sessionID, request));
   };
   // Starts to close a gap when there is one. Else it keeps the id of the message after the loaded messages.
-  const closeGap = (sessionID: string): void => {
+  const closeGap = (sessionID: string, whenDropped: WhenDropped): void => {
     const history = historyOf(sessionID);
     const canStart =
       history.state === 'complete' || (history.state === 'partial' && history.oldest !== undefined);
     const held = deliveredMessages(data.session, sessionID);
-    if (!canStart || held.length === 0) {
+    if (!canStart) {
       return;
     }
-    if (isApart(sessionID, held)) {
+    const isDropped = held.length === 0 && whenDropped === 'load' && hasNext(sessionID);
+    if (isDropped || isApart(sessionID, held)) {
       noteHeld(sessionID);
       startRequest(sessionID, history, true);
       return;
@@ -320,7 +335,7 @@ export function createLoadedMessages({
     () => requests.clear(),
   ]);
   return {
-    follow: (sessionID) => {
+    follow: (sessionID, whenDropped) => {
       if (!histories().has(sessionID)) {
         noteHeld(sessionID);
         startRequest(sessionID, NOT_LOADED);
@@ -332,6 +347,9 @@ export function createLoadedMessages({
       let active = true;
       onCleanup(() => {
         active = false;
+        if (data.session.status(sessionID) === 'running' && !hasNext(sessionID)) {
+          nextIDs.set(sessionID, UNSEEN);
+        }
       });
       createEffect(() => {
         // These reads start the effect again after each change.
@@ -341,7 +359,7 @@ export function createLoadedMessages({
         // changes, so the revert does not look like a gap.
         queueMicrotask(() => {
           if (active) {
-            closeGap(sessionID);
+            closeGap(sessionID, whenDropped);
           }
         });
       });
@@ -353,7 +371,7 @@ export function createLoadedMessages({
           return;
         }
         // The requests of a long history follow each other directly, so a gap can wait only here.
-        closeGap(sessionID);
+        closeGap(sessionID, 'wait');
         const history = historyOf(sessionID);
         if (history.state === 'partial') {
           startRequest(sessionID, history);

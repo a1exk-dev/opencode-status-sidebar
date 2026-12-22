@@ -10,8 +10,8 @@ export type SkillState = 'in-progress' | 'in-progress-still' | 'used' | 'failed'
 // The states of 1 or more loads can be different. The first of these states is the state of the skill.
 const SEQUENCE: ReadonlyArray<SkillState> = ['in-progress', 'in-progress-still', 'used', 'failed'];
 
-// One load of a skill.
-type Load = {
+// One load of a skill in a message.
+type FoundLoad = {
   readonly id: string;
   readonly state: SkillState;
   // The name and the folder. A load that runs and a failed load have neither.
@@ -20,10 +20,18 @@ type Load = {
   readonly created: number;
 };
 
+// A load with the session that it is from.
+type Load = FoundLoad & {
+  // The agent name of the subagent that has the load. It is undefined for a load of the current session.
+  readonly agent: string | undefined;
+};
+
 // A skill that the counted sessions used.
 export type UsedSkill = {
   readonly id: string;
   readonly state: SkillState;
+  // The agent name when only subagents used the skill.
+  readonly agent: string | undefined;
   readonly name?: string | undefined;
   readonly folder?: string | undefined;
 };
@@ -40,7 +48,7 @@ function loadOf(given: {
   readonly folder?: unknown;
   readonly state: SkillState;
   readonly created: number;
-}): ReadonlyArray<Load> {
+}): ReadonlyArray<FoundLoad> {
   const folder = textOf(given.folder);
   const id = textOf(folder && idOfAddress(folder)) ?? textOf(given.id);
   return id === undefined
@@ -60,7 +68,7 @@ function callState(status: 'running' | 'completed' | 'error', running: boolean):
 }
 
 // While a call streams, the model writes its input, so the call has no ID.
-function callLoads({ name, time, state }: ToolCall, running: boolean): ReadonlyArray<Load> {
+function callLoads({ name, time, state }: ToolCall, running: boolean): ReadonlyArray<FoundLoad> {
   if (name !== SKILL_TOOL || state.status === 'streaming') {
     return [];
   }
@@ -74,7 +82,7 @@ function callLoads({ name, time, state }: ToolCall, running: boolean): ReadonlyA
 }
 
 // A message has a skill in 3 places: a call of the agent, a prompt of the user, and a message with the type `skill`.
-function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<Load> {
+function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<FoundLoad> {
   switch (message.type) {
     case 'assistant':
       return message.content.flatMap((part) =>
@@ -97,13 +105,21 @@ function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<
   }
 }
 
-const loadsOf = ({ messages, running }: CountedSession): ReadonlyArray<Load> =>
-  messages.flatMap((message) => messageLoads(message, running));
+const loadsOf = ({ agent, messages, running }: CountedSession): ReadonlyArray<Load> =>
+  messages.flatMap((message) => messageLoads(message, running).map((load) => ({ ...load, agent })));
+
+// The agent name of the first subagent that used a skill, or undefined when the current session also used it. A failed load
+// is no use.
+function agentOf(loads: ReadonlyArray<Load>): string | undefined {
+  const uses = loads.filter(({ state }) => state !== 'failed');
+  return uses.some(({ agent }) => agent === undefined) ? undefined : uses[0]?.agent;
+}
 
 // The skill of all its loads, which go from old to new. The newest name and folder are the current ones.
 const usedSkill = ([id, loads]: readonly [string, ReadonlyArray<Load>]): UsedSkill => ({
   id,
   state: SEQUENCE.find((state) => loads.some((load) => load.state === state)) ?? 'failed',
+  agent: agentOf(loads),
   name: loads.findLast(({ name }) => name !== undefined)?.name,
   folder: loads.findLast(({ folder }) => folder !== undefined)?.folder,
 });

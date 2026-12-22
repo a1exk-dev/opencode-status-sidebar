@@ -49,6 +49,7 @@
 - Add a count for each source to the folded title row of `Skills`, after the loads in progress and the failed loads. In a narrow sidebar, the total replaces the counts of the sources (Aliaksandr Katkou)
 - Add the folders of the opencode server to the sources of `Skills`, so that a source is correct when the server has different folders than the TUI. With the Plugin only in `cli.json`, `Skills` uses the folders of the TUI process (Aliaksandr Katkou)
 - Add the skills of the older messages of a resumed session to `Skills`. The Plugin now loads the full history of each session that you open, in pages of 200 messages. The chart of `Speed` can then show up to 30 turns in a long session (Aliaksandr Katkou)
+- Add the skills of the subagents to `Skills`, also those of a subagent that a different subagent started. When only a subagent used a skill, `@` and the agent name replace the text of the source, for example `@review` (Aliaksandr Katkou)
 
 ### Removed
 

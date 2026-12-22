@@ -61,7 +61,7 @@ A left click on the title row of a Sidebar plugin folds or expands it.
 | `Context`      | The tokens in the context window after the last reply, the limit of the model, and the percentage. A bar and 3 rows show the tokens from the cache, the new input, and the last reply.                                                                                            |
 | `Speed`        | The speed of the last turn. TTFT is the time to the first token. PP is the speed at which the model reads the prompt, and TG is the speed at which it writes, in tokens per second. A chart shows TG of the last turns. When folded, the title row shows TG.                      |
 | `Todo`         | The todo list of the agent. A strip has 1 part for each item, and the complete name of the item in progress is below it. A click opens the full list. The title row shows the completed items and the total. When folded, the title row shows a mark and a count for each status. |
-| `Skills`       | The skills that the session used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                                      |
+| `Skills`       | The skills that the session and its subagents used, the newest first. An icon and the text at the right show the source of each skill. The title row shows the used skills and all skills, for example `8/24`.                                                                    |
 
 The title row of `Context` can also show these states:
 
@@ -80,9 +80,9 @@ When 2 or more turns have a TG, `Speed` also shows a chart with 1 bar for each t
   ▆████▁▇██▃█████                  39
 ```
 
-After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, and `Skills` adds the older skills. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
+After a resume, opencode holds only the newest 20 messages of the session. The Plugin thus loads the full history of each session that you open and of its subagents, one time. It loads pages of 200 messages, from the newest page to the start of the session. You do not wait for the pages, because the Sidebar changes when a page arrives. `Speed` adds the older turns to the chart, `Todo` finds the last list, and `Skills` adds the older skills. The Plugin keeps only the data that the Sidebar plugins show, not the results of the tools.
 
-When a request fails, the loading stops with no message. The Sidebar plugins then show the data that the Plugin knows.
+When a request fails, the loading of that session stops with no message. The Sidebar plugins then show the data that the Plugin knows.
 
 opencode drops the messages of a session that you did not open for some time. When you come back, opencode again holds only the newest 20 messages. The Plugin keeps the messages that it loaded before. When messages are absent after them, the Plugin loads the newest messages in pages of 200 until no message is absent.
 
@@ -120,9 +120,18 @@ This table shows the sources:
 | `󰖟`  | `url`                  | A URL in the `skills` setting of opencode                                                                                |
 | `󱨧`  | No text                | The Plugin does not know the source                                                                                      |
 
+When only a subagent used the skill, `@` and the agent name replace the text of the source. The icon still shows the source:
+
+```text
+  󰀓  code-review             @review
+  󰉖  codebase-design         project
+```
+
+`Skills` also shows the skills of a subagent that a different subagent started. When 2 or more subagents used the skill, the row shows the name of the subagent that used it first. When your session also used the skill, the row shows the text of the source. A failed load is not a use. While a revert hides the message that started a subagent, the skills of that subagent do not show.
+
 The home, config, and cache folders are the folders of the opencode server. Until the server part gives them, `Skills` uses the folders of the TUI process.
 
-While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
+While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session or in the subagent that loads the skill. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
 
 The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
@@ -150,7 +159,7 @@ The loads in progress and the failed loads are first, each with its mark. Such a
 
 The expanded title row shows only the number of the used skills until opencode gives its skill list to the Plugin. A used skill that is not in the skill list counts in the 2 numbers.
 
-After a resume, `Skills` first shows the skills in the messages that opencode holds. It adds the skills of the older messages when their pages arrive, also while you fold `Skills`. A row can then move down, because the position comes from the first use of the skill. A compaction removes no skill from the list.
+After a resume, `Skills` first shows the skills in the messages that opencode holds. It adds the skills of the older messages when their pages arrive, also while you fold `Skills`. It loads the subagents one after the other. A row can then move down, because the position comes from the first use of the skill. A compaction removes no skill from the list.
 
 ### Turn off the Plugin
 

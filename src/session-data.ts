@@ -11,10 +11,8 @@ import type { TodoToolState } from './todo-tool.ts';
 // Names a model. 2 providers can offer a model with the same `id`.
 export type ModelRef = { readonly id: string; readonly providerID: string };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor. A change of the session tab
-// changes the values, so a Sidebar plugin stays the same.
-export type SessionData = {
-  readonly sessionID: () => string;
+// The messages and the state of one session. Each member is a Solid accessor, except `loadOlderMessages`.
+export type SessionWork = {
   // The messages that opencode holds, from old to new, with no prompt that waits. After a resume, these are only the
   // newest messages.
   readonly messages: () => ReadonlyArray<SessionMessage>;
@@ -30,6 +28,20 @@ export type SessionData = {
   readonly revertedFrom: () => string | undefined;
   // True while opencode works in the session, also between 2 replies. It is false while opencode does not know the status.
   readonly running: () => boolean;
+};
+
+// The work of a subagent. The Plugin loads the messages of a subagent only after a call of `follow`.
+export type SubagentWork = SessionWork & {
+  // Loads the newest page one time. Until the Solid owner ends, it also loads the messages that opencode dropped.
+  readonly follow: () => void;
+};
+
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`. A
+// change of the session tab changes the values, so a Sidebar plugin stays the same.
+export type SessionData = SessionWork & {
+  readonly sessionID: () => string;
+  // Gives the work of a subagent by the ID of its session.
+  readonly subagent: (sessionID: string) => SubagentWork;
   // The length of the text and the reasoning that a reply streamed. New text does not notify the reader, because the
   // text can arrive many times each second. The reader thus reads the length again at its own rate.
   readonly streamedLength: (messageID: string) => number;
@@ -91,7 +103,7 @@ export function createSessionData(
   const models = createLocationList(data.location.model, location);
   const skills = createLocationList(data.location.skill, location);
   const ownFolders = opencodeFolders(process.env, homedir());
-  createEffect(on(sessionID, loaded.follow));
+  createEffect(on(sessionID, (id) => loaded.follow(id, 'wait')));
   createEffect(() => {
     const current = location();
     if (current !== undefined) {
@@ -99,17 +111,20 @@ export function createSessionData(
       serverFolders.load(current.directory);
     }
   });
-  const messages = (): ReadonlyArray<SessionMessage> =>
-    deliveredMessages(data.session, sessionID());
-  const olderMessages = createMemo(() => loaded.list(sessionID()));
+  const workOf = (id: () => string): SessionWork => ({
+    messages: () => deliveredMessages(data.session, id()),
+    olderMessages: () => loaded.list(id()),
+    historyState: () => loaded.state(id()),
+    loadOlderMessages: () => loaded.loadMore(id()),
+    revertedFrom: () => data.session.get(id())?.revert?.messageID,
+    running: () => data.session.status(id()) === 'running',
+  });
+  const current = workOf(sessionID);
   return {
+    ...current,
     sessionID,
-    messages,
-    olderMessages,
-    historyState: () => loaded.state(sessionID()),
-    loadOlderMessages: () => loaded.loadMore(sessionID()),
-    revertedFrom: () => data.session.get(sessionID())?.revert?.messageID,
-    running: () => data.session.status(sessionID()) === 'running',
+    olderMessages: createMemo(current.olderMessages),
+    subagent: (id) => ({ ...workOf(() => id), follow: () => loaded.follow(id, 'load') }),
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
     models: () => models() ?? [],
     selectedModel: () => {

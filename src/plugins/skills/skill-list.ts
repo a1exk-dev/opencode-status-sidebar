@@ -1,6 +1,6 @@
 import type { Skill } from '../../host.ts';
 import type { SessionData } from '../../session-data.ts';
-import { countedSessions } from '../counted-sessions.ts';
+import type { CountedSession } from '../counted-sessions.ts';
 import type { Source } from './skill-source.ts';
 import { skillSource } from './skill-source.ts';
 import type { UsedSkill } from './used-skills.ts';
@@ -17,12 +17,12 @@ export type ListedSkill = {
 };
 
 // A used skill as the user sees it.
-export type ShownSkill = ListedSkill & Pick<UsedSkill, 'state'>;
+export type ShownSkill = ListedSkill & Pick<UsedSkill, 'state' | 'agent'>;
 
 export type SkillList = {
   // The used skills, the newest first.
   readonly used: ReadonlyArray<ShownSkill>;
-  // The skills that the session did not use, from A to Z. It has no skills while opencode does not have the skill list.
+  // The skills that no counted session used, from A to Z. It has no skills while opencode does not have the skill list.
   readonly available: ReadonlyArray<ListedSkill>;
   // The number of the used and the available skills. It is undefined while opencode does not have the skill list.
   readonly total: number | undefined;
@@ -32,26 +32,28 @@ export type SkillList = {
 const descriptionOf = (skill: Skill | undefined): string | undefined =>
   skill?.description?.trim() || undefined;
 
-// Joins the used skills of the session with the skill list of opencode. The skill list can miss a used skill, for example after
+// Joins the used skills of the counted sessions with the skill list of opencode. The skill list can miss a used skill, for example after
 // the user removed the skill.
-export function readSkillList(session: SessionData): SkillList {
+export function readSkillList(
+  session: SessionData,
+  counted: ReadonlyArray<CountedSession>,
+): SkillList {
   const offered = session.skills();
   const offeredByID = new Map(offered?.map((skill) => [skill.id, skill]));
   const folders = { ...session.folders(), session: session.directory() };
   const sourceOf = (path: string | undefined): Source | undefined =>
     path === undefined ? undefined : skillSource(path, folders);
-  const used = usedSkills(countedSessions(session)).map(
-    ({ id, state, name, folder }): ShownSkill => {
-      const entry = offeredByID.get(id);
-      return {
-        id,
-        state,
-        name: name ?? entry?.name ?? id,
-        source: sourceOf(entry?.path ?? folder),
-        description: descriptionOf(entry),
-      };
-    },
-  );
+  const used = usedSkills(counted).map(({ id, state, agent, name, folder }): ShownSkill => {
+    const entry = offeredByID.get(id);
+    return {
+      id,
+      state,
+      agent,
+      name: name ?? entry?.name ?? id,
+      source: sourceOf(entry?.path ?? folder),
+      description: descriptionOf(entry),
+    };
+  });
   const usedIDs = new Set(used.map(({ id }) => id));
   const available = (offered ?? [])
     .filter(({ id }) => !usedIDs.has(id))
