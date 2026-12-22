@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import { FIRST, SECOND, STILL } from './glyphs.ts';
 import type { TodoItem } from './messages.ts';
 import { callReply, todoCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -14,7 +15,6 @@ import { theme } from './render.ts';
 const DONE = '\u{F0133}';
 const WAITING = '\u{F0130}';
 const OFF = '\u{F0377}';
-const STILL = '\u{F0AA3}';
 
 const MORE = `${' '.repeat(31)}↓ more`;
 
@@ -522,8 +522,6 @@ describe('the open list of Todo', () => {
 
 describe('the mark of the item in progress in Todo', () => {
   const FRAME_MS = 100;
-  const FIRST = '\u{F0A9E}';
-  const SECOND = '\u{F0A9F}';
 
   test('moves in the body and in the folded title row while the session runs, and then stands still', async () => {
     const [status, setStatus] = createSignal<'idle' | 'running'>('running');

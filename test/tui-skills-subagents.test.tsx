@@ -2,7 +2,8 @@ import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Reply, SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
-import { fakeHost } from './fake-host.ts';
+import { fakeHost, revertWith } from './fake-host.ts';
+import { FAILED, FIRST, PROJECT, SECOND, STILL } from './glyphs.ts';
 import { heldBackRequests } from './held-back.ts';
 import { assistant, callReply, skillCall, subagentCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -16,11 +17,6 @@ type Statuses = Readonly<Record<string, 'idle' | 'running'>>;
 
 const APP = '/srv/app';
 const WIDTH = 37;
-const PROJECT = '\u{F0256}';
-const FAILED = '\u{F0159}';
-const STILL = '\u{F0AA3}';
-const FIRST = '\u{F0A9E}';
-const SECOND = '\u{F0A9F}';
 const FRAME_MS = 100;
 
 // The skill list has these skills. Each of them is a skill of the project.
@@ -84,12 +80,7 @@ async function open(start: Sessions, startStatuses: Statuses = {}): Promise<Open
     setStatuses: (value) => {
       setStatuses(value);
     },
-    setRevert: (messageID) => {
-      setRevert(messageID);
-      if (messageID !== undefined) {
-        fake.stageRevert({ sessionID: 'ses_1', revert: { messageID } });
-      }
-    },
+    setRevert: revertWith(fake, setRevert),
     show: async (id) => {
       setSessionID(id);
       await screen.frame();

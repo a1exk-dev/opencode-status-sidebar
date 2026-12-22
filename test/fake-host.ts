@@ -247,6 +247,20 @@ export function fakeHost({
   };
 }
 
+// Gives a function that starts a revert of the session `ses_1`, or cancels it with no message. `setRevert` changes the first
+// reverted message in the fake.
+export const revertWith =
+  (
+    { stageRevert }: Pick<ReturnType<typeof fakeHost>, 'stageRevert'>,
+    setRevert: (messageID: string | undefined) => void,
+  ) =>
+  (messageID: string | undefined): void => {
+    setRevert(messageID);
+    if (messageID !== undefined) {
+      stageRevert({ sessionID: 'ses_1', revert: { messageID } });
+    }
+  };
+
 type ClaimOf<Path> = Extract<Claim, { append: Path } | { replace: Path }>;
 
 // Gives the claim of the Plugin on a sidebar slot.

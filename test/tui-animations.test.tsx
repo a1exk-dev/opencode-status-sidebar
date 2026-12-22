@@ -6,6 +6,7 @@ import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim } from './fake-host.ts';
+import { STILL } from './glyphs.ts';
 import { drawColors } from './render.ts';
 
 // A stub with only a moving mark keeps this test independent of the Built-in Sidebar plugins.
@@ -14,9 +15,6 @@ vi.mock('../src/plugins/registry.ts', () => ({
     { id: 'todo', title: 'Todo', render: (): JSX.Element => <Mark mark="in-progress" /> },
   ],
 }));
-
-// The frame that a mark shows when the animations are off.
-const STILL = '\u{F0AA3}';
 
 test('stops the moving mark when the title of the opencode command changes', async () => {
   const [title, setTitle] = createSignal('Disable animations');

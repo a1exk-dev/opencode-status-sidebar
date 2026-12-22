@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import plugin, { start } from '../src/server.ts';
 import type { ServerHost } from '../src/server.ts';
 import tuiPlugin from '../src/tui.tsx';
+import { stubOpencodeEnv } from './opencode-env.ts';
 
 type Handlers = Parameters<ServerHost['rpc']['register']>[1];
 
@@ -52,16 +53,7 @@ describe('the server part', () => {
 });
 
 describe('the folders of the server', () => {
-  beforeEach(() => {
-    vi.stubEnv('HOME', '/home/al');
-    vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
-    vi.stubEnv('XDG_CONFIG_HOME', undefined);
-    vi.stubEnv('XDG_CACHE_HOME', undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+  stubOpencodeEnv();
 
   const DEFAULTS = {
     home: '/home/al',

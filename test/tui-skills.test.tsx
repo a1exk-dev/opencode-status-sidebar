@@ -1,23 +1,27 @@
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { SessionMessage, Skill, ToolCall } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
-import { callReply, skillCall, skillPrompt, user } from './messages.ts';
+import {
+  BUILT_IN,
+  CONFIG,
+  FAILED,
+  FIRST,
+  MCP,
+  NO_SOURCE,
+  PROJECT,
+  SECOND,
+  STILL,
+  URL_SOURCE,
+  USER,
+} from './glyphs.ts';
+import { callReply, callsOf, skillCall, skillPrompt } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { HOME, stubOpencodeEnv } from './opencode-env.ts';
 import { theme } from './render.ts';
 
-// The Nerd Font glyphs of the sources.
-const USER = '\u{F0013}';
-const PROJECT = '\u{F0256}';
-const BUILT_IN = '\u{F01A7}';
-const MCP = '\u{F1425}';
-const CONFIG = '\u{F08BB}';
-const URL_SOURCE = '\u{F059F}';
-const NO_SOURCE = '\u{F1A27}';
-
-const HOME = '/home/al';
 const APP = '/home/al/app';
 const WIDTH = 37;
 
@@ -35,12 +39,6 @@ const title = (numbers: string): string => `▼ Skills:${numbers.padStart(WIDTH 
 const skill = (id: string, path: string, name = id): Skill => ({ id, name, path });
 const projectSkill = (id: string): Skill => skill(id, `${APP}/.opencode/skills/${id}/SKILL.md`);
 const builtInSkill = (id: string): Skill => skill(id, `skill://${id}/SKILL.md`);
-
-// A session with 1 reply for each call. The calls start 1 s after each other.
-const callsOf = (...ids: ReadonlyArray<string>): ReadonlyArray<SessionMessage> => [
-  user(),
-  ...ids.map((id, index) => callReply(`msg_${index}`, skillCall(id, { created: index * 1000 }))),
-];
 
 type FakeHostInput = NonNullable<Parameters<typeof fakeHost>[0]>;
 
@@ -72,17 +70,7 @@ async function open({
   return onlyPlugin(await openSidebar(fake, fakeGit().git, { width: WIDTH }), 'Skills');
 }
 
-// The folders of opencode come from the environment of the process.
-beforeEach(() => {
-  vi.stubEnv('HOME', HOME);
-  vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
-  vi.stubEnv('XDG_CONFIG_HOME', undefined);
-  vi.stubEnv('XDG_CACHE_HOME', undefined);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+stubOpencodeEnv();
 
 describe('the Sidebar plugin Skills', () => {
   // The example of the spec, with 8 used skills and 16 other skills.
@@ -612,11 +600,7 @@ const namedSkill = (): ReadonlyArray<Skill> => [
 ];
 
 describe('the state of a skill', () => {
-  const FAILED = '\u{F0159}';
-  const STILL = '\u{F0AA3}';
   const FRAME_MS = 100;
-  const FIRST = '\u{F0A9E}';
-  const SECOND = '\u{F0A9F}';
   type Status = 'running' | 'completed' | 'error';
 
   const loads = (...statuses: ReadonlyArray<Status>): ReadonlyArray<SessionMessage> =>

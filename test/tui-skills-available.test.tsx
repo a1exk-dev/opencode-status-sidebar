@@ -1,20 +1,16 @@
 import { MouseButtons } from '@opentui/core/testing';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { SessionMessage, Skill } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
-import { callReply, skillCall, user } from './messages.ts';
+import { BUILT_IN, PROJECT, USER } from './glyphs.ts';
+import { callsOf } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { HOME, stubOpencodeEnv } from './opencode-env.ts';
 import { theme } from './render.ts';
 
-// The Nerd Font glyphs of the sources.
-const USER = '\u{F0013}';
-const PROJECT = '\u{F0256}';
-const BUILT_IN = '\u{F01A7}';
-
-const HOME = '/home/al';
 const APP = '/home/al/app';
 const WIDTH = 37;
 const EMPTY = '  no skills used yet';
@@ -32,12 +28,6 @@ const projectSkill = (id: string, description?: string): Skill => ({
   path: `${APP}/.opencode/skills/${id}/SKILL.md`,
   ...(description === undefined ? null : { description }),
 });
-
-// A session with 1 reply for each call. The calls start 1 s after each other.
-const callsOf = (...ids: ReadonlyArray<string>): ReadonlyArray<SessionMessage> => [
-  user(),
-  ...ids.map((id, index) => callReply(`msg_${index}`, skillCall(id, { created: index * 1000 }))),
-];
 
 type Setup = {
   readonly messages?: () => ReadonlyArray<SessionMessage>;
@@ -64,17 +54,7 @@ async function open({
 const body = async (screen: Screen): Promise<ReadonlyArray<string>> =>
   (await screen.frame()).slice(2);
 
-// The sources come from the folders of the process.
-beforeEach(() => {
-  vi.stubEnv('HOME', HOME);
-  vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
-  vi.stubEnv('XDG_CONFIG_HOME', undefined);
-  vi.stubEnv('XDG_CACHE_HOME', undefined);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+stubOpencodeEnv();
 
 describe('the available skills', () => {
   const SKILLS: ReadonlyArray<Skill> = [

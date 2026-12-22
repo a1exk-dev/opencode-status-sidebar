@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
-import { fakeHost } from './fake-host.ts';
+import { fakeHost, revertWith } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
 import { callReply, pendingCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
@@ -51,12 +51,7 @@ async function openResumed(start: Messages): Promise<Resumed> {
     setHeld: (messages) => {
       setHeld(messages);
     },
-    setRevert: (messageID) => {
-      setRevert(messageID);
-      if (messageID !== undefined) {
-        fake.stageRevert({ sessionID: 'ses_1', revert: { messageID } });
-      }
-    },
+    setRevert: revertWith(fake, setRevert),
     numbers: async () => (await screen.frame())[0]?.split(/ +/)[2],
   };
 }

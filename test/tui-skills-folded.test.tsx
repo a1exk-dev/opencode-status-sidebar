@@ -1,28 +1,29 @@
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { SessionMessage, Skill } from '../src/host.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
+import {
+  BUILT_IN,
+  CONFIG,
+  FAILED,
+  FIRST,
+  MCP,
+  NO_SOURCE,
+  PROJECT,
+  SECOND,
+  STILL,
+  URL_SOURCE,
+  USER,
+} from './glyphs.ts';
 import { callReply, skillCall } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { HOME, stubOpencodeEnv } from './opencode-env.ts';
 import { theme } from './render.ts';
 
-// The Nerd Font glyphs of the sources and of the states.
-const USER = '\u{F0013}';
-const PROJECT = '\u{F0256}';
-const BUILT_IN = '\u{F01A7}';
-const MCP = '\u{F1425}';
-const CONFIG = '\u{F08BB}';
-const URL_SOURCE = '\u{F059F}';
-const NO_SOURCE = '\u{F1A27}';
-const FAILED = '\u{F0159}';
-const STILL = '\u{F0AA3}';
-const FIRST = '\u{F0A9E}';
-const SECOND = '\u{F0A9F}';
 const FRAME_MS = 100;
 
-const HOME = '/home/al';
 const APP = '/home/al/app';
 const WIDTH = 37;
 
@@ -82,17 +83,7 @@ async function openFolded(
   return screen;
 }
 
-// The folders of opencode come from the environment of the process.
-beforeEach(() => {
-  vi.stubEnv('HOME', HOME);
-  vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
-  vi.stubEnv('XDG_CONFIG_HOME', undefined);
-  vi.stubEnv('XDG_CACHE_HOME', undefined);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+stubOpencodeEnv();
 
 describe('the folded title row of Skills', () => {
   test('shows the icon and the count of each source in the muted color', async () => {

@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { FoldersAnswer } from '../src/rpc.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
@@ -7,6 +7,7 @@ import { heldBack } from './held-back.ts';
 import { callReply, skillCall } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { onlyPlugin, openSidebar } from './open-sidebar.tsx';
+import { stubOpencodeEnv } from './opencode-env.ts';
 
 const APP = '/srv/app';
 const SITE = '/srv/site';
@@ -56,16 +57,7 @@ async function sources(screen: Screen): Promise<Readonly<Record<string, string>>
 const heldBackFolders = (): ReturnType<typeof heldBack<string, FoldersAnswer>> =>
   heldBack<string, FoldersAnswer>('RPC is unavailable');
 
-beforeEach(() => {
-  vi.stubEnv('HOME', '/home/al');
-  vi.stubEnv('OPENCODE_CONFIG_DIR', undefined);
-  vi.stubEnv('XDG_CONFIG_HOME', undefined);
-  vi.stubEnv('XDG_CACHE_HOME', undefined);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+stubOpencodeEnv();
 
 describe('the sources of the skills with the folders of the server', () => {
   test('come from the TUI process until the answer arrives, and then from the server', async () => {
