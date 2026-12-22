@@ -69,7 +69,7 @@ export type Model = Pick<HostModel, 'id' | 'providerID'> & {
 };
 
 // A skill that opencode offers.
-export type Skill = Pick<HostSkill, 'id' | 'name' | 'path'>;
+export type Skill = Pick<HostSkill, 'id' | 'name' | 'description' | 'path'>;
 
 // A list that opencode holds for each location.
 export type LocationList<Item> = {

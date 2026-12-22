@@ -29,6 +29,7 @@ const projectRows = (...names: ReadonlyArray<string>): ReadonlyArray<string> =>
   names.map((name) => row(PROJECT, name, 'project'));
 const MORE = `${' '.repeat(31)}↓ more`;
 const LESS = `${' '.repeat(31)}↑ less`;
+const available = (count: number): string => `  ${`${count} more available`.padEnd(WIDTH - 3)}+`;
 const title = (numbers: string): string => `▼ Skills:${numbers.padStart(WIDTH - 9)}`;
 
 const skill = (id: string, path: string, name = id): Skill => ({ id, name, path });
@@ -116,6 +117,8 @@ describe('the Sidebar plugin Skills', () => {
       row(PROJECT, 'research', 'project'),
       row(MCP, 'linear:triage', 'linear'),
       MORE,
+      '',
+      available(16),
     ]);
     const { base, muted } = theme.text;
     expect({
@@ -161,7 +164,13 @@ describe('the Sidebar plugin Skills', () => {
       ],
       skills: () => [projectSkill('docs')],
     });
-    expect(await screen.frame()).toEqual([title('0/1'), '', '  no skills used yet']);
+    expect(await screen.frame()).toEqual([
+      title('0/1'),
+      '',
+      '  no skills used yet',
+      '',
+      available(1),
+    ]);
     expect(screen.fg(2, 2)).toEqual(theme.text.muted);
     await screen.click(0, 0);
     expect(await screen.frame()).toEqual(['▶\uFE0E Skills:']);
@@ -231,7 +240,11 @@ describe('the Sidebar plugin Skills', () => {
       messages,
       skills: () => ['s1', 's2', 's3', 's4', 's5'].map(projectSkill),
     });
-    expect((await screen.frame()).slice(2)).toEqual(projectRows('s4', 's3', 's2', 's1'));
+    expect((await screen.frame()).slice(2)).toEqual([
+      ...projectRows('s4', 's3', 's2', 's1'),
+      '',
+      available(1),
+    ]);
     setMessages(callsOf('s1', 's2', 's3', 's4', 's5'));
     const closed = [...projectRows('s5', 's4', 's3', 's2'), MORE];
     expect((await screen.frame()).slice(2)).toEqual(closed);
@@ -255,7 +268,13 @@ describe('the Sidebar plugin Skills', () => {
     const all = await screen.frame();
     expect(all[0]).toBe(title('2/2'));
     setRevert('msg_1');
-    expect(await screen.frame()).toEqual([title('1/2'), '', row(PROJECT, 'plan', 'project')]);
+    expect(await screen.frame()).toEqual([
+      title('1/2'),
+      '',
+      row(PROJECT, 'plan', 'project'),
+      '',
+      available(1),
+    ]);
     setRevert(undefined);
     expect(await screen.frame()).toEqual(all);
     screen.destroy();
@@ -287,7 +306,13 @@ describe('the Sidebar plugin Skills', () => {
       MORE,
     ]);
     setSessionID('ses_3');
-    expect(await screen.frame()).toEqual([title('0/5'), '', '  no skills used yet']);
+    expect(await screen.frame()).toEqual([
+      title('0/5'),
+      '',
+      '  no skills used yet',
+      '',
+      available(5),
+    ]);
     screen.destroy();
   });
 
@@ -465,6 +490,8 @@ describe('the skill list of opencode', () => {
       '',
       row(NO_SOURCE, 'gone'),
       row(PROJECT, 'docs', 'project'),
+      '',
+      available(1),
     ]);
     setSkills([skill('docs', `${HOME}/.agents/skills/docs/SKILL.md`)]);
     expect(await screen.frame()).toEqual([

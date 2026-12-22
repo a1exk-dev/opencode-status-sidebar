@@ -122,7 +122,21 @@ The home, config, and cache folders are the folders of the opencode server. Unti
 
 While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
 
-The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Skills`, and after you change the session tab.
+The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+
+A left click on a skill shows its complete description below the name, and a second click hides it. Only 1 description is open at a time. A click on a skill with no description does nothing.
+
+Below the used skills, a row shows the number of the other skills that opencode offers, for example `16 more available`. A left click on this row opens the list of these skills from A to Z, and the next left click closes it:
+
+```text
+  16 more available                −
+  󰉖  api-docs                project
+  󰀓  changelog                  user
+```
+
+When the session starts to use an available skill, the skill moves to the used skills, and the open list stays open. The row does not show until opencode gives its skill list, and when no other skill is there.
+
+The 2 lists and the descriptions start closed after a restart, after you fold `Skills`, and after you change the session tab.
 
 When folded, the title row shows the icon and the number of the used skills for each source:
 
