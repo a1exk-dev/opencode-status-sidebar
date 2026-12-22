@@ -392,6 +392,189 @@ async function openRunning(start = RUNNING): Promise<Live> {
   };
 }
 
+// The TG of the 15 turns in the example of the spec.
+const SPEEDS = [44, 51, 47, 62, 58, 39, 45, 52, 55, 41, 49, 53, 60, 46, 48];
+
+// The messages of a turn that ended, with the TG `speed`. The first token comes after 1 s, and the text takes 1 s.
+const turn = (speed: number, index: number): ReadonlyArray<SessionMessage> => {
+  const created = index * 10_000;
+  return [
+    user(`msg_user_${index}`),
+    step(
+      { created, firstToken: created + 1000, streamed: created + 2000, completed: created + 2000 },
+      tokens(500, speed),
+    ),
+    { id: `msg_idle_${index}`, type: 'idle' },
+  ];
+};
+
+const turns = (speeds: ReadonlyArray<number>): ReadonlyArray<SessionMessage> =>
+  speeds.flatMap(turn);
+
+// The 3 rows of the chart, below the blank row that separates it from the names.
+const chart = async (screen: Screen): Promise<ReadonlyArray<string>> =>
+  (await screen.frame()).slice(5);
+
+// A chart row in a Sidebar of `width` columns: the bars at the left edge and the scale at the right edge.
+const chartRow = (bars: string, scale = '', width = 37): string =>
+  `  ${bars.padEnd(width - 2 - scale.length)}${scale}`.trimEnd();
+
+// The user stopped the turn before its first token.
+const STOPPED = [user('msg_stopped'), step({ created: 900_000 }), idle];
+
+const { muted, faint } = theme.text;
+const accent = theme.hue.accent[500];
+
+describe('the chart of TG', () => {
+  test('shows the example of the spec with its colors', async () => {
+    // The last turn has the values of the example: TTFT 1.2 s, 11,280 prompt tokens, and TG 48.
+    const created = 140_000;
+    const last = step(
+      { created, firstToken: created + 1200, streamed: created + 2200, completed: created + 2200 },
+      tokens(11_280, 48),
+    );
+    const screen = await open({
+      messages: () => [...turns(SPEEDS.slice(0, -1)), user('msg_last'), last, idle],
+    });
+    expect(await screen.frame()).toEqual([
+      '▼ Speed:',
+      '',
+      '  1.2s          9.4k t/s       48 t/s',
+      NAMES,
+      '',
+      '     █▄   ▁   ▆                    62',
+      '   ▅▁██  ▆█ ▃▇█ ▂',
+      '  ▆████▁▇██▃█████                  39',
+    ]);
+    const rows = [5, 6, 7];
+    expect({
+      older: [screen.fg(5, 5), screen.fg(6, 14), screen.fg(7, 2), screen.fg(7, 15)],
+      last: [screen.fg(6, 16), screen.fg(7, 16)],
+      scale: [screen.fg(5, 35), screen.fg(7, 36)],
+      bold: rows.map((row) => screen.bold(row, 5)),
+    }).toEqual({
+      older: [muted, muted, muted, muted],
+      last: [accent, accent],
+      scale: [faint, faint],
+      bold: [false, false, false],
+    });
+    await screen.click(0, 0);
+    expect(await screen.frame()).toEqual(['▶\uFE0E Speed:                       48 t/s']);
+    screen.destroy();
+  });
+
+  test('shows only when 2 turns have a TG, and leaves no blank row without the chart', async () => {
+    const [messages, setMessages] = createSignal(turns([10]));
+    const screen = await open({ messages });
+    expect(await chart(screen)).toEqual([]);
+    // The title row, a blank row, the 2 rows of the columns, and the blank row of each Sidebar plugin.
+    expect(screen.height()).toBe(5);
+    setMessages([...turns([10]), ...STOPPED]);
+    expect(await chart(screen)).toEqual([]);
+    expect(screen.height()).toBe(5);
+    setMessages(turns([10, 20]));
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█', '10'),
+    ]);
+    expect(screen.height()).toBe(9);
+    screen.destroy();
+  });
+
+  test('draws no bar for an older turn with no TG', async () => {
+    const screen = await open({
+      messages: () => [...turns([10]), ...STOPPED, ...turn(20, 100)],
+    });
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█', '10'),
+    ]);
+    expect(screen.fg(7, 3)).toEqual(accent);
+    screen.destroy();
+  });
+
+  test.each<[string, ReadonlyArray<SessionMessage>]>([
+    ['was stopped before the first token', STOPPED],
+    ['has no step', [user('msg_new')]],
+    ['waits for the first token', [user('msg_new'), step({ created: 900_000 })]],
+  ])('draws no bar in the accent color when the last turn %s', async (_case, last) => {
+    const screen = await open({ messages: () => [...turns([10, 20]), ...last] });
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█', '10'),
+    ]);
+    expect([screen.fg(7, 2), screen.fg(7, 3)]).toEqual([muted, muted]);
+    screen.destroy();
+  });
+
+  test('draws equal values with half of the height', async () => {
+    const screen = await open({ messages: () => turns([48, 48, 48]) });
+    expect(await chart(screen)).toEqual([
+      chartRow('', '48'),
+      chartRow('▄▄▄'),
+      chartRow('███', '48'),
+    ]);
+    screen.destroy();
+  });
+
+  // The body is 2 columns narrower than the Sidebar. 1 column stays empty between the bars and the scale.
+  test.each([
+    ['30 bars for 31 turns', 37, 31, 30, 30, '30'],
+    ['fewer bars in a narrow body', 22, 31, 17, 30, '30'],
+    ['fewer bars next to a wide scale', 37, 31, 29, 12_500, '12.5k'],
+  ])(
+    'shows %s, with a scale of only these turns',
+    async (_case, width, count, shown, top, label) => {
+      const hidden = Array.from({ length: count - shown }, () => top * 3);
+      const middle = Array.from({ length: shown - 2 }, () => 10);
+      const screen = await open({ width, messages: () => turns([...hidden, 10, ...middle, top]) });
+      const blank = ' '.repeat(shown - 1);
+      expect(await chart(screen)).toEqual([
+        chartRow(`${blank}█`, label, width),
+        chartRow(`${blank}█`, '', width),
+        chartRow(`${'▁'.repeat(shown - 1)}█`, '10', width),
+      ]);
+      screen.destroy();
+    },
+  );
+
+  test('draws no bar for a turn whose user message is not there', async () => {
+    const [messages, setMessages] = createSignal(turns([90, 10, 20]).slice(1));
+    const screen = await open({ messages });
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█', '10'),
+    ]);
+    setMessages(turns([90, 10]).slice(1));
+    expect(await chart(screen)).toEqual([]);
+    screen.destroy();
+  });
+
+  test('removes the bars of the reverted turns, and shows them again after the cancel', async () => {
+    const [revert, setRevert] = createSignal<string>();
+    const screen = await open({ messages: () => turns([10, 20, 10]), revert });
+    const all = [chartRow(' █', '20'), chartRow(' █'), chartRow('▁█▁', '10')];
+    expect(await chart(screen)).toEqual(all);
+    setRevert('msg_user_2');
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█', '10'),
+    ]);
+    expect(screen.fg(7, 3)).toEqual(accent);
+    setRevert('msg_user_1');
+    expect(await chart(screen)).toEqual([]);
+    setRevert(undefined);
+    expect(await chart(screen)).toEqual(all);
+    expect([screen.fg(7, 3), screen.fg(7, 4)]).toEqual([muted, accent]);
+    screen.destroy();
+  });
+});
+
 describe('the live estimate of TG', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: CLOCK, now: 1000 });
@@ -573,6 +756,66 @@ describe('the live estimate of TG', () => {
     setSessionID('ses_1');
     // 200 tokens in 2 s.
     expect(await values(screen)).toEqual(['1.0s', '–', '~100 t/s']);
+    screen.destroy();
+  });
+
+  test('moves the last bar and the scale of the chart with the estimate', async () => {
+    vi.setSystemTime(21_000);
+    const waiting = [...turns([20, 40]), user('msg_new'), step({ created: 20_000 })];
+    const { screen, fake, setMessages } = await openRunning(waiting);
+    const older = [chartRow(' █', '40'), chartRow(' █'), chartRow('▁█', '20')];
+    expect(await chart(screen)).toEqual(older);
+    setMessages([...waiting.slice(0, -1), step({ created: 20_000, firstToken: 21_000 })]);
+    expect(await chart(screen)).toEqual(older);
+    expect(screen.fg(7, 3)).toEqual(muted);
+    // 15 tokens in 0.5 s: 30 t/s is between the older values.
+    fake.stream('session.text.delta', text(60, 'msg_step_20000'));
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '40'),
+      chartRow(' █▅'),
+      chartRow('▁██', '20'),
+    ]);
+    expect([screen.fg(7, 3), screen.fg(7, 4), screen.fg(6, 4)]).toEqual([muted, accent, accent]);
+    // 15 tokens in 1 s: 15 t/s is the lowest value.
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '40'),
+      chartRow(' █'),
+      chartRow('▆█▁', '15'),
+    ]);
+    // 120 tokens in 1.5 s: 80 t/s is the highest value.
+    fake.stream('session.text.delta', text(420, 'msg_step_20000'));
+    vi.advanceTimersByTime(REFRESH_MS);
+    expect(await chart(screen)).toEqual([
+      chartRow('  █', '80'),
+      chartRow(' ▁█'),
+      chartRow('▁██', '20'),
+    ]);
+    screen.destroy();
+  });
+
+  test('shows no estimate for an older turn with a step that has no completed time', async () => {
+    const { screen, fake, setMessages } = await openRunning([
+      ...turns([10, 20]),
+      user('msg_old'),
+      step({ created: 20_000, firstToken: 21_000 }),
+    ]);
+    vi.setSystemTime(22_000);
+    fake.stream('session.text.delta', text(400, 'msg_step_20000'));
+    const running = vi.getTimerCount();
+    setMessages([
+      ...turns([10, 20]),
+      user('msg_old'),
+      step({ created: 20_000, firstToken: 21_000 }),
+      ...turn(10, 3),
+    ]);
+    expect(await chart(screen)).toEqual([
+      chartRow(' █', '20'),
+      chartRow(' █'),
+      chartRow('▁█▁', '10'),
+    ]);
+    expect(vi.getTimerCount()).toBe(running - 1);
     screen.destroy();
   });
 });

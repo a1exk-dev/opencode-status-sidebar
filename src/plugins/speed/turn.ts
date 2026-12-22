@@ -6,7 +6,7 @@ type Reply = Extract<SessionMessage, { type: 'assistant' }>;
 export type Step = Pick<Reply['time'], 'created' | 'firstToken' | 'streamed'> &
   Pick<Reply, 'tokens'> & { readonly chars: number };
 
-// The steps of the last turn: the assistant messages after the last user message.
+// The assistant messages after a user message, up to the next user message.
 export type Turn = {
   readonly steps: ReadonlyArray<Step>;
   // False when the messages do not include the user message of the turn. The first step can then be missing.
@@ -14,28 +14,52 @@ export type Turn = {
   readonly running: boolean;
 };
 
+export type Turns = {
+  // The turns before the last turn, from old to new. Each of them has its user message.
+  readonly older: ReadonlyArray<Turn>;
+  // It has no steps when the session has no reply after the last user message.
+  readonly last: Turn;
+};
+
 // `streamedLength` gives the streamed text length of a message, because the messages do not hold it.
-export function turnFromMessages(
+export function turnsFromMessages(
   messages: ReadonlyArray<SessionMessage>,
   streamedLength: (messageID: string) => number,
-): Turn {
-  const start = messages.findLastIndex((message) => message.type === 'user') + 1;
-  const rest = messages.slice(start);
-  const steps = rest.flatMap((message): Array<Step> =>
-    message.type === 'assistant'
-      ? [
-          {
-            created: message.time.created,
-            firstToken: message.time.firstToken,
-            streamed: message.time.streamed,
-            tokens: message.tokens,
-            chars: streamedLength(message.id),
-          },
-        ]
-      : [],
-  );
-  // The host adds an idle message when a turn stops, also when the user interrupts a step that has no completed time.
-  const last = rest.findLast((message) => message.type === 'assistant' || message.type === 'idle');
-  const running = last?.type === 'assistant' && last.time.completed === undefined;
-  return { steps, hasStart: start > 0, running };
+): Turns {
+  const stepsOf = (part: ReadonlyArray<SessionMessage>): ReadonlyArray<Step> =>
+    part.flatMap((message): Array<Step> =>
+      message.type === 'assistant'
+        ? [
+            {
+              created: message.time.created,
+              firstToken: message.time.firstToken,
+              streamed: message.time.streamed,
+              tokens: message.tokens,
+              chars: streamedLength(message.id),
+            },
+          ]
+        : [],
+    );
+  const starts = messages.flatMap(({ type }, index) => (type === 'user' ? [index] : []));
+  const lastStart = starts.at(-1);
+  const newest = messages.slice(lastStart ?? 0);
+  return {
+    // Only the last turn can run. An older step with no completed time ended.
+    older: starts.slice(0, -1).map((start, index) => ({
+      steps: stepsOf(messages.slice(start, starts[index + 1])),
+      hasStart: true,
+      running: false,
+    })),
+    last: {
+      steps: stepsOf(newest),
+      hasStart: lastStart !== undefined,
+      running: runs(newest),
+    },
+  };
+}
+
+// The host adds an idle message when a turn stops, also when the user interrupts a step that has no completed time.
+function runs(turn: ReadonlyArray<SessionMessage>): boolean {
+  const last = turn.findLast(({ type }) => type === 'assistant' || type === 'idle');
+  return last?.type === 'assistant' && last.time.completed === undefined;
 }

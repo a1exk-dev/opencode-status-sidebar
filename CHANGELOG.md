@@ -37,6 +37,7 @@
 - Add `compacted` to `Context` after a compaction, and `~` before the values after an interrupted or failed reply. During a revert, `Context` shows the values from before the reverted messages ([#110](https://github.com/a1exk-dev/opencode-status-sidebar/pull/110)) (Aliaksandr Katkou)
 - Add the Built-in Sidebar plugin `Speed` below `Context`, with TTFT, PP, and TG of the last turn. When folded, the title row shows TG ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 - Add a live estimate of TG to `Speed`, for example `~45 t/s`, that changes 2 times each second while a reply runs ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
+- Add a chart of TG to `Speed`, with 1 bar for each of the last 30 turns and the highest and the lowest TG at the right edge. While a reply runs, the last bar moves with the estimate ([#117](https://github.com/a1exk-dev/opencode-status-sidebar/pull/117)) (Aliaksandr Katkou)
 
 ### Removed
 
