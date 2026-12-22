@@ -43,17 +43,19 @@ export function readSkillList(
   const folders = { ...session.folders(), session: session.directory() };
   const sourceOf = (path: string | undefined): Source | undefined =>
     path === undefined ? undefined : skillSource(path, folders);
-  const used = usedSkills(counted).map(({ id, state, agent, name, folder }): ShownSkill => {
-    const entry = offeredByID.get(id);
-    return {
-      id,
-      state,
-      agent,
-      name: name ?? entry?.name ?? id,
-      source: sourceOf(entry?.path ?? folder),
-      description: descriptionOf(entry),
-    };
-  });
+  const used = usedSkills(counted, Array.from(offeredByID.keys())).map(
+    ({ id, state, agent, name, folder }): ShownSkill => {
+      const entry = offeredByID.get(id);
+      return {
+        id,
+        state,
+        agent,
+        name: name ?? entry?.name ?? id,
+        source: sourceOf(entry?.path ?? folder),
+        description: descriptionOf(entry),
+      };
+    },
+  );
   const usedIDs = new Set(used.map(({ id }) => id));
   const available = (offered ?? [])
     .filter(({ id }) => !usedIDs.has(id))

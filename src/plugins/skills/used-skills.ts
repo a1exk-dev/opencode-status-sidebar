@@ -1,6 +1,7 @@
 import type { SessionMessage, ToolCall } from '../../host.ts';
 import { folderIn, SKILL_TOOL } from '../../skill-text.ts';
 import type { CountedSession } from '../counted-sessions.ts';
+import { idsOfAddress } from './mcp-address.ts';
 import { idOfAddress } from './skill-source.ts';
 
 // The state of a load, and of a skill with all its loads. `in-progress-still` is a load in progress while opencode does not
@@ -125,9 +126,20 @@ const usedSkill = ([id, loads]: readonly [string, ReadonlyArray<Load>]): UsedSki
 });
 
 // The used skills of all sessions, with the newest first load at the top. A second load of a skill does not move the skill.
-export function usedSkills(sessions: ReadonlyArray<CountedSession>): ReadonlyArray<UsedSkill> {
+// `offeredIDs` has the IDs in the skill list of opencode.
+export function usedSkills(
+  sessions: ReadonlyArray<CountedSession>,
+  offeredIDs: ReadonlyArray<string>,
+): ReadonlyArray<UsedSkill> {
   // Each session has its own message list, so only the time gives the sequence.
-  const loads = sessions.flatMap(loadsOf).toSorted((a, b) => a.created - b.created);
+  const found = sessions.flatMap(loadsOf).toSorted((a, b) => a.created - b.created);
+  // The skill list can miss a used skill.
+  const knownIDs = new Set([...offeredIDs, ...found.map(({ id }) => id)]);
+  // A call that runs and a failed call have no folder, so the address in the call gives the ID.
+  const loads = found.map((load) => ({
+    ...load,
+    id: idsOfAddress(load.id).find((id) => knownIDs.has(id)) ?? load.id,
+  }));
   return Array.from(
     Map.groupBy(loads, ({ id }) => id),
     usedSkill,

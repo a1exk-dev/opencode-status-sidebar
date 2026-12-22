@@ -234,6 +234,91 @@ describe('the Sidebar plugin Skills', () => {
     screen.destroy();
   });
 
+  // The forms of an address and of the ID for it come from `core/src/plugin/mcp-skill.ts` of opencode.
+  test.each([
+    ['the skill name', 'docs:skill://acme/refunds/SKILL.md', 'docs:refunds', []],
+    ['a different scheme', 'docs:https://acme.dev/refunds/SKILL.md', 'docs:refunds', []],
+    [
+      'a server name with a separator',
+      'uber/gateway:skill://acme/refunds/SKILL.md',
+      'uber%2Fgateway:refunds',
+      ['docs:refunds'],
+    ],
+    [
+      'the last folder names, for 2 skills with the same name',
+      'docs:skill://acme/billing/refunds/SKILL.md',
+      'docs:billing.refunds',
+      ['docs:support.refunds'],
+    ],
+    [
+      'all folder names, for a skill that the server does not list',
+      'docs:skill://acme/billing/refunds/SKILL.md',
+      'docs:acme.billing.refunds',
+      ['docs:refunds'],
+    ],
+    [
+      'a hash of the address, for 1 path with 2 schemes',
+      'docs:skill://acme/refunds/SKILL.md',
+      'docs:acme.refunds.262b9528',
+      ['docs:acme.refunds.00000000'],
+    ],
+  ])(
+    'shows a call with an address in the row of the ID with %s',
+    async (_case, address, id, others) => {
+      const [status, setStatus] = createSignal<'running' | 'error'>('running');
+      const screen = await open({
+        messages: () => [callReply('msg_1', skillCall(address, { status: status() }))],
+        skills: () => [id, ...others].map(builtInSkill),
+      });
+      const [heading, , first] = await screen.frame();
+      expect(heading).toBe(title(`1/${1 + others.length}`));
+      expect(first).toContain(id.slice(0, 18));
+      setStatus('error');
+      expect((await screen.frame())[2]).toMatch(/ failed$/);
+      screen.destroy();
+    },
+  );
+
+  test.each([
+    ['running', [builtInSkill('docs:refunds')]],
+    ['error', [builtInSkill('docs:refunds')]],
+    // The user removed the server.
+    ['error', []],
+  ] as const)(
+    'keeps 1 row for a loaded MCP skill when a second call has its address and is %s',
+    async (status, skills) => {
+      const id = 'docs:refunds';
+      const screen = await open({
+        messages: () => [
+          callReply(
+            'msg_1',
+            skillCall(id, { directory: `skill://${id}` }),
+            skillCall('docs:skill://acme/refunds/SKILL.md', { created: 1, status }),
+          ),
+        ],
+        skills: () => skills,
+      });
+      const rows = await screen.frame();
+      expect(rows[0]).toBe(title('1/1'));
+      expect(rows).toHaveLength(3);
+      expect(rows[2]).toContain(id);
+      screen.destroy();
+    },
+  );
+
+  test.each([
+    'docs:skill://acme/refunds/SKILL.md',
+    'docs:skill://acme/refunds',
+    'docs:refunds/SKILL.md',
+  ])('keeps the row of the failed call %s, which names no known skill', async (given) => {
+    const screen = await open({
+      messages: () => [callReply('msg_1', skillCall(given, { status: 'error' }))],
+      skills: () => [builtInSkill('docs:other'), builtInSkill('acme:refunds')],
+    });
+    expect((await screen.frame())[0]).toBe(title('1/3'));
+    screen.destroy();
+  });
+
   test('shows the first 4 skills, and opens and closes the full list', async () => {
     const [messages, setMessages] = createSignal(callsOf('s1', 's2', 's3', 's4'));
     const screen = await open({
