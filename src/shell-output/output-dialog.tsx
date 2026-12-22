@@ -33,8 +33,8 @@ const stateText = ({ status, exit }: ShellState): string => {
 const plainText = (output: string): string =>
   stripVTControlCharacters(output).replaceAll(/\r\n?/g, '\n');
 
-// Puts the output into `view`. The start of the previous output goes away when the output has too much text. When the user reads
-// an older part, the view then moves up by the rows that went away, so that the same rows stay on the screen.
+// Puts the output into `view`. The start of the previous output goes away when the output has too much text. The view
+// then moves up by the rows that went away while the user reads an older part. The same rows thus stay on the screen.
 function showOutput(view: TextRenderable, area: ScrollBoxRenderable, output: KeptOutput): void {
   const atEnd = area.scrollTop + area.viewport.height >= area.scrollHeight;
   if (!atEnd) {
