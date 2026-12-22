@@ -116,6 +116,10 @@ const start = (
   status?: 'running' | 'completed' | 'error',
 ): SessionMessage => callReply(`msg_start_${sessionID}`, subagentCall(sessionID, agent, status));
 
+// A call for the subagent `ses_a` at the time `created`.
+const callAt = (created: number, agent?: string): SessionMessage =>
+  callReply(`msg_start_${created}`, subagentCall('ses_a', agent, 'completed', created));
+
 describe('the skills of the subagents', () => {
   test('shows a skill of a running subagent live, with the agent name in the muted color', async () => {
     const { screen, hold, used } = await open(
@@ -158,6 +162,29 @@ describe('the skills of the subagents', () => {
     });
     // A failed load is no use.
     expect(await used()).toEqual(['docs @explore', 'plan @explore']);
+    screen.destroy();
+  });
+
+  // The agent can continue a subagent with a different agent.
+  test('shows the agent of the newest call that started before the first load', async () => {
+    const { screen, used } = await open({
+      ses_1: [callAt(10, 'explore'), callAt(20, 'review'), callAt(30, 'plan')],
+      ses_a: [
+        // The clock of the call can be later than the load.
+        load('triage', 5),
+        load('commit', 15),
+        load('docs', 16, 'error'),
+        load('docs', 25),
+        load('plan', 30),
+        load('commit', 35),
+      ],
+    });
+    expect(await used()).toEqual([
+      'plan @plan',
+      'docs @review',
+      'commit @explore',
+      'triage @explore',
+    ]);
     screen.destroy();
   });
 

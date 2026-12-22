@@ -127,7 +127,7 @@ When only a subagent used the skill, `@` and the agent name replace the text of 
   󰉖  codebase-design         project
 ```
 
-`Skills` also shows the skills of a subagent that a different subagent started. When 2 or more subagents used the skill, the row shows the name of the subagent that used it first. When your session also used the skill, the row shows the text of the source. A failed load is not a use. While a revert hides the message that started a subagent, the skills of that subagent do not show.
+`Skills` also shows the skills of a subagent that a different subagent started. When 2 or more subagents used the skill, the row shows the name of the agent that used it first. The main agent can continue a subagent with a different agent. The name is then the agent of the newest call that started before the load. When your session also used the skill, the row shows the text of the source. A failed load is not a use. While a revert hides the message that started a subagent, the skills of that subagent do not show.
 
 The home, config, and cache folders are the folders of the opencode server. Until the server part gives them, `Skills` uses the folders of the TUI process.
 

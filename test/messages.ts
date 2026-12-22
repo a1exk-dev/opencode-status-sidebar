@@ -80,10 +80,11 @@ export const subagentCall = (
   sessionID: string,
   agent = 'review',
   status: 'running' | 'completed' | 'error' = 'completed',
+  created = 0,
 ): ToolCall => ({
   type: 'tool',
   name: 'subagent',
-  time: { created: 0 },
+  time: { created },
   state: { status, input: { agent, prompt: 'Read the code' }, metadata: { sessionID } },
 });
 

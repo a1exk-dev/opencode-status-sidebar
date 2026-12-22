@@ -106,8 +106,18 @@ function messageLoads(message: SessionMessage, running: boolean): ReadonlyArray<
   }
 }
 
-const loadsOf = ({ agent, messages, running }: CountedSession): ReadonlyArray<Load> =>
-  messages.flatMap((message) => messageLoads(message, running).map((load) => ({ ...load, agent })));
+// The agent of a subagent at the time `created`: the agent of the newest call that started before. When the clocks disagree,
+// each call can be later, and the first call then counts.
+const agentAt = (calls: CountedSession['calls'], created: number): string | undefined =>
+  (calls.findLast((call) => call.created <= created) ?? calls[0])?.agent;
+
+const loadsOf = ({ calls, messages, running }: CountedSession): ReadonlyArray<Load> =>
+  messages.flatMap((message) =>
+    messageLoads(message, running).map((load) => ({
+      ...load,
+      agent: agentAt(calls, load.created),
+    })),
+  );
 
 // The agent name of the first subagent that used a skill, or undefined when the current session also used it. A failed load
 // is no use.
