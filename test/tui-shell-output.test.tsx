@@ -263,6 +263,32 @@ describe('the output dialog of a shell', () => {
     screen.destroy();
   });
 
+  // Each text has a sequence that starts before the last 64 KiB and ends in them.
+  test.each([
+    ['a color', '\u001B[1;31m', 3],
+    ['a link', `\u001B]8;;https://example.com/${'a'.repeat(3000)}\u0007`, 2000],
+    ['the end of a link', '\u001B]8;;https://example.com\u001B\\', 1],
+  ])('does not show the rest of %s that the limit cut', async (_case, sequence, rest) => {
+    const text = `x\n${rows(7000)}`;
+    const after = text.padEnd(65_536 - rest, 'z');
+    const screen = await openOutput({ server: fakeShell(`old\n${sequence}${after}`) });
+    await screen.dialog.frame();
+    screen.dialogs.press('home');
+    expect((await bodyOf(screen)).slice(0, 3)).toEqual([OMITTED, 'x', 'row 0001']);
+    screen.destroy();
+  });
+
+  test('does not show the rest of a color that new output cuts', async () => {
+    const screen = await openOutput({ server: fakeShell(`old\n\u001B[1;31mx\n${rows(7000)}`) });
+    // The new text moves the limit to the third byte of the sequence.
+    screen.server.write('z'.repeat(65_536 - 63_000 - 2 - 5));
+    await screen.later();
+    await screen.dialog.frame();
+    screen.dialogs.press('home');
+    expect((await bodyOf(screen)).slice(0, 3)).toEqual([OMITTED, 'x', 'row 0001']);
+    screen.destroy();
+  });
+
   test('tells that it loads before the first answer, and that there is no output', async () => {
     const server = fakeShell();
     server.answer('hold');

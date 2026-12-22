@@ -1,8 +1,11 @@
 import { createSignal, onCleanup } from 'solid-js';
 import type { Host, ShellInput, ShellState } from '../host.ts';
+import { afterCutSequence, SEQUENCE_LENGTH } from './escape-sequence.ts';
 
 const READ_MS = 1000;
 const KEPT_BYTES = 64 * 1024;
+// The first read also gets the text before the kept text. This text tells if the limit cuts an escape sequence.
+const READ_BYTES = KEPT_BYTES + SEQUENCE_LENGTH;
 
 // `failed` is a request that the Plugin repeats. `missing` is a shell that the server does not have.
 type Problem = 'failed' | 'missing';
@@ -33,7 +36,7 @@ const isShellNotFound = (error: unknown): boolean =>
   '_tag' in error &&
   error._tag === 'ShellNotFoundError';
 
-// Gives the end of the text with a maximum of `KEPT_BYTES`. It starts with a full character.
+// Gives the end of the text with a maximum of `KEPT_BYTES`. It starts with a full character, and not inside an escape sequence.
 function endOf(text: string): string {
   const bytes = Buffer.from(text);
   let start = Math.max(0, bytes.length - KEPT_BYTES);
@@ -41,7 +44,11 @@ function endOf(text: string): string {
   while (start > 0 && ((bytes[start] ?? 0) & 0xc0) === 0x80) {
     start += 1;
   }
-  return bytes.toString('utf8', start);
+  if (start === 0) {
+    return text;
+  }
+  const end = bytes.toString('utf8', start);
+  return text.slice(afterCutSequence(text, text.length - end.length));
 }
 
 // Reads the shell immediately and then each second, until the Solid owner ends. The next read starts only after the answer of the
@@ -84,11 +91,11 @@ export function createShellOutput(client: Host['client']['shell'], input: ShellI
       if (stopped) {
         return false;
       }
-      cursor = Math.max(0, data.size - KEPT_BYTES);
-      setOmitted(cursor > 0);
+      cursor = Math.max(0, data.size - READ_BYTES);
+      setOmitted(data.size > KEPT_BYTES);
     }
     const from = cursor;
-    const { data } = await client.output({ ...input, cursor: from, limit: KEPT_BYTES });
+    const { data } = await client.output({ ...input, cursor: from, limit: READ_BYTES });
     if (stopped) {
       return false;
     }
