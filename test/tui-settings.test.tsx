@@ -147,3 +147,67 @@ describe('a Sidebar plugin that goes off and on again', () => {
     screen.destroy();
   });
 });
+
+// Gives the titles of the Sidebar plugins from the top to the bottom.
+const titlesOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
+  rows.flatMap((row) => /^[▼▶]\uFE0E? (?<title>[^:]+):/u.exec(row)?.groups?.['title'] ?? []);
+
+describe('the sequence of the Sidebar plugins', () => {
+  const REST = ['Context', 'Speed', 'Skills', 'Agents & shells'];
+
+  test('comes from order in cli.json, with the other Sidebar plugins at the end', async () => {
+    const fake = fakeHost({ options: { order: ['mcp', 'todo'] } });
+    const screen = await openSidebar(fake, fakeGit().git);
+    expect(titlesOf(await screen.frame())).toEqual(['MCP', 'Todo', ...REST]);
+    expect(fake.toasts).toEqual([]);
+    screen.destroy();
+  });
+
+  test('gives a warning toast for an order that is not a list', () => {
+    expect(startWith({ options: { order: 'mcp' } }).toasts).toMatchObject([
+      {
+        variant: 'warning',
+        message:
+          '"order" must be a list of Sidebar plugin ids. The Plugin ignores this value in cli.json.',
+      },
+    ]);
+  });
+
+  test('changes while opencode runs, and keeps the open lists and the fold state', async () => {
+    const fake = fakeHost({
+      skills: () => ({ [APP]: [{ id: 'plan', name: 'plan', path: `${APP}/plan/SKILL.md` }] }),
+    });
+    const screen = await openSidebar(fake, fakeGit().git);
+    const clickOn = async (text: string): Promise<void> => {
+      const rows = await screen.frame();
+      await screen.click(
+        3,
+        rows.findIndex((row) => row.includes(text)),
+      );
+    };
+    await clickOn('1 more available');
+    await clickOn('Todo:');
+    const isKept = async (): Promise<ReadonlyArray<boolean>> => {
+      const text = (await screen.frame()).join('\n');
+      return [text.includes(' plan'), /▶\uFE0E? Todo:/u.test(text)];
+    };
+    expect(await isKept()).toEqual([true, true]);
+    await fake.saveSettings({ order: ['skills', 'mcp', 'todo'] });
+    expect(titlesOf(await screen.frame())).toEqual([
+      'Skills',
+      'MCP',
+      'Todo',
+      'Context',
+      'Speed',
+      'Agents & shells',
+    ]);
+    expect(await isKept()).toEqual([true, true]);
+    // The first row has no rule above it, also after a change of the sequence.
+    const rows = await screen.frame();
+    expect(rows.filter((row) => /^─+$/u.test(row))).toHaveLength(5);
+    expect(rows[4]).toMatch(/^▼ Skills:/u);
+    await fake.saveSettings({ order: undefined });
+    expect(await isKept()).toEqual([true, true]);
+    screen.destroy();
+  });
+});

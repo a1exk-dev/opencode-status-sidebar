@@ -1,6 +1,8 @@
 import type { Host } from '../host.ts';
 import type { RawOptions } from './options.ts';
 import { groupWarnings, pluginOptions } from './options.ts';
+import type { SequenceEditor } from './sequence.ts';
+import { createSequence } from './sequence.ts';
 import type { SettingCell, SettingEditor } from './setting-cell.ts';
 import { createSettingCell } from './setting-cell.ts';
 import type { Setting, SettingValue } from './setting.ts';
@@ -8,6 +10,7 @@ import { createSettingsStore } from './settings-store.ts';
 import type { SidebarMode } from './shared-settings.ts';
 import { ENABLED, SIDEBAR, SIDEBAR_MODE } from './shared-settings.ts';
 
+export type { SequenceEditor } from './sequence.ts';
 export type { SettingEditor } from './setting-cell.ts';
 
 // The values of the own settings of a Sidebar plugin, by the name of each setting.
@@ -45,7 +48,9 @@ export type SettingsReader<Plugin> = {
 export type SettingsEditor = {
   readonly sidebar: SettingEditor;
   readonly sidebarMode: SettingEditor;
-  // All Sidebar plugins, also those that are off.
+  readonly sequence: SequenceEditor;
+  // All Sidebar plugins in their sequence, also those that are off. A read notifies a Solid reader. Each item stays the same object
+  // after a move.
   readonly plugins: ReadonlyArray<{
     readonly id: string;
     readonly title: string;
@@ -94,19 +99,43 @@ export function createSettings<Plugin extends DeclaredPlugin>({
     option: options['sidebarMode'],
     store,
   });
-  const rows = plugins.map((plugin) => ({
-    plugin,
-    enabled: pluginCell(plugin.id, 'enabled', ENABLED),
-    own: Object.entries(plugin.settings).map(([name, setting]) =>
+  const sequence = createSequence(
+    plugins.map(({ id }) => id),
+    { option: options['order'], store },
+  );
+  const rows = plugins.map((plugin) => {
+    const enabled = pluginCell(plugin.id, 'enabled', ENABLED);
+    const own = Object.entries(plugin.settings).map(([name, setting]) =>
       pluginCell(plugin.id, name, setting),
-    ),
-  }));
-  const cells = [sidebar, sidebarMode, ...rows.flatMap(({ enabled, own }) => [enabled, ...own])];
+    );
+    return {
+      plugin,
+      enabled,
+      own,
+      editors: {
+        id: plugin.id,
+        title: plugin.title,
+        enabled: enabled.editor,
+        own: own.map(({ editor }) => editor),
+      },
+    };
+  });
+  const rowsInSequence = (): typeof rows =>
+    sequence.read().flatMap((id) => rows.find(({ plugin }) => plugin.id === id) ?? []);
+  const cells = [
+    sidebar,
+    sidebarMode,
+    sequence,
+    ...rows.flatMap(({ enabled, own }) => [enabled, ...own]),
+  ];
   return {
     read: {
       sidebar: sidebar.read,
       sidebarMode: sidebarMode.read,
-      plugins: () => rows.filter(({ enabled }) => enabled.read()).map(({ plugin }) => plugin),
+      plugins: () =>
+        rowsInSequence()
+          .filter(({ enabled }) => enabled.read())
+          .map(({ plugin }) => plugin),
       own: <Values extends OwnValues>({
         id,
         settings,
@@ -123,12 +152,10 @@ export function createSettings<Plugin extends DeclaredPlugin>({
     edit: {
       sidebar: sidebar.editor,
       sidebarMode: sidebarMode.editor,
-      plugins: rows.map(({ plugin, enabled, own }) => ({
-        id: plugin.id,
-        title: plugin.title,
-        enabled: enabled.editor,
-        own: own.map(({ editor }) => editor),
-      })),
+      sequence: sequence.editor,
+      get plugins(): SettingsEditor['plugins'] {
+        return rowsInSequence().map(({ editors }) => editors);
+      },
     },
     warnings: [
       ...groupWarnings(

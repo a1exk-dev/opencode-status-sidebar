@@ -51,6 +51,7 @@ To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.jso
 | ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. It also turns off [the toasts](#the-toasts-of-the-subagents-and-shells). With `false`, the Plugin ignores `sidebarMode`. |
 | `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                                    |
+| `order`       | A list of Sidebar plugin ids      | Gives [the sequence of the Sidebar plugins](#the-sequence-of-the-sidebar-plugins).                                                                                                                                                                                                                                                        |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -63,6 +64,28 @@ This example for `cli.json` keeps the opencode sidebar items and the opencode di
   ]
 }
 ```
+
+#### The sequence of the Sidebar plugins
+
+The option `order` is a list of Sidebar plugin ids, from the top to the bottom. The ids are `context`, `speed`, `todo`, `skills`, `mcp`, and `agents`. This is also the default sequence. The id `agents` is for `Agents & shells`.
+
+This example shows `MCP`, then `Todo`, then the other Sidebar plugins in the default sequence:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": { "order": ["mcp", "todo"] }
+    }
+  ]
+}
+```
+
+- A Sidebar plugin that `order` does not name goes to the end.
+- A Sidebar plugin that is off keeps its position.
+- The Plugin ignores unknown and repeated ids.
+- A saved sequence replaces the full `order`. The Plugin does not mix the 2 sequences.
 
 #### Options of one Sidebar plugin
 

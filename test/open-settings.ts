@@ -23,7 +23,9 @@ export const mcp = {
   },
 };
 
-type OpenedSettings = Settings<typeof todo | typeof mcp> & {
+type FakePlugin = typeof todo | typeof mcp;
+
+type OpenedSettings = Settings<FakePlugin> & {
   // The content of the store.
   readonly saved: () => object;
   readonly toasts: ReadonlyArray<ToastOptions>;
@@ -33,17 +35,20 @@ type OpenedSettings = Settings<typeof todo | typeof mcp> & {
 export function openSettings({
   options = {},
   saved = {},
+  plugins = [todo, mcp],
   write,
 }: {
   readonly options?: RawOptions;
   readonly saved?: RawOptions;
+  // The Sidebar plugins in the default sequence.
+  readonly plugins?: ReadonlyArray<FakePlugin>;
   readonly write?: Write;
 } = {}): OpenedSettings {
   const stored: Stored = new Map([['settings', saved]]);
   const { toast, toasts } = fakeToast();
   const settings = createSettings({
     options,
-    plugins: [todo, mcp],
+    plugins,
     storage: fakeStorage(stored, write),
     toast,
   });
