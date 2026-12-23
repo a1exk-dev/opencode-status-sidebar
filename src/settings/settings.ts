@@ -1,0 +1,141 @@
+import type { Host } from '../host.ts';
+import type { RawOptions } from './options.ts';
+import { groupWarnings, pluginOptions } from './options.ts';
+import type { SettingCell, SettingEditor } from './setting-cell.ts';
+import { createSettingCell } from './setting-cell.ts';
+import type { Setting, SettingValue } from './setting.ts';
+import { createSettingsStore } from './settings-store.ts';
+import type { SidebarMode } from './shared-settings.ts';
+import { ENABLED, SIDEBAR, SIDEBAR_MODE } from './shared-settings.ts';
+
+export type { SettingEditor } from './setting-cell.ts';
+
+// The values of the own settings of a Sidebar plugin, by the name of each setting.
+export type OwnValues = Readonly<Record<string, SettingValue>>;
+
+// The declaration of the own settings. The name of each setting is also its name in `cli.json`.
+export type OwnSettings<Values extends OwnValues = OwnValues> = {
+  readonly [Name in keyof Values]: Setting<Values[Name]>;
+};
+
+// A function for each own setting. It gives the current value and notifies a Solid reader.
+export type OwnReaders<Values extends OwnValues> = {
+  readonly [Name in keyof Values]: () => Values[Name];
+};
+
+// The part of a Sidebar plugin that needs no session.
+type DeclaredPlugin<Values extends OwnValues = OwnValues> = {
+  readonly id: string;
+  readonly title: string;
+  readonly settings: OwnSettings<Values>;
+};
+
+// The current values. Each function notifies a Solid reader.
+export type SettingsReader<Plugin> = {
+  readonly sidebar: () => boolean;
+  readonly sidebarMode: () => SidebarMode;
+  // The Sidebar plugins that are on, from the top to the bottom.
+  readonly plugins: () => ReadonlyArray<Plugin>;
+  readonly own: <Values extends OwnValues>(
+    plugin: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>,
+  ) => OwnReaders<Values>;
+};
+
+// The only interface that changes a setting. It is for the settings view.
+export type SettingsEditor = {
+  readonly sidebar: SettingEditor;
+  readonly sidebarMode: SettingEditor;
+  // All Sidebar plugins, also those that are off.
+  readonly plugins: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly enabled: SettingEditor;
+    readonly own: ReadonlyArray<SettingEditor>;
+  }>;
+};
+
+export type Settings<Plugin> = {
+  readonly read: SettingsReader<Plugin>;
+  readonly edit: SettingsEditor;
+  // A warning for each incorrect option in `cli.json`.
+  readonly warnings: ReadonlyArray<string>;
+};
+
+// `plugins` are the Sidebar plugins in the default sequence.
+export function createSettings<Plugin extends DeclaredPlugin>({
+  options,
+  plugins,
+  storage,
+  toast,
+}: {
+  readonly options: RawOptions;
+  readonly plugins: ReadonlyArray<Plugin>;
+  readonly storage: Host['storage'];
+  readonly toast: Host['ui']['toast'];
+}): Settings<Plugin> {
+  const store = createSettingsStore(storage, toast);
+  const pluginCell = <Value extends SettingValue>(
+    id: string,
+    name: string,
+    setting: Setting<Value>,
+  ): SettingCell<Value> =>
+    createSettingCell(setting, {
+      name: `plugins.${id}.${name}`,
+      option: pluginOptions(options, id)[name],
+      store,
+    });
+  const sidebar = createSettingCell(SIDEBAR, {
+    name: 'sidebar',
+    option: options['sidebar'],
+    store,
+  });
+  const sidebarMode = createSettingCell(SIDEBAR_MODE, {
+    name: 'sidebarMode',
+    option: options['sidebarMode'],
+    store,
+  });
+  const rows = plugins.map((plugin) => ({
+    plugin,
+    enabled: pluginCell(plugin.id, 'enabled', ENABLED),
+    own: Object.entries(plugin.settings).map(([name, setting]) =>
+      pluginCell(plugin.id, name, setting),
+    ),
+  }));
+  const cells = [sidebar, sidebarMode, ...rows.flatMap(({ enabled, own }) => [enabled, ...own])];
+  return {
+    read: {
+      sidebar: sidebar.read,
+      sidebarMode: sidebarMode.read,
+      plugins: () => rows.filter(({ enabled }) => enabled.read()).map(({ plugin }) => plugin),
+      own: <Values extends OwnValues>({
+        id,
+        settings,
+      }: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>): OwnReaders<Values> => {
+        const readers: { [Name in keyof Values]?: () => Values[Name] } = {};
+        for (const name in settings) {
+          readers[name] = pluginCell(id, name, settings[name]).read;
+        }
+        // The loop adds a function for each name of `settings`.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        return readers as OwnReaders<Values>;
+      },
+    },
+    edit: {
+      sidebar: sidebar.editor,
+      sidebarMode: sidebarMode.editor,
+      plugins: rows.map(({ plugin, enabled, own }) => ({
+        id: plugin.id,
+        title: plugin.title,
+        enabled: enabled.editor,
+        own: own.map(({ editor }) => editor),
+      })),
+    },
+    warnings: [
+      ...groupWarnings(
+        options,
+        plugins.map(({ id }) => id),
+      ),
+      ...cells.flatMap(({ warning }) => warning ?? []),
+    ],
+  };
+}

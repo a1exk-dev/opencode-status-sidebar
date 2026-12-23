@@ -14,6 +14,7 @@ import type { Host, Location } from '../host.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
 import type { BuiltinInput, BuiltinPlugin } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
+import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
 import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
@@ -28,8 +29,7 @@ export function SessionSidebar(props: {
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
-  // The Sidebar plugins from the top to the bottom. It notifies a Solid reader.
-  readonly plugins: () => ReadonlyArray<BuiltinPlugin>;
+  readonly settings: Pick<SettingsReader<BuiltinPlugin>, 'plugins' | 'own'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -84,10 +84,10 @@ export function SessionSidebar(props: {
     ),
   };
   const plugins = createMemo(() =>
-    props.plugins().map(({ id, title, create }): SidebarPlugin => ({
+    props.settings.plugins().map(({ id, title, create }): SidebarPlugin => ({
       id,
       title,
-      create: () => create(input),
+      create: () => create(input, props.settings.own),
     })),
   );
   return (

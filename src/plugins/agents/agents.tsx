@@ -5,7 +5,7 @@ import type { SessionData } from '../../session-data.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
-import type { SidebarPlugin } from '../plugin.ts';
+import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import { countedSubagents, revertedSubagents } from './counted-subagents.ts';
 import { WorkTally } from './title-row.tsx';
@@ -50,12 +50,13 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 }
 
 // The running subagents, the background shells, and the ended subagents of the session.
-export const agentsPlugin: SidebarPlugin<{
+export const agentsPlugin: BuiltinSidebarPlugin<{
   readonly session: SessionData;
   readonly controls: WorkControls;
 }> = {
   id: 'agents',
   title: 'Agents & shells',
+  settings: {},
   create: ({ session, controls }) => {
     session.ask('olderMessages');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an

@@ -1,4 +1,5 @@
 import type { JSX } from '@opentui/solid';
+import type { OwnReaders, OwnSettings, OwnValues } from '../settings/settings.ts';
 
 // The content of a Sidebar plugin. The Sidebar calls each function inside the error boundary of the Sidebar plugin.
 export type SidebarPluginContent = {
@@ -19,4 +20,14 @@ export type SidebarPlugin<Input = void> = {
   // The Sidebar calls it 1 time when it adds the Sidebar plugin, inside the error boundary. The Solid owner ends when the
   // Sidebar plugin goes away, and not at a fold. The Sidebar plugin asks for its session data here.
   readonly create: (input: Input) => SidebarPluginContent;
+};
+
+// A Sidebar plugin with a declaration of its own settings. `Values` gives the type of each setting, for example
+// `{ rowLimit: number }`. `create` gets a function for each of them. The settings module adds the settings that all Sidebar
+// plugins have, for example `enabled`.
+export type BuiltinSidebarPlugin<
+  Input,
+  Values extends OwnValues = Readonly<Record<never, never>>,
+> = SidebarPlugin<Input & { readonly settings: OwnReaders<Values> }> & {
+  readonly settings: OwnSettings<Values>;
 };

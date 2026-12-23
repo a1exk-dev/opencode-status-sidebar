@@ -86,9 +86,9 @@ type DrawOptions = {
   readonly width?: number;
 };
 
-// Draws the Sidebar with stub Sidebar plugins and with a path that fits 1 row.
+// Draws the Sidebar with stub Sidebar plugins, which can be a list that changes, and with a path that fits 1 row.
 export async function drawSidebar(
-  plugins: ReadonlyArray<StubPlugin>,
+  plugins: ReadonlyArray<StubPlugin> | (() => ReadonlyArray<StubPlugin>),
   {
     folded = () => ({}),
     onToggle = () => undefined,
@@ -96,14 +96,15 @@ export async function drawSidebar(
     width = 30,
   }: DrawOptions = {},
 ): Promise<Draw> {
-  const drawn = plugins.map(fromStub);
+  const drawn = (): ReadonlyArray<SidebarPlugin> =>
+    (typeof plugins === 'function' ? plugins() : plugins).map(fromStub);
   const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
       <Sidebar
         path="~"
         git={undefined}
-        plugins={drawn}
+        plugins={drawn()}
         folded={folded}
         onToggle={onToggle}
         theme={theme}

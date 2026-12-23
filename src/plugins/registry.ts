@@ -1,9 +1,10 @@
 import type { SessionData } from '../session-data.ts';
+import type { OwnSettings, OwnValues, SettingsReader } from '../settings/settings.ts';
 import type { WorkControls } from '../work-controls.ts';
 import { agentsPlugin } from './agents/agents.tsx';
 import { contextPlugin } from './context/context.tsx';
 import { mcpPlugin } from './mcp/mcp.tsx';
-import type { SidebarPlugin } from './plugin.ts';
+import type { BuiltinSidebarPlugin, SidebarPluginContent } from './plugin.ts';
 import { skillsPlugin } from './skills/skills.tsx';
 import { speedPlugin } from './speed/speed.tsx';
 import { todoPlugin } from './todo/todo.tsx';
@@ -15,14 +16,32 @@ export type BuiltinInput = {
   readonly controls: WorkControls;
 };
 
-export type BuiltinPlugin = SidebarPlugin<BuiltinInput>;
+// A Built-in Sidebar plugin with own settings of any type. `own` gives the functions of its settings.
+export type BuiltinPlugin = {
+  readonly id: string;
+  readonly title: string;
+  readonly settings: OwnSettings;
+  readonly create: (
+    input: BuiltinInput,
+    own: SettingsReader<BuiltinPlugin>['own'],
+  ) => SidebarPluginContent;
+};
+
+const builtin = <Values extends OwnValues>(
+  plugin: BuiltinSidebarPlugin<BuiltinInput, Values>,
+): BuiltinPlugin => ({
+  id: plugin.id,
+  title: plugin.title,
+  settings: plugin.settings,
+  create: (input, own) => plugin.create({ ...input, settings: own(plugin) }),
+});
 
 // The Built-in Sidebar plugins in the default sequence.
 export const builtinPlugins: ReadonlyArray<BuiltinPlugin> = [
-  contextPlugin,
-  speedPlugin,
-  todoPlugin,
-  skillsPlugin,
-  mcpPlugin,
-  agentsPlugin,
+  builtin(contextPlugin),
+  builtin(speedPlugin),
+  builtin(todoPlugin),
+  builtin(skillsPlugin),
+  builtin(mcpPlugin),
+  builtin(agentsPlugin),
 ];

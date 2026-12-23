@@ -15,6 +15,7 @@ vi.mock('../src/plugins/registry.ts', () => ({
     {
       id: 'todo',
       title: 'Todo',
+      settings: {},
       create: () => ({ render: (): JSX.Element => <Mark mark="in-progress" /> }),
     },
   ],

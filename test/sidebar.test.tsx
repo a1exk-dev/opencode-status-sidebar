@@ -173,4 +173,32 @@ describe('Sidebar', () => {
     expect(await d.frame()).toEqual(['▶\uFE0E Todo:']);
     d.destroy();
   });
+
+  test('keeps the open list of each Sidebar plugin when the sequence changes', async () => {
+    const list: StubPlugin = {
+      id: 'todo',
+      title: 'Todo',
+      render: (): JSX.Element => {
+        const [open, setOpen] = createSignal(false);
+        return <text onMouseDown={() => setOpen(true)}>{open() ? 'open' : 'closed'}</text>;
+      },
+    };
+    const other: StubPlugin = { id: 'mcp', title: 'MCP', render: body('server row') };
+    const [plugins, setPlugins] = createSignal([list, other]);
+    const d = await drawSidebar(plugins);
+    expect((await d.frame())[2]).toBe('  closed');
+    await d.click(3, 2);
+    setPlugins([other, list]);
+    expect(await d.frame()).toEqual([
+      '▼ MCP:',
+      '',
+      '  server row',
+      '',
+      '──────────────────────────────',
+      '▼ Todo:',
+      '',
+      '  open',
+    ]);
+    d.destroy();
+  });
 });

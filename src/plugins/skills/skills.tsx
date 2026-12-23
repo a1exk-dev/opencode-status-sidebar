@@ -6,7 +6,7 @@ import { LongList } from '../../parts/long-list.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import { createCountedList } from '../counted-sessions.ts';
-import type { SidebarPlugin } from '../plugin.ts';
+import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { DescribedSkill } from './described-skill.tsx';
 import type { ListedSkill, ShownSkill, SkillList } from './skill-list.ts';
 import { readSkillList } from './skill-list.ts';
@@ -17,9 +17,10 @@ const createSkillList = (session: SessionData): (() => SkillList) =>
   createCountedList(session, readSkillList);
 
 // The skills that the session and its subagents used, and the source of each skill.
-export const skillsPlugin: SidebarPlugin<{ readonly session: SessionData }> = {
+export const skillsPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
   id: 'skills',
   title: 'Skills',
+  settings: {},
   create: ({ session }) => {
     session.ask('olderMessages', 'skills', 'folders');
     return {

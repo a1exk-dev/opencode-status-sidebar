@@ -64,6 +64,37 @@ This example for `cli.json` keeps the opencode sidebar items and the opencode di
 }
 ```
 
+#### Options of one Sidebar plugin
+
+The option `plugins` has a group for each Sidebar plugin. The name of the group is the id of the Sidebar plugin: `context`, `speed`, `todo`, `skills`, `mcp`, or `agents`. The id `agents` is for `Agents & shells`. This example turns `Speed` off:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": { "plugins": { "speed": { "enabled": false } } }
+    }
+  ]
+}
+```
+
+Each group can have these options:
+
+- `enabled`: `true` (default) or `false`. `false` removes the title row and the body of the Sidebar plugin. The Plugin then also stops the requests that only this Sidebar plugin needs. With all Sidebar plugins off, the Sidebar shows only the Header and the versions footer.
+
+#### Which value wins
+
+The Plugin can also save the value of a setting in a file of opencode. It never writes `cli.json`. For each setting, the Plugin uses the first correct value of this list:
+
+1. The saved value
+2. The value in `cli.json`
+3. The default
+
+The saved values apply to all projects. A change of a saved value applies at once, with no restart of opencode.
+
+An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. The Plugin ignores the names that it does not know.
+
 ### Sidebar plugins
 
 A left click on the title row of a Sidebar plugin folds or expands it.

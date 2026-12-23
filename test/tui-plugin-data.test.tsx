@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { SessionMessage } from '../src/host.ts';
-import type { BuiltinPlugin } from '../src/plugins/registry.ts';
+import type { RawOptions } from '../src/settings/options.ts';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
@@ -9,32 +9,14 @@ import { callReply, skillCall, subagentCall, user } from './messages.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { openSidebar } from './open-sidebar.tsx';
 
-// The registry gives a constant list. The tests replace the list with one that changes, as a change of the settings does.
-const registry = vi.hoisted(() => ({
-  read: undefined as
-    | ((all: ReadonlyArray<BuiltinPlugin>) => ReadonlyArray<BuiltinPlugin>)
-    | undefined,
-}));
-vi.mock('../src/plugins/registry.ts', async (importOriginal) => {
-  const { builtinPlugins } = await importOriginal<{
-    readonly builtinPlugins: ReadonlyArray<BuiltinPlugin>;
-  }>();
-  return {
-    get builtinPlugins(): ReadonlyArray<BuiltinPlugin> {
-      return registry.read?.(builtinPlugins) ?? builtinPlugins;
-    },
-  };
-});
-
 const APP = '/srv/app';
 const ALL = ['context', 'speed', 'todo', 'skills', 'mcp', 'agents'];
 
-const [shownIDs, setShownIDs] = createSignal<ReadonlyArray<string>>(ALL);
-
-beforeEach(() => {
-  setShownIDs(ALL);
-  registry.read = (all) => shownIDs().flatMap((id) => all.filter((plugin) => plugin.id === id));
-});
+// Gives the saved settings that show only the Sidebar plugins `ids`.
+const showing = (ids: ReadonlyArray<string>): RawOptions =>
+  Object.fromEntries(
+    ALL.map((id) => [`plugins.${id}.enabled`, ids.includes(id) ? undefined : false]),
+  );
 
 type Messages = ReadonlyArray<SessionMessage>;
 
@@ -49,6 +31,8 @@ type Opened = {
   readonly fake: ReturnType<typeof fakeHost>;
   // The name of each request that the host got after the last call.
   readonly sent: () => Promise<ReadonlyArray<string>>;
+  // Turns the Sidebar plugins `ids` on and the other ones off.
+  readonly show: (ids: ReadonlyArray<string>) => Promise<void>;
 };
 
 // Draws the Sidebar with the Sidebar plugins `ids`.
@@ -57,7 +41,6 @@ async function open(
   input: Parameters<typeof fakeHost>[0] = {},
   sessionID = (): string => 'ses_1',
 ): Promise<Opened> {
-  setShownIDs(ids);
   let names: Array<string> = [];
   const answer =
     <Value,>(name: string, value: Value) =>
@@ -66,6 +49,7 @@ async function open(
       return Promise.resolve(value);
     };
   const fake = fakeHost({
+    settings: showing(ids),
     sessions: () => ({ ses_1: APP, ses_2: '/srv/site' }),
     loadMessages: answer('messages', { data: [], cursor: {} }),
     syncModels: answer('models', undefined),
@@ -81,6 +65,9 @@ async function open(
   return {
     screen,
     fake,
+    show: async (shown) => {
+      await fake.saveSettings(showing(shown));
+    },
     sent: async () => {
       await screen.frame();
       const result = names.toSorted();
@@ -112,15 +99,15 @@ describe('the requests of the Sidebar plugins', () => {
 
   test('stop when the Sidebar plugin goes away, and those of the other Sidebar plugins continue', async () => {
     const [sessionID, setSessionID] = createSignal('ses_1');
-    const { screen, fake, sent } = await open(['todo', 'skills', 'mcp'], {}, sessionID);
+    const { screen, fake, sent, show } = await open(['todo', 'skills', 'mcp'], {}, sessionID);
     await sent();
-    setShownIDs(['skills']);
+    await show(['skills']);
     expect(await sent()).toEqual([]);
     fake.emit('config.updated', APP);
     expect(await sent()).toEqual(['folders']);
     setSessionID('ses_2');
     expect(await sent()).toEqual(['folders', 'messages', 'skills']);
-    setShownIDs([]);
+    await show([]);
     fake.emit('config.updated', APP);
     setSessionID('ses_1');
     expect(await sent()).toEqual([]);
@@ -128,9 +115,9 @@ describe('the requests of the Sidebar plugins', () => {
   });
 
   test('start when the Sidebar plugin comes later, with no second request for the data of a different one', async () => {
-    const { screen, sent } = await open(['skills']);
+    const { screen, sent, show } = await open(['skills']);
     await sent();
-    setShownIDs(['skills', 'mcp']);
+    await show(['skills', 'mcp']);
     expect(await sent()).toEqual(['config', 'servers', 'toolCounts']);
     screen.destroy();
   });
@@ -140,7 +127,7 @@ describe('the older messages', () => {
   test('load while 1 Sidebar plugin needs the full history, and stop after it goes away', async () => {
     const requests = heldBackRequests();
     const all = history(900);
-    const { screen } = await open(['speed', 'skills', 'mcp'], {
+    const { screen, show } = await open(['speed', 'skills', 'mcp'], {
       loadMessages: requests.loadMessages,
       messages: () => ({ ses_1: all.slice(-20) }),
     });
@@ -151,11 +138,11 @@ describe('the older messages', () => {
     };
     await screen.frame();
     expect(await answer(0)).toBe(2);
-    setShownIDs(['speed', 'skills']);
+    await show(['speed', 'skills']);
     expect(await answer(1)).toBe(3);
-    setShownIDs(['speed']);
+    await show(['speed']);
     expect(await answer(2)).toBe(3);
-    setShownIDs(['speed', 'mcp']);
+    await show(['speed', 'mcp']);
     await screen.frame();
     expect(requests.inputs).toHaveLength(4);
     screen.destroy();
@@ -165,7 +152,7 @@ describe('the older messages', () => {
     const requests = heldBackRequests();
     const all = [callReply('msg_first', skillCall('docs')), ...history(700)];
     const [held, setHeld] = createSignal(all.slice(0, 50));
-    const { screen } = await open(['skills'], {
+    const { screen, show } = await open(['skills'], {
       loadMessages: requests.loadMessages,
       messages: () => ({ ses_1: held() }),
     });
@@ -173,18 +160,18 @@ describe('the older messages', () => {
     requests.answer(0, held());
     await screen.frame();
     // The new messages arrive while no Sidebar plugin needs them.
-    setShownIDs([]);
+    await show([]);
     await screen.frame();
     setHeld(all.slice(-20));
-    setShownIDs(['skills']);
+    await show(['skills']);
     await screen.frame();
     expect(requests.inputs).toHaveLength(2);
-    setShownIDs([]);
+    await show([]);
     await screen.frame();
     requests.answer(1, all);
     await screen.frame();
     expect(requests.inputs).toHaveLength(2);
-    setShownIDs(['skills']);
+    await show(['skills']);
     for (const index of [2, 3, 4, 5]) {
       await screen.frame();
       requests.answer(index, all);
@@ -201,7 +188,7 @@ describe('the messages of a subagent', () => {
   test('load 1 time when a Sidebar plugin goes away during the request and a different one needs them', async () => {
     const requests = heldBackRequests();
     const main = [start('ses_a')];
-    const { screen } = await open(['skills', 'mcp'], {
+    const { screen, show } = await open(['skills', 'mcp'], {
       loadMessages: requests.loadMessages,
       messages: () => ({ ses_1: main }),
       statuses: running,
@@ -209,7 +196,7 @@ describe('the messages of a subagent', () => {
     await screen.frame();
     requests.answer(0, main);
     await screen.frame();
-    setShownIDs(['skills']);
+    await show(['skills']);
     await screen.frame();
     requests.answer(1, [callReply('msg_a', skillCall('docs'))]);
     expect((await screen.frame()).join('\n')).toContain('docs');
@@ -220,7 +207,7 @@ describe('the messages of a subagent', () => {
   test('load again after a new call when the Sidebar plugin that came last went away', async () => {
     const requests = heldBackRequests();
     const [main, setMain] = createSignal<Messages>([start('ses_a')]);
-    const { screen } = await open(['skills', 'mcp'], {
+    const { screen, show } = await open(['skills', 'mcp'], {
       loadMessages: requests.loadMessages,
       messages: () => ({ ses_1: main() }),
     });
@@ -229,7 +216,7 @@ describe('the messages of a subagent', () => {
     await screen.frame();
     requests.answer(1, [user('msg_a')]);
     await screen.frame();
-    setShownIDs(['skills']);
+    await show(['skills']);
     await screen.frame();
     setMain([...main(), callReply('msg_again', subagentCall('ses_a', 'explore', 'completed', 9))]);
     await screen.frame();
@@ -241,7 +228,7 @@ describe('the messages of a subagent', () => {
 
 test('Agents & shells asks for no more sessions of its subagents after it goes away', async () => {
   const asked: Array<{ readonly id: string } & PromiseWithResolvers<void>> = [];
-  const { screen } = await open(['agents'], {
+  const { screen, show } = await open(['agents'], {
     messages: () => ({ ses_1: [start('ses_a'), start('ses_b')] }),
     syncSession: (id) => {
       const request = { id, ...Promise.withResolvers<void>() };
@@ -254,34 +241,11 @@ test('Agents & shells asks for no more sessions of its subagents after it goes a
     return asked.map(({ id }) => id);
   };
   expect(await ids()).toEqual(['ses_a']);
-  setShownIDs([]);
+  await show([]);
   await screen.frame();
   asked[0]?.resolve();
   expect(await ids()).toEqual(['ses_a']);
-  setShownIDs(['agents']);
+  await show(['agents']);
   expect(await ids()).toEqual(['ses_a', 'ses_b']);
-  screen.destroy();
-});
-
-test('a new sequence keeps the open list of each Sidebar plugin', async () => {
-  const { screen } = await open(['skills', 'todo'], {
-    skills: () => ({ [APP]: [{ id: 'plan', name: 'plan', path: `${APP}/plan/SKILL.md` }] }),
-  });
-  const rows = await screen.frame();
-  await screen.click(
-    8,
-    rows.findIndex((row) => row.includes('1 more available')),
-  );
-  const own = async (): Promise<ReadonlyArray<string>> => {
-    const all = await screen.frame();
-    const top = all.findIndex((row) => row.startsWith('▼ Skills:'));
-    return all.slice(top, top + 6);
-  };
-  const before = await own();
-  expect(before.at(-1)).toContain('plan');
-  setShownIDs(['todo', 'skills']);
-  expect(await own()).toEqual(before);
-  const titles = (await screen.frame()).filter((row) => /^(▼|─)/u.test(row));
-  expect(titles.map((row) => row.slice(0, 7))).toEqual(['▼ Todo:', '───────', '▼ Skill']);
   screen.destroy();
 });

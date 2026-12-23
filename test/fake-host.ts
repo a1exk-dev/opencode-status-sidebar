@@ -16,8 +16,8 @@ import type {
   StreamEvent,
   WorkHostEvent,
 } from '../src/host.ts';
-import type { RawOptions } from '../src/options.ts';
 import type { FoldersAnswer, TodowriteAnswer, ToolCountsAnswer } from '../src/rpc.ts';
+import type { RawOptions } from '../src/settings/options.ts';
 import plugin from '../src/tui.tsx';
 import type { FakeDialogs } from './fake-dialog.tsx';
 import { fakeDialogs } from './fake-dialog.tsx';
@@ -38,6 +38,8 @@ export type FakeJob = Job;
 
 type FakeHostInput = {
   readonly options?: RawOptions;
+  // The saved settings by their flat names, for example `plugins.mcp.enabled`.
+  readonly settings?: RawOptions;
   // The reachable commands of opencode.
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
@@ -145,6 +147,7 @@ export const shellNotFound = ({ id }: { readonly id: string }): Promise<never> =
 // A small fake of the Plugin Context. It records what the Plugin gives to the host.
 export function fakeHost({
   options = {},
+  settings = {},
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
   tree = () => ({}),
@@ -179,6 +182,8 @@ export function fakeHost({
   draws: (claim: Claim) => boolean;
   toasts: Array<ToastOptions>;
   dialogs: FakeDialogs;
+  // Saves settings, as the settings view does. `undefined` deletes a saved value.
+  saveSettings: (changes: RawOptions) => Promise<void>;
   // Each page that the Plugin opened.
   opened: Array<Parameters<Host['ui']['router']['navigate']>[0]>;
   // The number of event handlers that the Plugin did not release.
@@ -199,7 +204,10 @@ export function fakeHost({
   const [drawn, setDrawn] = createSignal<ReadonlyArray<Claim>>([]);
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
-  const storage = fakeStorage();
+  const storage = fakeStorage(new Map([['settings', settings]]));
+  const [, writeSettings] = storage.store<Record<string, RawOptions[string]>>('settings', {
+    initial: {},
+  });
   const dialogs = fakeDialogs();
   const opened: ReturnType<typeof fakeHost>['opened'] = [];
   const rootOf = (sessionID: string): string => {
@@ -344,6 +352,17 @@ export function fakeHost({
     draws: (claim) => drawn().includes(claim),
     toasts,
     dialogs,
+    saveSettings: async (changes) => {
+      await writeSettings((draft) => {
+        for (const [name, value] of Object.entries(changes)) {
+          if (value === undefined) {
+            delete draft[name];
+          } else {
+            draft[name] = value;
+          }
+        }
+      });
+    },
     opened,
     handlerCount: () => listeners.size,
     emit: (type, directory) => {

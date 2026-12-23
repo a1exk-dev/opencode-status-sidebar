@@ -3,10 +3,11 @@ import { foldState } from '../src/sidebar/fold-state.ts';
 import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
 
 describe('foldState', () => {
-  test('gives the new fold state of a Sidebar plugin after a toggle', () => {
+  test('gives the new fold state of a Sidebar plugin after a toggle', async () => {
     const { toast } = fakeToast();
     const state = foldState(fakeStorage(), toast);
     state.toggle('todo', true);
+    await settleWrites();
     expect(state.folded()).toEqual({ todo: true });
   });
 
