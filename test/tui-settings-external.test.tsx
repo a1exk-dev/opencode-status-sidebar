@@ -99,14 +99,14 @@ describe('an open settings view', () => {
     expect(await view.selectedRow()).toBe('Agents & shells');
   });
 
-  test('selects a row on the screen when the entry of the selected row goes away', async () => {
+  test('selects the first row when the entry of the selected row goes away', async () => {
     const remove = addEntry(weather());
     const view = await opened(LAST_KEYS, {}, { width: 50, height: 18 });
     remove();
-    expect(await view.selectedRow()).toBeDefined();
+    expect(await view.selectedRow()).toBe('Context');
     await view.press('up');
     await view.press('down');
-    expect(await view.selectedRow()).toBeDefined();
+    expect(await view.selectedRow()).toBe('Context');
   });
 
   test('goes back to the level Plugins when the entry of the open level goes away', async () => {

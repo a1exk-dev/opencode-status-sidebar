@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createMemo } from 'solid-js';
+import { isExternalID } from '../external/external-id.ts';
+import { createMoveHistory } from './move-history.ts';
 import type { Json } from './options.ts';
 import type { SavedValue, SavedValueEditor } from './saved-value.ts';
 import { createSavedValue } from './saved-value.ts';
@@ -41,12 +43,20 @@ export function createSequence(
 ): Sequence {
   // The default sequence of each id that arrived after the start, also of those that went away.
   const arrived = createMemo<Ids>((before) => withAbsent(present(), before), []);
+  const withArrived = (list: Ids): Ids => complete(list, arrived());
   // `base` is the list of `cli.json`, or an empty list.
   const isBase = (list: Ids, base: Ids): boolean => {
-    const known = complete(base, arrived());
+    const known = withArrived(base);
     const unknown = list.filter((id) => !known.includes(id));
-    // Nothing tells the default sequence of 2 ids that did not arrive. The user can have moved them, so the list stays.
-    return unknown.length < 2 && isDeepStrictEqual(list, [...known, ...unknown]);
+    const all = [...known, ...unknown];
+    // The External Sidebar plugins that `base` does not name go to the end in the sequence of their arrival. An absent one thus
+    // has a known default position only when no different one is there.
+    const atEnd = all.filter((id) => isExternalID(id) && !base.includes(id));
+    // An unknown Built-in Sidebar plugin comes from a newer version, and this version does not know its default position.
+    const isDefaultKnown =
+      unknown.length === 0 || (unknown.every(isExternalID) && atEnd.length === 1);
+    // The user can have made a sequence that nothing here can compare, so the list then stays.
+    return isDefaultKnown && isDeepStrictEqual(list, all);
   };
   const { read, change, editor, warning } = createSavedValue<Ids>({
     name: 'order',
@@ -61,23 +71,7 @@ export function createSequence(
     const ids = present();
     return complete(list, ids).filter((id) => ids.includes(id));
   };
-  // The moves of this start that a move back can undo, from the oldest to the newest.
-  const moves: Array<{ readonly before: Ids; readonly after: Ids }> = [];
-  // Records the move from `before` to `after` and gives the new list. A move past an absent id and a move back put that id on a
-  // different side. Thus a move back gives the list before the move.
-  const undoOrRecord = (before: Ids, after: Ids): Ids => {
-    const last = moves.pop();
-    if (last !== undefined && isDeepStrictEqual(last.after, before)) {
-      if (isDeepStrictEqual(presentIn(last.before), presentIn(after))) {
-        return last.before;
-      }
-      moves.push(last);
-    } else {
-      moves.length = 0;
-    }
-    moves.push({ before, after });
-    return after;
-  };
+  const history = createMoveHistory({ presentIn, withArrived });
   return {
     read: () => presentIn(read()),
     editor: {
@@ -96,10 +90,10 @@ export function createSequence(
           if (from === -1 || next === undefined) {
             return undefined;
           }
-          const all = complete(list, arrived());
+          const all = withArrived(list);
           const others = all.filter((item) => item !== id);
           const to = others.indexOf(next) + (direction === 1 ? 1 : 0);
-          return undoOrRecord(all, others.toSpliced(to, 0, id));
+          return history.undoOrRecord(all, others.toSpliced(to, 0, id));
         });
       },
     },
