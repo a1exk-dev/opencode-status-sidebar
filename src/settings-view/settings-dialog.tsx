@@ -1,4 +1,5 @@
 import type { JSX } from '@opentui/solid';
+import { For, Show } from 'solid-js';
 import type { Host } from '../host.ts';
 import { useReleaseClick } from '../parts/release-click.ts';
 import { Rule } from '../parts/rule.tsx';
@@ -6,31 +7,49 @@ import type { SettingsEditor } from '../settings/settings.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { Cell } from './cell.tsx';
 import { LevelView } from './level-view.tsx';
+import type { LevelState } from './open-levels.ts';
+import { createOpenLevels } from './open-levels.ts';
 import { topLevel } from './top-level.ts';
 
 const PADDING = 2;
 
-// The title row and the current level.
+// The title row with the names of the open levels, and the current level.
 export function SettingsDialog(props: {
   readonly keymap: Pick<Host['keymap'], 'layer'>;
   readonly theme: SidebarTheme;
   readonly edit: SettingsEditor;
   readonly onClose: () => void;
 }): JSX.Element {
-  const level = topLevel(props.edit);
+  const levels = createOpenLevels((open) => topLevel(props.edit, open));
   const close = useReleaseClick(() => {
     props.onClose();
   });
   return (
     <box paddingLeft={PADDING} paddingRight={PADDING} paddingBottom={1} gap={1}>
       <box flexDirection="row" flexShrink={0} justifyContent="space-between">
-        <Cell text="Status sidebar settings" color={props.theme.text.base} bold />
-        <box flexShrink={0} {...close}>
+        {/* On a narrow screen, the row cuts the names and not `esc`. */}
+        <box flexDirection="row" flexShrink={1} overflow="hidden">
+          <For each={levels.all()}>
+            {({ level }, index): JSX.Element => (
+              <>
+                <Show when={index() > 0}>
+                  <Cell text=" › " color={props.theme.text.muted} />
+                </Show>
+                <Cell text={level.title} color={props.theme.text.base} bold />
+              </>
+            )}
+          </For>
+        </box>
+        <box flexShrink={0} paddingLeft={1} {...close}>
           <Cell text="esc" color={props.theme.text.muted} />
         </box>
       </box>
       <Rule glyph="═" color={props.theme.text.faint} />
-      <LevelView level={level} keymap={props.keymap} theme={props.theme} />
+      <Show when={levels.current()} keyed>
+        {(state: LevelState): JSX.Element => (
+          <LevelView state={state} keymap={props.keymap} theme={props.theme} onBack={levels.back} />
+        )}
+      </Show>
     </box>
   );
 }

@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The icons of the subagents and of the shells also look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The icons of the subagents and of the shells also look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect. The eye in the settings view also looks incorrect.
 
 ## Install
 
@@ -136,7 +136,7 @@ An incorrect option in `cli.json` gives a warning toast when the Plugin starts, 
 
 ### Settings view
 
-The settings view is a dialog in which you change the settings while opencode runs. It shows the settings `Sidebar` and `Sidebar mode`, which are the options `sidebar` and `sidebarMode`. Each change applies at once, and the Plugin saves it at once. You see the change in the Sidebar behind the dialog.
+The settings view is a dialog in which you change the settings while opencode runs. It shows [the settings on 3 levels](#the-levels-of-the-settings-view). Each change applies at once, and the Plugin saves it at once. You see the change in the Sidebar behind the dialog.
 
 You can open the settings view in 3 ways:
 
@@ -146,17 +146,28 @@ You can open the settings view in 3 ways:
 
 The 3 ways also work on the home screen and with `sidebar: false`. In the session of a subagent, only the key works, because opencode does not show the prompt and the command palette there.
 
+#### The levels of the settings view
+
+| Level              | What it shows                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top                | `Sidebar plugins` with the number that is on, for example `5/6`. Then `Sidebar` and `Sidebar mode`, which are the options `sidebar` and `sidebarMode`.          |
+| `Plugins`          | The Sidebar plugins in their sequence. Each row has an eye and the start state. The eye has a line through it when the Sidebar plugin is off.                   |
+| One Sidebar plugin | `Start state`, then only the own settings of this Sidebar plugin. `Skills`, `MCP`, and `Agents & shells` have `Row limit`. `Agents & shells` also has `Toasts`. |
+
+`enter` on `Sidebar plugins` opens the level `Plugins`. `enter` on a Sidebar plugin opens the level of that Sidebar plugin. The title row shows the open levels, for example `Status sidebar settings › Plugins › MCP`. [Options of one Sidebar plugin](#options-of-one-sidebar-plugin) tells what each of these settings does.
+
 #### Keys and mouse in the settings view
 
-| Key              | What it does                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------- |
-| `↑` `↓`          | Selects a row. After the last row, the first row follows.                             |
-| `enter`, `space` | Changes the selected setting to its next value.                                       |
-| `←` `→`          | Changes to the previous or next value. After the last value, the first value follows. |
-| `r`              | Resets the selected setting.                                                          |
-| `esc`            | Closes the settings view.                                                             |
+| Key              | What it does                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `↑` `↓`          | Selects a row. After the last row, the first row follows.                                        |
+| `enter`, `space` | Opens a level, or changes the selected setting to its next value.                                |
+| `←` `→`          | Changes to the previous or next value. After the last value, the first value follows.            |
+| `x`              | Turns the selected Sidebar plugin on or off, in the level `Plugins`.                             |
+| `r`              | Resets the selected setting. On a Sidebar plugin, it resets only on and off.                     |
+| `esc`            | Goes 1 level back with the previous row selected. At the top level, it closes the settings view. |
 
-The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value, and a click on `esc` closes the settings view.
+The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value. A click on the eye turns the Sidebar plugin on or off. A click on `esc` in the title row closes the settings view at each level. The bottom of the settings view shows the keys of the current level.
 
 The mark `•` before a value shows a setting with a saved value. Select the setting to see the value that a reset gives, and its place:
 
@@ -165,6 +176,8 @@ The mark `•` before a value shows a setting with a saved value. Select the set
 ```
 
 The place is `cli.json` or `default`. A reset deletes the saved value and does not change `cli.json`.
+
+In the level `Plugins`, a Sidebar plugin has the mark when 1 or more of its settings have a saved value. When its on and off has no saved value, the text tells that `enter` shows the changed settings.
 
 #### The key of the settings view
 

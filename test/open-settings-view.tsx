@@ -5,6 +5,7 @@ import { fakeHost } from './fake-host.ts';
 import { settleWrites } from './fakes.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { openSidebar } from './open-sidebar.tsx';
+import { dialogTheme } from './render.ts';
 
 type Input = NonNullable<Parameters<typeof fakeHost>[0]>;
 type Terminal = { readonly width: number; readonly height: number };
@@ -14,6 +15,9 @@ const TERMINAL: Terminal = { width: 160, height: 40 };
 
 // The columns at the left of the content of the dialog.
 const PADDING = 2;
+
+// The text before the label of a row: the sign `›`, and the eye in the level `Plugins`.
+const ROW = /^› (?:[\uF06E\uF070] )?(?<label>\S.*?) {2}/u;
 
 export type StartedPlugin = Screen & {
   readonly fake: ReturnType<typeof fakeHost>;
@@ -41,6 +45,8 @@ export async function startPlugin(
 export type OpenedView = StartedPlugin & {
   // Gives the rows of the settings view that have text. It throws when no dialog is open.
   readonly rows: () => Promise<ReadonlyArray<string>>;
+  // The label of the selected row. The label of only this row has the accent color.
+  readonly selectedRow: () => Promise<string | undefined>;
   // Clicks on the text in the row that has `label`.
   readonly clickOn: (label: string, text?: string, button?: MouseButton) => Promise<void>;
   // Moves the pointer to the row that has `label`.
@@ -72,6 +78,17 @@ export async function openSettingsView(input?: Input, terminal?: Terminal): Prom
   return {
     ...plugin,
     rows: async () => (await frame()).filter((row) => row !== ''),
+    selectedRow: async () => {
+      const labels = (await frame()).map((row, y) => ({
+        y,
+        x: row.search(/[^›\s\uF06E\uF070]/u) + PADDING,
+        label: ROW.exec(row)?.groups?.['label'],
+      }));
+      return labels.find(
+        ({ x, y, label }) =>
+          label !== undefined && plugin.dialog.fg(y, x)?.equals(dialogTheme.hue.accent[500]),
+      )?.label;
+    },
     clickOn: async (label, text = label, button = undefined) => {
       await plugin.dialog.click(...(await find(label, text)), button);
       await settleWrites();

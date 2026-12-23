@@ -1,7 +1,9 @@
 import type { SettingValue } from '../settings/setting.ts';
 import type { SettingEditor } from '../settings/settings.ts';
 
-type Tone = 'on' | 'off' | 'plain';
+type Tone = 'on' | 'off' | 'plain' | 'muted';
+
+type RowValue = { readonly text: string; readonly tone: Tone };
 
 // One row of a level. The view knows no setting: a row gives all texts and all actions. A level must give the same object for a
 // row each time, because the view draws a new row for a new object.
@@ -11,11 +13,13 @@ export type Row = {
   readonly label: string;
   // The text below the list while the row is selected. The dialog has space for 56 columns.
   readonly help: () => string;
-  readonly value: () => { readonly text: string; readonly tone: Tone };
+  readonly value: () => RowValue;
   // Runs with `enter`, `space`, and a click on the row.
   readonly enter: () => void;
   // Runs with `←`, `→`, and a click on `‹` or `›`. A row without it does not show the 2 signs.
   readonly step?: (direction: 1 | -1) => void;
+  // The on and off of the Sidebar plugin of the row. `x` and a click on the eye run it. A row without it has no eye.
+  readonly toggle?: { readonly isOn: () => boolean; readonly run: () => void };
   // A row without it has no mark, and `r` does nothing.
   readonly change?: {
     readonly changed: () => boolean;
@@ -36,6 +40,9 @@ export const valueText = (value: SettingValue): string => {
   const tone = toneOf(value);
   return tone === 'plain' ? String(value) : tone;
 };
+
+// The value of a row that opens a level.
+export const opensLevel = (text: string): RowValue => ({ text: `${text} ›`, tone: 'muted' });
 
 // Tells which value a reset gives, and its place.
 export const resetNote = ({ resetTo }: Pick<SettingEditor, 'resetTo'>): string =>

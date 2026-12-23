@@ -6,7 +6,7 @@ import type { Host, KeymapCommand } from '../host.ts';
 import { Rule } from '../parts/rule.tsx';
 import type { SidebarTheme } from '../theme.ts';
 import { Cell } from './cell.tsx';
-import type { Level } from './level.ts';
+import type { LevelState } from './open-levels.ts';
 import { CHANGED, RowView } from './row-view.tsx';
 import type { Row } from './row.ts';
 
@@ -17,7 +17,7 @@ const FIXED_ROWS = 12;
 
 const HELP_ROWS = 2;
 
-const command = (bind: string, title: string, run: () => void): KeymapCommand => ({
+const command = (bind: string, title: string, run: KeymapCommand['run']): KeymapCommand => ({
   bind,
   title,
   group: 'Status sidebar settings',
@@ -28,24 +28,28 @@ const elementID = (row: Row): string => `settings-row-${row.id}`;
 
 // The list, the help, and the keys of one level. The dialog draws the title row above it.
 export function LevelView(props: {
-  readonly level: Level;
+  readonly state: LevelState;
+  // Goes 1 level back. It gives false when the dialog must close.
+  readonly onBack: () => boolean;
   readonly keymap: Pick<Host['keymap'], 'layer'>;
   readonly theme: SidebarTheme;
 }): JSX.Element {
   const size = useTerminalDimensions();
   const [keyRows, setKeyRows] = createSignal(1);
-  const [selectedID, setSelectedID] = createSignal(props.level.rows()[0]?.id);
+  const level = (): LevelState['level'] => props.state.level;
   const selected = (): Row | undefined =>
-    props.level.rows().find(({ id }) => id === selectedID()) ?? props.level.rows()[0];
+    level()
+      .rows()
+      .find(({ id }) => id === props.state.selectedID()) ?? level().rows()[0];
   const listRows = (): number =>
     Math.min(
-      props.level.rows().length,
+      level().rows().length,
       Math.max(MIN_LIST_ROWS, size().height - FIXED_ROWS - keyRows()),
     );
   const go = (by: 1 | -1): void => {
-    const rows = props.level.rows();
+    const rows = level().rows();
     const index = rows.findIndex(({ id }) => id === selected()?.id);
-    setSelectedID(rows.at((index + by) % rows.length)?.id);
+    props.state.select(rows.at((index + by) % rows.length)?.id);
   };
   const [list, setList] = createSignal<ScrollBoxRenderable>();
   const showSelected = (): void => {
@@ -56,7 +60,7 @@ export function LevelView(props: {
   };
   createEffect(showSelected);
   props.keymap.layer(() => ({
-    // Only this mode is active while a dialog is open. opencode closes the dialog with `esc`.
+    // Only this mode is active while a dialog is open.
     mode: 'modal',
     commands: [
       command('up', 'Previous row', () => {
@@ -69,7 +73,10 @@ export function LevelView(props: {
       command('space', 'Open or change', () => selected()?.enter()),
       command('left', 'Previous value', () => selected()?.step?.(-1)),
       command('right', 'Next value', () => selected()?.step?.(1)),
+      command('x', 'Turn on or off', () => selected()?.toggle?.run()),
       command('r', 'Reset', () => selected()?.change?.reset()),
+      // After `false`, opencode closes the dialog.
+      command('escape', 'Back', () => (props.onBack() ? undefined : false)),
     ],
   }));
   const change = (): string => {
@@ -88,7 +95,7 @@ export function LevelView(props: {
         // A lower screen makes the list lower only in the next layout.
         onSizeChange={showSelected}
       >
-        <For each={props.level.rows()}>
+        <For each={level().rows()}>
           {(row): JSX.Element => (
             <RowView
               id={elementID(row)}
@@ -96,7 +103,7 @@ export function LevelView(props: {
               selected={row === selected()}
               theme={props.theme}
               onSelect={() => {
-                setSelectedID(row.id);
+                props.state.select(row.id);
               }}
             />
           )}
@@ -116,7 +123,7 @@ export function LevelView(props: {
           setKeyRows(this.height);
         }}
       >
-        <For each={props.level.keys}>
+        <For each={level().keys}>
           {({ key, action }): JSX.Element => (
             <box flexDirection="row" flexShrink={0}>
               <Cell text={`${key} `} color={props.theme.text.base} />

@@ -5,7 +5,12 @@ export type KeyHint = { readonly key: string; readonly action: string };
 
 // One screen of the settings view.
 export type Level = {
+  // The name in the title row.
+  readonly title: string;
   // It notifies a Solid reader. It gives a minimum of 1 row.
   readonly rows: () => ReadonlyArray<Row>;
   readonly keys: ReadonlyArray<KeyHint>;
 };
+
+// Shows a level below the current one.
+export type OpenLevel = (level: Level) => void;

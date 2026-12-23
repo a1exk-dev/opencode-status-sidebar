@@ -1,4 +1,4 @@
-// The Nerd Font glyphs that the Sidebar plugins draw. The tests do not take them from `src/`, so an incorrect glyph fails a test.
+// The Nerd Font glyphs that the Sidebar plugins and the settings view draw. The tests do not take them from `src/`, so an incorrect glyph fails a test.
 
 // The sources of the skills.
 export const USER = '\u{F0013}';
@@ -27,3 +27,7 @@ export const FAILED = '\u{F0159}';
 export const STILL = '\u{F0AA3}';
 export const FIRST = '\u{F0A9E}';
 export const SECOND = '\u{F0A9F}';
+
+// The signs of a Sidebar plugin in the settings view.
+export const EYE_ON = '\uF06E';
+export const EYE_OFF = '\uF070';

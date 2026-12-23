@@ -35,7 +35,7 @@ vi.mock(import('../src/settings-view/top-level.ts'), async (importOriginal) => {
       const own = openSettings({ plugins: [{ id: 'mcp', title: 'MCP', settings }] }).edit.plugins[0]
         ?.own;
       const rows = (own ?? []).map((editor) => settingRow(editor.label, editor));
-      return { rows: () => rows, keys: KEYS };
+      return { title: 'Status sidebar settings', rows: () => rows, keys: KEYS };
     },
   };
 });

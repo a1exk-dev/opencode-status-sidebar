@@ -9,6 +9,10 @@ import type { Row } from './row.ts';
 // The mark of a changed setting.
 export const CHANGED = '•';
 
+// The Nerd Font signs of a Sidebar plugin that is on or off: an eye, and an eye with a line.
+const EYE_ON = '\uF06E';
+const EYE_OFF = '\uF070';
+
 // A part of a row with its own click.
 function ClickCell(props: {
   readonly text: string;
@@ -25,7 +29,7 @@ function ClickCell(props: {
   );
 }
 
-// One row of the list: the label at the left, and the mark and the value at the right.
+// One row of the list: the eye and the label at the left, and the mark and the value at the right.
 export function RowView(props: {
   readonly id: string;
   readonly row: Row;
@@ -43,6 +47,7 @@ export function RowView(props: {
       on: props.theme.text.feedback.success.base,
       off: props.theme.text.faint,
       plain: props.theme.text.base,
+      muted: props.theme.text.muted,
     })[props.row.value().tone];
   // The space of the 2 signs stays while the row is not selected, so the value does not move.
   const sign = (text: string): string => (props.selected ? text : ' '.repeat(text.length));
@@ -61,8 +66,25 @@ export function RowView(props: {
         props.onSelect();
       }}
     >
+      <ClickCell
+        text="› "
+        color={props.selected ? accent() : props.theme.text.faint}
+        onClick={enter}
+      />
+      <Show when={props.row.toggle}>
+        {(toggle: () => NonNullable<Row['toggle']>): JSX.Element => (
+          <ClickCell
+            text={`${toggle().isOn() ? EYE_ON : EYE_OFF} `}
+            color={
+              toggle().isOn() ? props.theme.text.feedback.success.base : props.theme.text.faint
+            }
+            onClick={() => {
+              toggle().run();
+            }}
+          />
+        )}
+      </Show>
       <box flexDirection="row" flexGrow={1} {...label}>
-        <Cell text="› " color={props.selected ? accent() : props.theme.text.faint} />
         <Cell
           text={props.row.label}
           color={props.selected ? accent() : props.theme.text.base}
