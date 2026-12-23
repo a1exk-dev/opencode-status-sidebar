@@ -47,8 +47,13 @@ export type Screen = {
     readonly frame: () => Promise<ReadonlyArray<string> | undefined>;
     readonly fg: (row: number, column: number) => RGBA | undefined;
     readonly scroll: (direction: 'up' | 'down', row: number) => Promise<void>;
-    readonly click: (x: number, y: number) => Promise<void>;
+    readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+    // Moves the pointer with no button.
+    readonly point: (x: number, y: number) => Promise<void>;
+    readonly bold: (row: number, column: number) => boolean;
   };
+  // Changes the size of the terminal.
+  readonly resize: (width: number, height: number) => void;
   readonly destroy: () => void;
 };
 
@@ -59,7 +64,7 @@ type OpenOptions = {
   readonly terminal?: { readonly width: number; readonly height: number };
 };
 
-// Starts the Plugin and draws its claim on `sidebar.content` for the session.
+// Starts the Plugin and draws its claim on `sidebar.content` for the session. With `sidebar: false`, there is no claim to draw.
 export async function openSidebar(
   { host, claims, draws, dialogs }: ReturnType<typeof fakeHost>,
   git: Parameters<typeof start>[2],
@@ -67,7 +72,7 @@ export async function openSidebar(
 ): Promise<Screen> {
   const release = start(host, Pass, git);
   const [shown, setShown] = createSignal(true);
-  const content = findClaim(claims, 'sidebar.content');
+  const content = claims.length === 0 ? undefined : findClaim(claims, 'sidebar.content');
   const input = {
     get sessionID(): string {
       return sessionID();
@@ -85,7 +90,9 @@ export async function openSidebar(
             area = box;
           }}
         >
-          <Show when={shown() && draws(content)}>{content.render(input)}</Show>
+          <Show when={shown() && content !== undefined && draws(content)}>
+            {content?.render(input)}
+          </Show>
         </box>
         <dialogs.View />
       </>
@@ -137,10 +144,18 @@ export async function openSidebar(
       scroll: async (direction, row) => {
         await t.mockMouse.scroll(dialogBox().x + 5, dialogBox().y + row, direction);
       },
-      click: async (x, y) => {
-        await t.mockMouse.pressDown(dialogBox().x + x, dialogBox().y + y);
-        await t.mockMouse.release(dialogBox().x + x, dialogBox().y + y);
+      click: async (x, y, button) => {
+        await t.mockMouse.pressDown(dialogBox().x + x, dialogBox().y + y, button);
+        await t.mockMouse.release(dialogBox().x + x, dialogBox().y + y, button);
       },
+      point: async (x, y) => {
+        await t.mockMouse.moveTo(dialogBox().x + x, dialogBox().y + y);
+      },
+      bold: (row, column) =>
+        hasAttribute(row + dialogBox().y, column + dialogBox().x, TextAttributes.BOLD),
+    },
+    resize: (columns, rows) => {
+      t.resize(columns, rows);
     },
     fg: (row, column) => cellColor(t.captureSpans().lines, row, column),
     bold: (row, column) => hasAttribute(row, column, TextAttributes.BOLD),

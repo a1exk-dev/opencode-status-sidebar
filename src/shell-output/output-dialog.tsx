@@ -3,7 +3,7 @@ import type { ScrollBoxRenderable, TextRenderable } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useTerminalDimensions } from '@opentui/solid';
 import { createEffect, createSignal, Show } from 'solid-js';
-import type { Host, ShellInput, ShellState } from '../host.ts';
+import type { Host, KeymapCommand, ShellInput, ShellState } from '../host.ts';
 import type { SidebarTheme } from '../theme.ts';
 import type { KeptOutput } from './shell-output.ts';
 import { createShellOutput } from './shell-output.ts';
@@ -11,10 +11,6 @@ import { createShellOutput } from './shell-output.ts';
 const PADDING = 3;
 const COMMAND_ROWS = 3;
 const MIN_OUTPUT_ROWS = 3;
-
-type KeymapCommand = NonNullable<
-  ReturnType<Parameters<Host['keymap']['layer']>[0]>['commands']
->[number];
 
 const STATES = { running: 'Running', timeout: 'Timed out', killed: 'Killed' } as const;
 

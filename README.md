@@ -52,6 +52,7 @@ To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.jso
 | `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. [The toasts](#the-toasts-of-the-subagents-and-shells) continue. With `false`, the Plugin ignores `sidebarMode`. |
 | `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                           |
 | `order`       | A list of Sidebar plugin ids      | Gives [the sequence of the Sidebar plugins](#the-sequence-of-the-sidebar-plugins).                                                                                                                                                                                                                                               |
+| `settingsKey` | A key, or `false`                 | Changes [the key that opens the settings view](#the-key-of-the-settings-view). The default is `"<leader>k"`. `false` sets the key to off.                                                                                                                                                                                        |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -90,7 +91,7 @@ The lists below `more available` and `not used` always show all items after a cl
 
 #### Example of the options
 
-This example for `cli.json` uses each option except `sidebar`:
+This example for `cli.json` uses each option except `sidebar` and `settingsKey`:
 
 ```json
 {
@@ -123,7 +124,7 @@ The example has these results:
 
 #### Which value wins
 
-The Plugin can also save the value of a setting in a file of opencode. It never writes `cli.json`. For each setting, the Plugin uses the first correct value of this list:
+[The settings view](#settings-view) saves each change in a file of opencode. It never writes `cli.json`. For each setting, the Plugin uses the first correct value of this list:
 
 1. The saved value
 2. The value in `cli.json`
@@ -132,6 +133,57 @@ The Plugin can also save the value of a setting in a file of opencode. It never 
 The saved values apply to all projects. A change of a saved value applies at once, with no restart of opencode.
 
 An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. Each warning stays on the screen for a minimum of 2 seconds before the next toast of the Plugin. The Plugin ignores the names that it does not know.
+
+### Settings view
+
+The settings view is a dialog in which you change the settings while opencode runs. It shows the settings `Sidebar` and `Sidebar mode`, which are the options `sidebar` and `sidebarMode`. Each change applies at once, and the Plugin saves it at once. You see the change in the Sidebar behind the dialog.
+
+You can open the settings view in 3 ways:
+
+- Type `/status-sidebar` in the prompt.
+- Select `Status sidebar settings` in the command palette.
+- Press `<leader>k`. With the default leader key of opencode, this is `ctrl+x` and then `k`.
+
+The 3 ways also work on the home screen and with `sidebar: false`. In the session of a subagent, only the key works, because opencode does not show the prompt and the command palette there.
+
+#### Keys and mouse in the settings view
+
+| Key              | What it does                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `↑` `↓`          | Selects a row. After the last row, the first row follows.                             |
+| `enter`, `space` | Changes the selected setting to its next value.                                       |
+| `←` `→`          | Changes to the previous or next value. After the last value, the first value follows. |
+| `r`              | Resets the selected setting.                                                          |
+| `esc`            | Closes the settings view.                                                             |
+
+The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value, and a click on `esc` closes the settings view.
+
+The mark `•` before a value shows a setting with a saved value. Select the setting to see the value that a reset gives, and its place:
+
+```text
+• changed, reset: append (cli.json)
+```
+
+The place is `cli.json` or `default`. A reset deletes the saved value and does not change `cli.json`.
+
+#### The key of the settings view
+
+The same key closes an open settings view. When a different dialog is open, the key does nothing.
+
+The option `settingsKey` in `cli.json` changes the key. The settings view does not show this option. A correct key starts with `<leader>`, or it has `ctrl`, `alt`, or `super`. For each other value, for example `k` or `shift+k`, the Plugin shows a warning toast and uses `<leader>k`. The value `false` sets the key to off. This example changes the key:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": { "settingsKey": "ctrl+alt+s" }
+    }
+  ]
+}
+```
+
+The Plugin does not examine if a different command uses the same key. When 2 commands have the same key, opencode decides which command runs. If a different command runs, select a different key with `settingsKey`.
 
 ### Sidebar plugins
 

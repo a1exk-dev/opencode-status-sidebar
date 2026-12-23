@@ -71,6 +71,9 @@
 - Add the option `plugins.<id>.startState` in `cli.json` with the values `"last"`, `"folded"`, and `"expanded"`. With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click stays only for that session and its subagents ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add the option `plugins.<id>.rowLimit` in `cli.json` for `skills`, `mcp`, and `agents`. It sets the number of items that a long list shows before `↓ more`, from 1 to 20 or `"all"` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add the option `plugins.agents.toasts` in `cli.json`. `false` turns off the toasts of the subagents and shells ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the settings view, a dialog that changes `sidebar` and `sidebarMode` while opencode runs. It marks each changed setting, and `r` resets the selected setting ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
+- Add the slash command `/status-sidebar`, the palette entry `Status sidebar settings`, and the key `<leader>k`, which open the settings view ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
+- Add the option `settingsKey` in `cli.json`, which changes the key of the settings view. `false` sets the key to off, and an incorrect key gives a warning toast ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 
 ### Removed
 

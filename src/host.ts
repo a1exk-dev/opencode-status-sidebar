@@ -277,7 +277,10 @@ export type Host = {
     // The colors on the background of a dialog.
     readonly surface: (name: 'dialog') => SidebarTheme;
   };
-  readonly keymap: Pick<Context['keymap'], 'commands' | 'layer'>;
+  readonly keymap: Pick<Context['keymap'], 'commands' | 'layer'> & {
+    // The mode is `modal` while a dialog of any owner is open.
+    readonly mode: Pick<Context['keymap']['mode'], 'current'>;
+  };
   readonly storage: Pick<Context['storage'], 'store'>;
   readonly data: {
     // Calls the handler after each event of the type, from each folder and each session. Gives the function that stops it.
@@ -341,6 +344,11 @@ export type Host = {
     };
   };
 };
+
+// One command of a keymap layer.
+export type KeymapCommand = NonNullable<
+  ReturnType<Parameters<Host['keymap']['layer']>[0]>['commands']
+>[number];
 
 type RpcMethod<Answer> = (
   input: Readonly<Record<string, never>>,
