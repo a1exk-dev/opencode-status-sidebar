@@ -10,7 +10,7 @@ import { STILL } from './glyphs.ts';
 import { drawColors } from './render.ts';
 
 // A stub with only a moving mark keeps this test independent of the Built-in Sidebar plugins.
-vi.mock('../src/plugins/registry.ts', () => ({
+vi.mock('../src/plugins/builtin-plugins.ts', () => ({
   builtinPlugins: [
     {
       id: 'todo',

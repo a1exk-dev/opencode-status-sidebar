@@ -1,3 +1,5 @@
+import { isExternalID } from '../external/external-id.ts';
+import { oncePerObject } from '../once-per-object.ts';
 import type { SettingsEditor } from '../settings/settings.ts';
 import { HINTS } from './keys.ts';
 import type { Level, OpenLevel } from './level.ts';
@@ -21,9 +23,9 @@ const pluginLevel = ({ title, startState, own }: PluginEditor, isPresent: () => 
   };
 };
 
-// Only the id of an External Sidebar plugin has a dot. The user needs this id for `cli.json`.
+// The user needs the id of an External Sidebar plugin for `cli.json`.
 const helpText = (id: string): string =>
-  id.includes('.')
+  isExternalID(id)
     ? `${id}. enter opens its settings.`
     : 'enter opens the settings of this Sidebar plugin.';
 
@@ -59,12 +61,7 @@ const pluginRow = (plugin: PluginEditor, edit: PluginsEditor, open: OpenLevel): 
 // The Sidebar plugins in their sequence.
 export function pluginsLevel(edit: PluginsEditor, open: OpenLevel): Level {
   // A move, or a change of a different Sidebar plugin, must not make a new row.
-  const rows = new WeakMap<PluginEditor, Row>();
-  const rowOf = (plugin: PluginEditor): Row => {
-    const row = rows.get(plugin) ?? pluginRow(plugin, edit, open);
-    rows.set(plugin, row);
-    return row;
-  };
+  const rowOf = oncePerObject((plugin: PluginEditor) => pluginRow(plugin, edit, open));
   return {
     title: 'Plugins',
     rows: () => edit.plugins.map(rowOf),

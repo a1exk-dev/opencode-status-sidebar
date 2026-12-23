@@ -9,7 +9,7 @@ import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
 import { trackSubagents } from './known-subagents.ts';
 import { agentsPlugin } from './plugins/agents/agents.tsx';
-import { builtinPlugins } from './plugins/registry.ts';
+import { builtinPlugins } from './plugins/builtin-plugins.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
 import { createSessionFamily } from './session-family.ts';

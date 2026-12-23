@@ -1,11 +1,11 @@
 import { createSignal, onCleanup } from 'solid-js';
-import type { RegisteredSidebarPlugin } from '../plugins/registry.ts';
+import type { ListedSidebarPlugin } from '../plugins/listed-plugin.ts';
 import { checkEntry } from './check-entry.ts';
 import type { EntryPlugin } from './contract.ts';
 import type { Entry } from './registry.ts';
 import { registry } from './registry.ts';
 
-const registered = ({ id, title, settings, create }: EntryPlugin): RegisteredSidebarPlugin => ({
+const listed = ({ id, title, settings, create }: EntryPlugin): ListedSidebarPlugin => ({
   id,
   title,
   settings,
@@ -19,20 +19,20 @@ const registered = ({ id, title, settings, create }: EntryPlugin): RegisteredSid
 // Call it in a Solid owner. The registry shows that this Plugin runs until that owner ends.
 export function createExternalPlugins(
   warn: (message: string) => void,
-): () => ReadonlyArray<RegisteredSidebarPlugin> {
+): () => ReadonlyArray<ListedSidebarPlugin> {
   const all = registry();
   // The result of the check of each entry. It is undefined for an incorrect one.
-  const checked = new WeakMap<Entry, RegisteredSidebarPlugin | undefined>();
+  const checked = new WeakMap<Entry, ListedSidebarPlugin | undefined>();
   const check = (entry: Entry): void => {
     const result = checkEntry(entry);
     if ('warning' in result) {
       checked.set(entry, undefined);
       warn(result.warning);
     } else {
-      checked.set(entry, registered(result.plugin));
+      checked.set(entry, listed(result.plugin));
     }
   };
-  const read = (): ReadonlyArray<RegisteredSidebarPlugin> => {
+  const read = (): ReadonlyArray<ListedSidebarPlugin> => {
     const arrived = all.entries.filter((entry) => !checked.has(entry));
     arrived.forEach(check);
     const added = new Set(arrived.map((entry) => checked.get(entry)));

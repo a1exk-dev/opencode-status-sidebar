@@ -1,16 +1,17 @@
 import { createRenderEffect, on } from 'solid-js';
 import type { Host } from '../host.ts';
+import { oncePerObject } from '../once-per-object.ts';
 import type { RawOptions } from './options.ts';
-import { pluginOptions, pluginsWarning, pluginWarning } from './options.ts';
+import { pluginOptions, pluginsGroupWarning, pluginGroupWarning } from './options.ts';
 import type { SequenceEditor } from './sequence.ts';
 import { createSequence } from './sequence.ts';
 import type { SettingCell, SettingEditor } from './setting-cell.ts';
 import { createSettingCell } from './setting-cell.ts';
-import type { OwnReaders, OwnSettings, OwnValues, Setting, SettingValue } from './setting.ts';
+import type { OwnReaders, OwnSettings, OwnValues, SettingValue } from './setting.ts';
 import type { SavedSettingsEditor } from './settings-store.ts';
 import { createSettingsStore } from './settings-store.ts';
 import type { SidebarMode, StartState } from './shared-settings.ts';
-import { ENABLED, SIDEBAR, SIDEBAR_MODE, START_STATE } from './shared-settings.ts';
+import { PLUGIN_SETTINGS, SIDEBAR, SIDEBAR_MODE } from './shared-settings.ts';
 
 export type { SequenceEditor } from './sequence.ts';
 export type { SettingEditor } from './setting-cell.ts';
@@ -53,7 +54,9 @@ export type SettingsEditor = {
 };
 
 // One setting of a Sidebar plugin with its name in `cli.json`.
-type PluginCell = SettingCell<SettingValue> & { readonly name: string };
+type PluginCell<Value extends SettingValue = SettingValue> = SettingCell<Value> & {
+  readonly name: string;
+};
 
 // The values and the editors of all settings of one Sidebar plugin.
 type PluginSettings<SidebarPlugin> = {
@@ -88,16 +91,18 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
   readonly warn: (message: string) => void;
 }): Settings<SidebarPlugin> {
   const store = createSettingsStore(storage, toast);
-  const pluginCell = <Value extends SettingValue>(
+  const pluginCell = <Values extends OwnValues, Name extends keyof Values & string>(
     id: string,
-    name: string,
-    setting: Setting<Value>,
-  ): SettingCell<Value> =>
-    createSettingCell(setting, {
+    settings: OwnSettings<Values>,
+    name: Name,
+  ): PluginCell<Values[Name]> => ({
+    ...createSettingCell(settings[name], {
       name: `plugins.${id}.${name}`,
       option: pluginOptions(options, id)[name],
       store,
-    });
+    }),
+    name,
+  });
   const ownCells = <Values extends OwnValues>({
     id,
     settings,
@@ -108,8 +113,8 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
     const cells: Array<PluginCell> = [];
     const readers: { [Name in keyof Values]?: () => Values[Name] } = {};
     for (const name in settings) {
-      const cell = pluginCell(id, name, settings[name]);
-      cells.push({ ...cell, name });
+      const cell = pluginCell(id, settings, name);
+      cells.push(cell);
       readers[name] = cell.read;
     }
     // The loop adds a function for each name of `settings`.
@@ -130,18 +135,18 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
     option: options['order'],
     store,
   });
-  const createRow = (plugin: SidebarPlugin): PluginSettings<SidebarPlugin> => {
-    const enabled = pluginCell(plugin.id, 'enabled', ENABLED);
-    const startState = pluginCell(plugin.id, 'startState', START_STATE);
+  const rowOf = oncePerObject((plugin: SidebarPlugin): PluginSettings<SidebarPlugin> => {
+    const enabled = pluginCell(plugin.id, PLUGIN_SETTINGS, 'enabled');
+    const startState = pluginCell(plugin.id, PLUGIN_SETTINGS, 'startState');
     const own = ownCells(plugin).cells;
     return {
       plugin,
       enabled: enabled.read,
       startState: startState.read,
       warnings: [
-        { name: '', warning: pluginWarning(options, plugin.id) },
-        { name: 'enabled', warning: enabled.warning },
-        { name: 'startState', warning: startState.warning },
+        { name: '', warning: pluginGroupWarning(options, plugin.id) },
+        enabled,
+        startState,
         ...own,
       ],
       editors: {
@@ -152,13 +157,7 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
         own: own.map(({ editor }) => editor),
       },
     };
-  };
-  const rows = new WeakMap<SidebarPlugin, PluginSettings<SidebarPlugin>>();
-  const rowOf = (plugin: SidebarPlugin): PluginSettings<SidebarPlugin> => {
-    const row = rows.get(plugin) ?? createRow(plugin);
-    rows.set(plugin, row);
-    return row;
-  };
+  });
   const rowsInSequence = (): ReadonlyArray<PluginSettings<SidebarPlugin>> => {
     const present = plugins();
     return sequence.read().flatMap((id) => {
@@ -167,7 +166,7 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
     });
   };
   for (const warning of [
-    pluginsWarning(options),
+    pluginsGroupWarning(options),
     sidebar.warning,
     sidebarMode.warning,
     sequence.warning,

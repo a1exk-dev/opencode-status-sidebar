@@ -151,12 +151,13 @@ The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not
 
 A different Plugin adds an External Sidebar plugin with an entry in a shared registry. opencode starts the Plugins in a fixed sequence, so the entry can arrive before or after the start of this Plugin.
 
-| File                               | Contents                                                                |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `src/external/registry.ts`         | The registry and its fixed outer form.                                  |
-| `src/external/contract.ts`         | The contract version, the supported versions, and the form of `plugin`. |
-| `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.             |
-| `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.         |
+| File                               | Contents                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `src/external/registry.ts`         | The registry and its fixed outer form.                                                  |
+| `src/external/contract.ts`         | The contract version, the supported versions, and the form of `plugin`.                 |
+| `src/external/external-id.ts`      | The rule that tells the id of an External Sidebar plugin from the id of a Built-in one. |
+| `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.                             |
+| `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.                         |
 
 ### Registry
 

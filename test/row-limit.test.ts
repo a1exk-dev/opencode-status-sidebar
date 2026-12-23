@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { builtinPlugins } from '../src/plugins/registry.ts';
+import { builtinPlugins } from '../src/plugins/builtin-plugins.ts';
 import type { Json, RawOptions } from '../src/settings/options.ts';
 import type { SettingEditor } from '../src/settings/settings.ts';
 import { settleWrites } from './fakes.ts';

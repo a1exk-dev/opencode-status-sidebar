@@ -30,8 +30,8 @@ export const pluginOptions = (options: RawOptions, id: string): RawOptions =>
 const groupWarning = (name: string, value: Json | undefined): string | undefined =>
   value === undefined || isGroup(value) ? undefined : optionWarning(name, 'an object');
 
-export const pluginsWarning = (options: RawOptions): string | undefined =>
+export const pluginsGroupWarning = (options: RawOptions): string | undefined =>
   groupWarning('plugins', options['plugins']);
 
-export const pluginWarning = (options: RawOptions, id: string): string | undefined =>
+export const pluginGroupWarning = (options: RawOptions, id: string): string | undefined =>
   groupWarning(`plugins.${id}`, groupIn(options, 'plugins')[id]);

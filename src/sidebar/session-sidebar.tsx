@@ -11,7 +11,7 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
-import type { BuiltinInput, RegisteredSidebarPlugin } from '../plugins/registry.ts';
+import type { BuiltinInput, ListedSidebarPlugin } from '../plugins/listed-plugin.ts';
 import { createSessionData } from '../session-data.ts';
 import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
@@ -28,7 +28,7 @@ export function SessionSidebar(props: {
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
-  readonly settings: Pick<SettingsReader<RegisteredSidebarPlugin>, 'plugins' | 'own'>;
+  readonly settings: Pick<SettingsReader<ListedSidebarPlugin>, 'plugins' | 'own'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;

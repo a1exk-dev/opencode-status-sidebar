@@ -1,6 +1,6 @@
 import { createRoot } from 'solid-js';
 import { onTestFinished } from 'vitest';
-import type { RegisteredSidebarPlugin } from '../src/plugins/registry.ts';
+import type { ListedSidebarPlugin } from '../src/plugins/listed-plugin.ts';
 import type { RawOptions } from '../src/settings/options.ts';
 import type { SettingValue } from '../src/settings/setting.ts';
 import { toggleSetting } from '../src/settings/setting.ts';
@@ -29,7 +29,7 @@ export const mcp = {
   },
 };
 
-type AnyPlugin = typeof todo | typeof mcp | RegisteredSidebarPlugin;
+type AnyPlugin = typeof todo | typeof mcp | ListedSidebarPlugin;
 
 type OpenedSettings = Settings<AnyPlugin> & {
   // The content of the store.
