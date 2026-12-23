@@ -2,8 +2,8 @@ import type { Json } from './options.ts';
 
 export type SettingValue = boolean | number | string;
 
-// A setting is a list of values with a default. The check of a value and the step to the next value use only this list, so a
-// new setting needs no code for its values.
+// A setting is a list of values with a default. The check of a value and the step to the next value use only this list. A
+// new setting thus needs no code for its values.
 export type Setting<Value extends SettingValue = SettingValue> = {
   // The name of the setting on the screen.
   readonly label: string;

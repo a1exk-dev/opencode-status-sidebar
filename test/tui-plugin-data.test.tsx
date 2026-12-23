@@ -6,16 +6,16 @@ import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { heldBackRequests } from './held-back.ts';
 import { callReply, skillCall, subagentCall, user } from './messages.ts';
+import { BUILTIN_IDS } from './open-settings.ts';
 import type { Screen } from './open-sidebar.tsx';
 import { openSidebar } from './open-sidebar.tsx';
 
 const APP = '/srv/app';
-const ALL = ['context', 'speed', 'todo', 'skills', 'mcp', 'agents'];
 
 // Gives the saved settings that show only the Sidebar plugins `ids`.
 const showing = (ids: ReadonlyArray<string>): RawOptions =>
   Object.fromEntries(
-    ALL.map((id) => [`plugins.${id}.enabled`, ids.includes(id) ? undefined : false]),
+    BUILTIN_IDS.map((id) => [`plugins.${id}.enabled`, ids.includes(id) ? undefined : false]),
   );
 
 type Messages = ReadonlyArray<SessionMessage>;
@@ -88,7 +88,7 @@ describe('the requests of the Sidebar plugins', () => {
     ['Agents & shells', ['agents'], ['messages']],
     [
       'all Sidebar plugins',
-      ALL,
+      BUILTIN_IDS,
       ['config', 'folders', 'messages', 'models', 'servers', 'skills', 'todowrite', 'toolCounts'],
     ],
   ])('are only those that %s needs, each 1 time', async (_case, ids, expected) => {

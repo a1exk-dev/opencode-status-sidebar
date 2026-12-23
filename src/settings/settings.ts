@@ -34,11 +34,11 @@ type DeclaredPlugin<Values extends OwnValues = OwnValues> = {
 };
 
 // The current values. Each function notifies a Solid reader.
-export type SettingsReader<Plugin> = {
+export type SettingsReader<SidebarPlugin> = {
   readonly sidebar: () => boolean;
   readonly sidebarMode: () => SidebarMode;
   // The Sidebar plugins that are on, from the top to the bottom.
-  readonly plugins: () => ReadonlyArray<Plugin>;
+  readonly plugins: () => ReadonlyArray<SidebarPlugin>;
   // The start state of each Sidebar plugin id, also of those that are off.
   readonly startStates: ReadonlyMap<string, () => StartState>;
   readonly own: <Values extends OwnValues>(
@@ -62,25 +62,25 @@ export type SettingsEditor = {
   }>;
 };
 
-export type Settings<Plugin> = {
-  readonly read: SettingsReader<Plugin>;
+export type Settings<SidebarPlugin> = {
+  readonly read: SettingsReader<SidebarPlugin>;
   readonly edit: SettingsEditor;
   // A warning for each incorrect option in `cli.json`.
   readonly warnings: ReadonlyArray<string>;
 };
 
 // `plugins` are the Sidebar plugins in the default sequence.
-export function createSettings<Plugin extends DeclaredPlugin>({
+export function createSettings<SidebarPlugin extends DeclaredPlugin>({
   options,
   plugins,
   storage,
   toast,
 }: {
   readonly options: RawOptions;
-  readonly plugins: ReadonlyArray<Plugin>;
+  readonly plugins: ReadonlyArray<SidebarPlugin>;
   readonly storage: Host['storage'];
   readonly toast: Host['ui']['toast'];
-}): Settings<Plugin> {
+}): Settings<SidebarPlugin> {
   const store = createSettingsStore(storage, toast);
   const pluginCell = <Value extends SettingValue>(
     id: string,
@@ -92,6 +92,24 @@ export function createSettings<Plugin extends DeclaredPlugin>({
       option: pluginOptions(options, id)[name],
       store,
     });
+  const ownCells = <Values extends OwnValues>({
+    id,
+    settings,
+  }: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>): {
+    readonly cells: ReadonlyArray<SettingCell<SettingValue>>;
+    readonly readers: OwnReaders<Values>;
+  } => {
+    const cells: Array<SettingCell<SettingValue>> = [];
+    const readers: { [Name in keyof Values]?: () => Values[Name] } = {};
+    for (const name in settings) {
+      const cell = pluginCell(id, name, settings[name]);
+      cells.push(cell);
+      readers[name] = cell.read;
+    }
+    // The loop adds a function for each name of `settings`.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return { cells, readers: readers as OwnReaders<Values> };
+  };
   const sidebar = createSettingCell(SIDEBAR, {
     name: 'sidebar',
     option: options['sidebar'],
@@ -109,9 +127,7 @@ export function createSettings<Plugin extends DeclaredPlugin>({
   const rows = plugins.map((plugin) => {
     const enabled = pluginCell(plugin.id, 'enabled', ENABLED);
     const startState = pluginCell(plugin.id, 'startState', START_STATE);
-    const own = Object.entries(plugin.settings).map(([name, setting]) =>
-      pluginCell(plugin.id, name, setting),
-    );
+    const own = ownCells(plugin).cells;
     return {
       plugin,
       enabled,
@@ -143,18 +159,7 @@ export function createSettings<Plugin extends DeclaredPlugin>({
           .filter(({ enabled }) => enabled.read())
           .map(({ plugin }) => plugin),
       startStates: new Map(rows.map(({ plugin, startState }) => [plugin.id, startState.read])),
-      own: <Values extends OwnValues>({
-        id,
-        settings,
-      }: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>): OwnReaders<Values> => {
-        const readers: { [Name in keyof Values]?: () => Values[Name] } = {};
-        for (const name in settings) {
-          readers[name] = pluginCell(id, name, settings[name]).read;
-        }
-        // The loop adds a function for each name of `settings`.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        return readers as OwnReaders<Values>;
-      },
+      own: (plugin) => ownCells(plugin).readers,
     },
     edit: {
       sidebar: sidebar.editor,

@@ -123,8 +123,8 @@ type CurrentSession = {
 type Requested<Value> = { readonly value: () => Value; readonly follow: () => void };
 
 // Gives a function that keeps `follow` active until the Solid owner of each caller ended. More than one caller starts it 1 time.
-// `follow` runs in the effect itself and not in a nested effect, so the request for the session is before the requests of the
-// Sidebar plugins for its subagents.
+// `follow` runs in the effect itself and not in a nested effect. The request for the session is thus before the requests of
+// the Sidebar plugins for its subagents.
 function createShared(follow: () => void): () => void {
   const [users, setUsers] = createSignal(0);
   const isUsed = createMemo(() => users() > 0);
@@ -257,7 +257,7 @@ export function createSessionData(
     mcpServers: mcpServers.value,
     mcpConfigPaths: mcpConfigPaths.value,
     toolCounts: toolCounts.value,
-    // The effect of `createLocationAnswer` then loads the answer for the session location.
+    // While a Sidebar plugin asks for `toolCounts`, the effect of `createShared` then loads the answer.
     askToolCounts: background.toolCounts.expire,
     folders: () => serverFolders.value() ?? ownFolders,
   };

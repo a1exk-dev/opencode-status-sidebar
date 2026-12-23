@@ -1,54 +1,31 @@
 import { describe, expect, test } from 'vitest';
 import { builtinPlugins } from '../src/plugins/registry.ts';
 import type { Json, RawOptions } from '../src/settings/options.ts';
-import type { SettingEditor, Settings } from '../src/settings/settings.ts';
-import { createSettings } from '../src/settings/settings.ts';
-import type { Stored } from './fakes.ts';
-import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
-import { step } from './open-settings.ts';
+import type { SettingEditor } from '../src/settings/settings.ts';
+import { settleWrites } from './fakes.ts';
+import { BUILTIN_IDS, openSettings, ownEditor, step } from './open-settings.ts';
+
+const LABEL = 'Row limit';
 
 // Makes the settings of the Built-in Sidebar plugins.
-function open(
-  options: RawOptions = {},
-  saved: RawOptions = {},
-): Pick<Settings<unknown>, 'warnings'> & {
-  readonly rowLimit: (id: string) => SettingEditor | undefined;
-  readonly saved: () => object;
-} {
-  const stored: Stored = new Map([['settings', saved]]);
-  const { edit, warnings } = createSettings({
-    options,
-    plugins: builtinPlugins,
-    storage: fakeStorage(stored),
-    toast: fakeToast().toast,
-  });
-  return {
-    warnings,
-    rowLimit: (id) =>
-      edit.plugins
-        .find((plugin) => plugin.id === id)
-        ?.own.find(({ label }) => label === 'Row limit'),
-    saved: () => ({ ...stored.get('settings') }),
-  };
-}
+const open = (options: RawOptions = {}, saved: RawOptions = {}): ReturnType<typeof openSettings> =>
+  openSettings({ options, saved, plugins: builtinPlugins });
 
-// Gives the row limit of `MCP`.
-function mcpLimit({ rowLimit }: ReturnType<typeof open>): SettingEditor {
-  const editor = rowLimit('mcp');
-  if (editor === undefined) {
-    throw new Error('MCP has no row limit.');
-  }
-  return editor;
-}
+const mcpLimit = (settings: ReturnType<typeof open>): SettingEditor =>
+  ownEditor(settings, 'mcp', LABEL);
 
 const mcpOption = (rowLimit: Json): RawOptions => ({ plugins: { mcp: { rowLimit } } });
 
 describe('the row limit', () => {
   test('is 4 by default, only for the Sidebar plugins with a long list', () => {
-    const { rowLimit } = open();
-    expect(
-      ['context', 'speed', 'todo', 'skills', 'mcp', 'agents'].map((id) => rowLimit(id)?.value()),
-    ).toEqual([undefined, undefined, undefined, 4, 4, 4]);
+    const { edit } = open();
+    const limits = edit.plugins.map(({ id, own }) => [
+      id,
+      own.find(({ label }) => label === LABEL)?.value(),
+    ]);
+    expect(limits).toEqual(
+      BUILTIN_IDS.map((id) => [id, ['skills', 'mcp', 'agents'].includes(id) ? 4 : undefined]),
+    );
   });
 
   test.each([1, 20, 'all'])('can be %o in cli.json and in the store', (value) => {

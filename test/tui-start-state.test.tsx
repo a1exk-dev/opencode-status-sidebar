@@ -4,6 +4,7 @@ import type { RawOptions } from '../src/settings/options.ts';
 import { fakeGit } from './fake-git.ts';
 import type { SessionFields } from './fake-host.ts';
 import { fakeHost } from './fake-host.ts';
+import { BUILTIN_IDS } from './open-settings.ts';
 import { openSidebar } from './open-sidebar.tsx';
 
 const MCP = 'plugins.mcp.startState';
@@ -32,7 +33,7 @@ type Opened = {
 async function open(startState?: string, options: RawOptions = {}): Promise<Opened> {
   const [sessionID, setSessionID] = createSignal('ses_a');
   const [tree, setTree] = createSignal(TREE);
-  const others = ['context', 'speed', 'todo', 'skills', 'agents'];
+  const others = BUILTIN_IDS.filter((id) => id !== 'mcp');
   const fake = fakeHost({
     options,
     settings: {

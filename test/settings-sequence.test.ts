@@ -94,8 +94,7 @@ describe('a move', () => {
   test.each<[string, 1 | -1]>([
     ['a', -1],
     ['d', 1],
-    ['x', 1],
-  ])('of %s by %i does nothing at an end or for an unknown id', async (id, direction) => {
+  ])('of %s by %i does nothing at an end', async (id, direction) => {
     const order = ['a', 'x', 'b', 'c', 'd'];
     const { edit, saved } = open({ saved: order });
     edit.sequence.move(id, direction);

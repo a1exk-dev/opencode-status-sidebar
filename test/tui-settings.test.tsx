@@ -5,13 +5,13 @@ import { start } from '../src/tui.tsx';
 import { Pass } from './draw-sidebar.tsx';
 import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim } from './fake-host.ts';
+import { BUILTIN_IDS } from './open-settings.ts';
 import { openSidebar } from './open-sidebar.tsx';
 import { drawFrame } from './render.ts';
 
 const APP = '/srv/app';
-const IDS = ['context', 'speed', 'todo', 'skills', 'mcp', 'agents'];
 
-const allBut = (shown: string): ReadonlyArray<string> => IDS.filter((id) => id !== shown);
+const allBut = (shown: string): ReadonlyArray<string> => BUILTIN_IDS.filter((id) => id !== shown);
 
 const placement = (claim: SlotClaim): string =>
   Object.entries(claim)
@@ -101,7 +101,7 @@ test('enabled: false in cli.json removes the title row and the body of the Sideb
 
 test('with all Sidebar plugins off, only the Header and the versions footer show', async () => {
   const fake = fakeHost({
-    settings: Object.fromEntries(IDS.map((id) => [`plugins.${id}.enabled`, false])),
+    settings: Object.fromEntries(BUILTIN_IDS.map((id) => [`plugins.${id}.enabled`, false])),
   });
   const screen = await openSidebar(fake, fakeGit().git);
   expect(await screen.frame()).toEqual([APP, '', '═'.repeat(30)]);

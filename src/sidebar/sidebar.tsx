@@ -87,12 +87,14 @@ export function Sidebar(props: SidebarProps): JSX.Element {
   );
 }
 
-type PluginRowProps = {
-  readonly plugin: SidebarPlugin;
+// The fold state, the click on the title row, and the colors of one Sidebar plugin.
+type FoldProps = {
   readonly folded: boolean;
-  readonly theme: SidebarTheme;
   readonly onToggle: () => void;
+  readonly theme: SidebarTheme;
 };
+
+type PluginRowProps = FoldProps & { readonly plugin: SidebarPlugin };
 
 // One Sidebar plugin inside its own provider and its own error boundary. The boundary holds the title row too, because the
 // title row calls `count` and `summary`.
@@ -100,23 +102,12 @@ function PluginRow(
   props: PluginRowProps & { readonly provider: SidebarPluginProvider },
 ): JSX.Element {
   const fallback = (error: unknown): JSX.Element => (
-    <PluginBlock
-      title={props.plugin.title}
-      folded={props.folded}
-      theme={props.theme}
-      onToggle={props.onToggle}
-      result={{ error }}
-    />
+    <PluginBlock {...props} title={props.plugin.title} result={{ error }} />
   );
   return (
     <ErrorBoundary fallback={fallback}>
       <props.provider>
-        <CreatedPlugin
-          plugin={props.plugin}
-          folded={props.folded}
-          theme={props.theme}
-          onToggle={props.onToggle}
-        />
+        <CreatedPlugin {...props} />
       </props.provider>
     </ErrorBoundary>
   );
@@ -125,37 +116,19 @@ function PluginRow(
 // Creates the content 1 time. A fold and a change of the sequence do not create it again.
 function CreatedPlugin(props: PluginRowProps): JSX.Element {
   const content = untrack(() => props.plugin.create());
-  return (
-    <PluginBlock
-      title={props.plugin.title}
-      folded={props.folded}
-      theme={props.theme}
-      onToggle={props.onToggle}
-      result={{ content }}
-    />
-  );
+  return <PluginBlock {...props} title={props.plugin.title} result={{ content }} />;
 }
 
 // The content of a Sidebar plugin, or its error after it throws. The Sidebar then calls no function of the Sidebar plugin.
 type PluginResult = { readonly content: SidebarPluginContent } | { readonly error: unknown };
 
+type PluginBlockProps = FoldProps & { readonly title: string; readonly result: PluginResult };
+
 // The title row and the body of one Sidebar plugin.
-function PluginBlock(props: {
-  readonly title: string;
-  readonly folded: boolean;
-  readonly theme: SidebarTheme;
-  readonly onToggle: () => void;
-  readonly result: PluginResult;
-}): JSX.Element {
+function PluginBlock(props: PluginBlockProps): JSX.Element {
   return (
     <>
-      <TitleRow
-        title={props.title}
-        folded={props.folded}
-        theme={props.theme}
-        result={props.result}
-        onToggle={props.onToggle}
-      />
+      <TitleRow {...props} />
       <Show when={!props.folded}>
         <text fg={props.theme.text.base}> </text>
         <box paddingLeft={2}>
@@ -178,13 +151,7 @@ function PluginError(props: { readonly error: unknown; readonly color: RGBA }): 
   return <text fg={props.color}>Error: {message()}</text>;
 }
 
-function TitleRow(props: {
-  readonly title: string;
-  readonly folded: boolean;
-  readonly theme: SidebarTheme;
-  readonly result: PluginResult;
-  readonly onToggle: () => void;
-}): JSX.Element {
+function TitleRow(props: PluginBlockProps): JSX.Element {
   const [hover, setHover] = createSignal(false);
   const renderer = useRenderer();
   // Before the first layout, the right side has no limit.

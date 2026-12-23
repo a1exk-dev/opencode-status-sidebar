@@ -145,7 +145,7 @@ With the Plugin only in `cli.json`, each call fails, and the TUI part shows no t
 
 The 2 parts share only the RPC definition in `src/rpc.ts` and the folder rules in `src/opencode-folders.ts`. The server part must not import OpenTUI, Solid, or a module of the Sidebar, because the server does not draw.
 
-The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state.
+The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state and the saved settings.
 
 ## Build
 

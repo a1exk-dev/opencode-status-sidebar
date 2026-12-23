@@ -1,31 +1,15 @@
 import { expect, test } from 'vitest';
 import { agentsPlugin } from '../src/plugins/agents/agents.tsx';
 import { builtinPlugins } from '../src/plugins/registry.ts';
-import { createSettings } from '../src/settings/settings.ts';
-import type { Stored, Write } from './fakes.ts';
-import { fakeStorage, fakeToast } from './fakes.ts';
-import { step } from './open-settings.ts';
+import type { Write } from './fakes.ts';
+import { openSettings, ownEditor, step } from './open-settings.ts';
 
 function openAgents(write?: Write) {
-  const stored: Stored = new Map();
-  const { toast, toasts } = fakeToast();
-  const { read, edit } = createSettings({
-    options: {},
-    plugins: builtinPlugins,
-    storage: fakeStorage(stored, write),
-    toast,
-  });
-  const editor = edit.plugins
-    .find(({ id }) => id === 'agents')
-    ?.own.find(({ label }) => label === 'Toasts');
-  if (editor === undefined) {
-    throw new Error('Agents & shells has no setting Toasts.');
-  }
+  const settings = openSettings({ plugins: builtinPlugins, write });
   return {
-    editor,
-    toasts,
-    isOn: read.own(agentsPlugin).toasts,
-    saved: () => ({ ...stored.get('settings') }),
+    ...settings,
+    editor: ownEditor(settings, 'agents', 'Toasts'),
+    isOn: settings.read.own(agentsPlugin).toasts,
   };
 }
 

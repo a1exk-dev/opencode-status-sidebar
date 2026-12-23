@@ -17,19 +17,19 @@ export type BuiltinInput = {
 };
 
 // A Built-in Sidebar plugin with own settings of any type. `own` gives the functions of its settings.
-export type BuiltinPlugin = {
+export type RegisteredSidebarPlugin = {
   readonly id: string;
   readonly title: string;
   readonly settings: OwnSettings;
   readonly create: (
     input: BuiltinInput,
-    own: SettingsReader<BuiltinPlugin>['own'],
+    own: SettingsReader<RegisteredSidebarPlugin>['own'],
   ) => SidebarPluginContent;
 };
 
 const builtin = <Values extends OwnValues>(
   plugin: BuiltinSidebarPlugin<BuiltinInput, Values>,
-): BuiltinPlugin => ({
+): RegisteredSidebarPlugin => ({
   id: plugin.id,
   title: plugin.title,
   settings: plugin.settings,
@@ -37,7 +37,7 @@ const builtin = <Values extends OwnValues>(
 });
 
 // The Built-in Sidebar plugins in the default sequence.
-export const builtinPlugins: ReadonlyArray<BuiltinPlugin> = [
+export const builtinPlugins: ReadonlyArray<RegisteredSidebarPlugin> = [
   builtin(contextPlugin),
   builtin(speedPlugin),
   builtin(todoPlugin),
