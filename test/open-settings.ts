@@ -1,3 +1,5 @@
+import { createRoot } from 'solid-js';
+import { onTestFinished } from 'vitest';
 import type { RegisteredSidebarPlugin } from '../src/plugins/registry.ts';
 import type { RawOptions } from '../src/settings/options.ts';
 import type { SettingValue } from '../src/settings/setting.ts';
@@ -33,6 +35,8 @@ type OpenedSettings = Settings<AnyPlugin> & {
   // The content of the store.
   readonly saved: () => object;
   readonly toasts: ReadonlyArray<ToastOptions>;
+  // The warnings until now, in the sequence of their arrival.
+  readonly warnings: ReadonlyArray<string>;
 };
 
 // Makes the settings with the options of `cli.json` and with the saved values.
@@ -44,19 +48,26 @@ export function openSettings({
 }: {
   readonly options?: RawOptions;
   readonly saved?: RawOptions;
-  // The Sidebar plugins in the default sequence.
-  readonly plugins?: ReadonlyArray<AnyPlugin>;
+  // The Sidebar plugins in the default sequence. A function gives a list that changes.
+  readonly plugins?: ReadonlyArray<AnyPlugin> | (() => ReadonlyArray<AnyPlugin>);
   readonly write?: Write;
 } = {}): OpenedSettings {
   const stored: Stored = new Map([['settings', saved]]);
   const { toast, toasts } = fakeToast();
-  const settings = createSettings({
-    options,
-    plugins,
-    storage: fakeStorage(stored, write),
-    toast,
+  const warnings: Array<string> = [];
+  const settings = createRoot((stop) => {
+    onTestFinished(stop);
+    return createSettings({
+      options,
+      plugins: typeof plugins === 'function' ? plugins : () => plugins,
+      storage: fakeStorage(stored, write),
+      toast,
+      warn: (message) => {
+        warnings.push(message);
+      },
+    });
   });
-  return { ...settings, saved: () => ({ ...stored.get('settings') }), toasts };
+  return { ...settings, saved: () => ({ ...stored.get('settings') }), toasts, warnings };
 }
 
 // Gives the own setting with the label.

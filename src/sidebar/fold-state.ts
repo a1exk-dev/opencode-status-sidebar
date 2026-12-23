@@ -39,7 +39,7 @@ export function foldState(
 ): FoldState {
   const [saved, setSaved] = storage.store<Record<string, boolean>>('folded', { initial: {} });
   const [clicks, setClicks] = createSignal<ReadonlyArray<Click>>([]);
-  for (const [id, read] of startStates) {
+  for (const [id, read] of startStates()) {
     // A change of the saved setting can give the same start state again. The clicks then stay.
     const startState = createMemo(read);
     createEffect(
@@ -52,7 +52,7 @@ export function foldState(
       ),
     );
   }
-  const startStateOf = (id: string): StartState => startStates.get(id)?.() ?? 'last';
+  const startStateOf = (id: string): StartState => startStates().get(id)?.() ?? 'last';
   // The family can be empty for a session that opencode does not have.
   const familyOf = (sessionID: string): ReadonlyArray<string> => [
     sessionID,

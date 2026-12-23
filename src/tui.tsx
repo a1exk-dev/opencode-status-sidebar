@@ -77,20 +77,23 @@ function runWhile(isOn: () => boolean, work: () => () => void): void {
   });
 }
 
-// `provider` gives the Plugin Context to each Sidebar plugin. `git` runs the git commands of the Header.
-export function start(host: Host, provider: SidebarPluginProvider, git: RunGit): () => void {
+// Starts this Plugin in the current Solid owner.
+function startInOwner(host: Host, provider: SidebarPluginProvider, git: RunGit): void {
   const toasts = createToastQueue(host.ui.toast);
   const options: RawOptions = host.options;
+  const warn = (message: string): void => {
+    toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
+  };
   const settings = createSettings({
     options,
-    plugins: builtinPlugins,
+    plugins: () => builtinPlugins,
     storage: host.storage,
     toast: toasts,
+    warn,
   });
   const settingsKey = readSettingsKey(options['settingsKey']);
-  const warnings = [...settings.warnings, settingsKey.warning].flatMap((message) => message ?? []);
-  for (const message of warnings) {
-    toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
+  if (settingsKey.warning !== undefined) {
+    warn(settingsKey.warning);
   }
   const versions = { opencode: host.app.version, statusSidebar: pkg.version };
   const startSidebar = (fold: FoldState, openSettings: () => void): (() => void) => {
@@ -122,23 +125,27 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     });
     return releaseAll([background.stop, dialogs.close]);
   };
-  return createRoot((stop) => {
-    // It continues while the Sidebar is off, so the clicks in memory stay.
-    const fold = foldState(
-      { data: host.data, storage: host.storage, ui: { toast: toasts } },
-      settings.read.startStates,
-    );
-    const view = createSettingsView(host, settings.edit);
-    runWhile(settings.read.sidebar, () => startSidebar(fold, view.open));
-    // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
-    onCleanup(startWorkToasts(host, toasts, settings.read.own(agentsPlugin).toasts));
-    onCleanup(toasts.stop);
-    // It works also with `sidebar` off, so that the user can set `sidebar` to on again.
-    addSettingsCommand(host.keymap, view, settingsKey.key);
-    onCleanup(view.close);
+  // It continues while the Sidebar is off, so the clicks in memory stay.
+  const fold = foldState(
+    { data: host.data, storage: host.storage, ui: { toast: toasts } },
+    settings.read.startStates,
+  );
+  const view = createSettingsView(host, settings.edit);
+  runWhile(settings.read.sidebar, () => startSidebar(fold, view.open));
+  // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
+  onCleanup(startWorkToasts(host, toasts, settings.read.own(agentsPlugin).toasts));
+  onCleanup(toasts.stop);
+  // It works also with `sidebar` off, so that the user can set `sidebar` to on again.
+  addSettingsCommand(host.keymap, view, settingsKey.key);
+  onCleanup(view.close);
+}
+
+// `provider` gives the Plugin Context to each Sidebar plugin. `git` runs the git commands of the Header.
+export const start = (host: Host, provider: SidebarPluginProvider, git: RunGit): (() => void) =>
+  createRoot((stop) => {
+    startInOwner(host, provider, git);
     return stop;
   });
-}
 
 export default Plugin.define({
   id: PLUGIN_ID,

@@ -31,6 +31,7 @@ export function createSavedValue<Value extends Json>({
   correct,
   defaultValue,
   expected,
+  isBase = isDeepStrictEqual,
 }: {
   // The name in the store and in the warning.
   readonly name: string;
@@ -41,6 +42,8 @@ export function createSavedValue<Value extends Json>({
   readonly defaultValue: Value;
   // The correct values, for the warning. It follows "must be".
   readonly expected: string;
+  // Tells if a new value is equal to `base`, the value with no saved value. The store does not keep an equal value.
+  readonly isBase?: (value: Value, base: Value) => boolean;
 }): SavedValue<Value> {
   const fromFile = correct(option);
   const base = fromFile ?? defaultValue;
@@ -53,7 +56,7 @@ export function createSavedValue<Value extends Json>({
         if (value === undefined) {
           return;
         }
-        if (isDeepStrictEqual(value, base)) {
+        if (isBase(value, base)) {
           delete draft[name];
         } else {
           draft[name] = value;

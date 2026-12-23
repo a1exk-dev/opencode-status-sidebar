@@ -26,16 +26,12 @@ const groupIn = (options: RawOptions, name: string): RawOptions => {
 export const pluginOptions = (options: RawOptions, id: string): RawOptions =>
   groupIn(groupIn(options, 'plugins'), id);
 
-// Gives a warning for `plugins` and for each `plugins.<id>` that is not an object.
-export function groupWarnings(
-  options: RawOptions,
-  ids: ReadonlyArray<string>,
-): ReadonlyArray<string> {
-  const groups = groupIn(options, 'plugins');
-  return [
-    { name: 'plugins', value: options['plugins'] },
-    ...ids.map((id) => ({ name: `plugins.${id}`, value: groups[id] })),
-  ].flatMap(({ name, value }) =>
-    value === undefined || isGroup(value) ? [] : [optionWarning(name, 'an object')],
-  );
-}
+// Gives the warning for a group that is not an object. `name` is `plugins` or `plugins.<id>`.
+const groupWarning = (name: string, value: Json | undefined): string | undefined =>
+  value === undefined || isGroup(value) ? undefined : optionWarning(name, 'an object');
+
+export const pluginsWarning = (options: RawOptions): string | undefined =>
+  groupWarning('plugins', options['plugins']);
+
+export const pluginWarning = (options: RawOptions, id: string): string | undefined =>
+  groupWarning(`plugins.${id}`, groupIn(options, 'plugins')[id]);

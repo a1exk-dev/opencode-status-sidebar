@@ -1,6 +1,7 @@
+import { createRenderEffect, on } from 'solid-js';
 import type { Host } from '../host.ts';
 import type { RawOptions } from './options.ts';
-import { groupWarnings, pluginOptions } from './options.ts';
+import { pluginOptions, pluginsWarning, pluginWarning } from './options.ts';
 import type { SequenceEditor } from './sequence.ts';
 import { createSequence } from './sequence.ts';
 import type { SettingCell, SettingEditor } from './setting-cell.ts';
@@ -27,8 +28,8 @@ export type SettingsReader<SidebarPlugin> = {
   readonly sidebarMode: () => SidebarMode;
   // The Sidebar plugins that are on, from the top to the bottom.
   readonly plugins: () => ReadonlyArray<SidebarPlugin>;
-  // The start state of each Sidebar plugin id, also of those that are off.
-  readonly startStates: ReadonlyMap<string, () => StartState>;
+  // The start state of each present Sidebar plugin id, also of those that are off.
+  readonly startStates: () => ReadonlyMap<string, () => StartState>;
   readonly own: <Values extends OwnValues>(
     plugin: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>,
   ) => OwnReaders<Values>;
@@ -40,8 +41,8 @@ export type SettingsEditor = {
   readonly sidebarMode: SettingEditor;
   readonly sequence: SequenceEditor;
   readonly all: SavedSettingsEditor;
-  // All Sidebar plugins in their sequence, also those that are off. A read notifies a Solid reader. Each item stays the same object
-  // after a move.
+  // All present Sidebar plugins in their sequence, also those that are off. A read notifies a Solid reader. Each item stays the
+  // same object after a move, and while the list of Sidebar plugins gives the same object for it.
   readonly plugins: ReadonlyArray<{
     readonly id: string;
     readonly title: string;
@@ -51,24 +52,40 @@ export type SettingsEditor = {
   }>;
 };
 
+// One setting of a Sidebar plugin with its name in `cli.json`.
+type PluginCell = SettingCell<SettingValue> & { readonly name: string };
+
+// The values and the editors of all settings of one Sidebar plugin.
+type PluginSettings<SidebarPlugin> = {
+  readonly plugin: SidebarPlugin;
+  readonly enabled: () => boolean;
+  readonly startState: () => StartState;
+  // The name is empty for the group of all its settings.
+  readonly warnings: ReadonlyArray<Pick<PluginCell, 'name' | 'warning'>>;
+  readonly editors: SettingsEditor['plugins'][number];
+};
+
 export type Settings<SidebarPlugin> = {
   readonly read: SettingsReader<SidebarPlugin>;
   readonly edit: SettingsEditor;
-  // A warning for each incorrect option in `cli.json`.
-  readonly warnings: ReadonlyArray<string>;
 };
 
-// `plugins` are the Sidebar plugins in the default sequence.
+// Call it in a Solid owner, which ends the reaction to a new Sidebar plugin.
 export function createSettings<SidebarPlugin extends DeclaredPlugin>({
   options,
   plugins,
   storage,
   toast,
+  warn,
 }: {
   readonly options: RawOptions;
-  readonly plugins: ReadonlyArray<SidebarPlugin>;
+  // The present Sidebar plugins in the default sequence. It notifies a Solid reader when one arrives or goes away. It gives the
+  // same object for a Sidebar plugin that did not change.
+  readonly plugins: () => ReadonlyArray<SidebarPlugin>;
   readonly storage: Host['storage'];
   readonly toast: Host['ui']['toast'];
+  // Gets a warning for each incorrect option in `cli.json`. The warnings for a Sidebar plugin come when it arrives the first time.
+  readonly warn: (message: string) => void;
 }): Settings<SidebarPlugin> {
   const store = createSettingsStore(storage, toast);
   const pluginCell = <Value extends SettingValue>(
@@ -85,14 +102,14 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
     id,
     settings,
   }: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>): {
-    readonly cells: ReadonlyArray<SettingCell<SettingValue>>;
+    readonly cells: ReadonlyArray<PluginCell>;
     readonly readers: OwnReaders<Values>;
   } => {
-    const cells: Array<SettingCell<SettingValue>> = [];
+    const cells: Array<PluginCell> = [];
     const readers: { [Name in keyof Values]?: () => Values[Name] } = {};
     for (const name in settings) {
       const cell = pluginCell(id, name, settings[name]);
-      cells.push(cell);
+      cells.push({ ...cell, name });
       readers[name] = cell.read;
     }
     // The loop adds a function for each name of `settings`.
@@ -109,19 +126,24 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
     option: options['sidebarMode'],
     store,
   });
-  const sequence = createSequence(
-    plugins.map(({ id }) => id),
-    { option: options['order'], store },
-  );
-  const rows = plugins.map((plugin) => {
+  const sequence = createSequence(() => plugins().map(({ id }) => id), {
+    option: options['order'],
+    store,
+  });
+  const createRow = (plugin: SidebarPlugin): PluginSettings<SidebarPlugin> => {
     const enabled = pluginCell(plugin.id, 'enabled', ENABLED);
     const startState = pluginCell(plugin.id, 'startState', START_STATE);
     const own = ownCells(plugin).cells;
     return {
       plugin,
-      enabled,
-      startState,
-      own,
+      enabled: enabled.read,
+      startState: startState.read,
+      warnings: [
+        { name: '', warning: pluginWarning(options, plugin.id) },
+        { name: 'enabled', warning: enabled.warning },
+        { name: 'startState', warning: startState.warning },
+        ...own,
+      ],
       editors: {
         id: plugin.id,
         title: plugin.title,
@@ -130,24 +152,54 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
         own: own.map(({ editor }) => editor),
       },
     };
-  });
-  const rowsInSequence = (): typeof rows =>
-    sequence.read().flatMap((id) => rows.find(({ plugin }) => plugin.id === id) ?? []);
-  const cells = [
-    sidebar,
-    sidebarMode,
-    sequence,
-    ...rows.flatMap(({ enabled, startState, own }) => [enabled, startState, ...own]),
-  ];
+  };
+  const rows = new WeakMap<SidebarPlugin, PluginSettings<SidebarPlugin>>();
+  const rowOf = (plugin: SidebarPlugin): PluginSettings<SidebarPlugin> => {
+    const row = rows.get(plugin) ?? createRow(plugin);
+    rows.set(plugin, row);
+    return row;
+  };
+  const rowsInSequence = (): ReadonlyArray<PluginSettings<SidebarPlugin>> => {
+    const present = plugins();
+    return sequence.read().flatMap((id) => {
+      const plugin = present.find((item) => item.id === id);
+      return plugin === undefined ? [] : [rowOf(plugin)];
+    });
+  };
+  for (const warning of [
+    pluginsWarning(options),
+    sidebar.warning,
+    sidebarMode.warning,
+    sequence.warning,
+  ]) {
+    if (warning !== undefined) {
+      warn(warning);
+    }
+  }
+  // The id and the name of each setting with a warning. A Sidebar plugin that returns does not repeat a warning.
+  const warned = new Set<string>();
+  createRenderEffect(
+    on(plugins, (present) => {
+      for (const { plugin, warnings } of present.map(rowOf)) {
+        for (const { name, warning } of warnings) {
+          const key = `${plugin.id}/${name}`;
+          if (warning !== undefined && !warned.has(key)) {
+            warned.add(key);
+            warn(warning);
+          }
+        }
+      }
+    }),
+  );
   return {
     read: {
       sidebar: sidebar.read,
       sidebarMode: sidebarMode.read,
       plugins: () =>
         rowsInSequence()
-          .filter(({ enabled }) => enabled.read())
+          .filter(({ enabled }) => enabled())
           .map(({ plugin }) => plugin),
-      startStates: new Map(rows.map(({ plugin, startState }) => [plugin.id, startState.read])),
+      startStates: () => new Map(plugins().map((plugin) => [plugin.id, rowOf(plugin).startState])),
       own: (plugin) => ownCells(plugin).readers,
     },
     edit: {
@@ -159,12 +211,5 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
         return rowsInSequence().map(({ editors }) => editors);
       },
     },
-    warnings: [
-      ...groupWarnings(
-        options,
-        plugins.map(({ id }) => id),
-      ),
-      ...cells.flatMap(({ warning }) => warning ?? []),
-    ],
   };
 }

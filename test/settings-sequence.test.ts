@@ -1,21 +1,28 @@
+import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { Json } from '../src/settings/options.ts';
 import { settleWrites } from './fakes.ts';
 import { openSettings } from './open-settings.ts';
 
-const plugins = ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id.toUpperCase(), settings: {} }));
+const NAMES = ['a', 'b', 'c', 'd'];
+
+const PLUGINS = new Map(
+  [...NAMES, 'x', 'y'].map((id) => [id, { id, title: id.toUpperCase(), settings: {} }]),
+);
 
 type Opened = Pick<ReturnType<typeof openSettings>, 'edit' | 'saved' | 'toasts' | 'warnings'> & {
   // The ids of the Sidebar plugins that show, from the top to the bottom.
   readonly shown: () => string;
   // The ids of all Sidebar plugins in the edit interface.
   readonly listed: () => string;
+  // Changes the present Sidebar plugins. The ids are in the default sequence.
+  readonly arrive: (ids: string) => void;
 };
 
 const idsOf = (items: ReadonlyArray<{ readonly id: string }>): string =>
   items.map(({ id }) => id).join(' ');
 
-// Makes the settings of 4 Sidebar plugins with the default sequence a, b, c, d.
+// Makes the settings of 4 Sidebar plugins with the default sequence a, b, c, d. `x` and `y` are absent.
 function open({
   order,
   saved,
@@ -25,8 +32,9 @@ function open({
   readonly saved?: Json;
   readonly off?: ReadonlyArray<string>;
 } = {}): Opened {
+  const [present, setPresent] = createSignal<ReadonlyArray<string>>(NAMES);
   const { read, ...rest } = openSettings({
-    plugins,
+    plugins: () => present().flatMap((id) => PLUGINS.get(id) ?? []),
     options: { order },
     saved: {
       ...(saved === undefined ? null : { order: saved }),
@@ -37,6 +45,9 @@ function open({
     ...rest,
     shown: () => idsOf(read.plugins()),
     listed: () => idsOf(rest.edit.plugins),
+    arrive: (ids) => {
+      setPresent(ids.split(' '));
+    },
   };
 }
 
@@ -110,13 +121,13 @@ describe('a move', () => {
     expect(listed()).toBe('b c a d');
   });
 
-  test('saves only the known ids, and keeps the other saved settings', async () => {
-    const { edit, saved } = open({ saved: ['x', 'c', 'x'], off: ['later'] });
+  test('saves each id 1 time, and keeps the other saved settings', async () => {
+    const { edit, saved } = open({ saved: ['x', 7, 'c', 'x'], off: ['later'] });
     edit.sequence.move('c', 1);
     await settleWrites();
     expect(saved()).toEqual({
       'plugins.later.enabled': false,
-      order: ['a', 'c', 'b', 'd'],
+      order: ['x', 'a', 'c', 'b', 'd'],
     });
   });
 
@@ -132,6 +143,132 @@ describe('a move', () => {
     await settleWrites();
     expect(saved()).toEqual({});
     expect(edit.sequence.changed()).toBe(false);
+  });
+});
+
+describe('an absent Sidebar plugin', () => {
+  // `x` is Weather, `a` is Context, and `b` is MCP in the example of the spec.
+  test('keeps its position when a different one moves', async () => {
+    const { edit, saved, listed, arrive } = open({ saved: ['x', 'a', 'b'] });
+    expect(listed()).toBe('a b c d');
+    edit.sequence.move('b', -1);
+    await settleWrites();
+    expect(saved()).toEqual({ order: ['x', 'b', 'a', 'c', 'd'] });
+    arrive('a b c d x');
+    expect(listed()).toBe('x b a c d');
+  });
+
+  test.each<[string, 1 | -1, ReadonlyArray<string>]>([
+    ['a', 1, ['x', 'b', 'a', 'y', 'c', 'd']],
+    ['b', -1, ['b', 'a', 'x', 'y', 'c', 'd']],
+    ['c', -1, ['a', 'x', 'c', 'b', 'y', 'd']],
+  ])('does not count as a step for %s by %i', async (id, direction, order) => {
+    const { edit, saved } = open({ saved: ['a', 'x', 'b', 'y', 'c', 'd'] });
+    edit.sequence.move(id, direction);
+    await settleWrites();
+    expect(saved()).toEqual({ order });
+  });
+
+  test('takes its position from order in cli.json when it arrives', () => {
+    const { shown, listed, arrive } = open({ order: ['x', 'd'] });
+    expect(listed()).toBe('d a b c');
+    arrive('a b c d x');
+    expect([shown(), listed()]).toEqual(['x d a b c', 'x d a b c']);
+  });
+
+  test('goes to the end with no position, in the sequence of the arrival', () => {
+    const { listed, arrive } = open({ order: ['b'] });
+    arrive('a b c d x y');
+    expect(listed()).toBe('b a c d x y');
+    arrive('a b c d y');
+    arrive('a b c d y x');
+    expect(listed()).toBe('b a c d y x');
+  });
+
+  test('does not move, and the other ones stay', async () => {
+    const { edit, saved } = open({ order: ['x'] });
+    edit.sequence.move('x', 1);
+    await settleWrites();
+    expect(saved()).toEqual({});
+  });
+});
+
+describe('a move and a move back leave no saved sequence', () => {
+  test('with an absent id in order of cli.json', async () => {
+    const { edit, saved } = open({ order: ['x', 'b'] });
+    edit.sequence.move('a', 1);
+    await settleWrites();
+    expect(saved()).toEqual({ order: ['x', 'b', 'c', 'a', 'd'] });
+    edit.sequence.move('a', -1);
+    await settleWrites();
+    expect(saved()).toEqual({});
+  });
+
+  test.each(['a b c d', 'a b c d x', 'a b c d y'])(
+    'when only %s stay after the first move',
+    async (rest) => {
+      const { edit, saved, arrive } = open();
+      arrive('a b c d x y');
+      edit.sequence.move('b', 1);
+      await settleWrites();
+      expect(saved()).toEqual({ order: ['a', 'c', 'b', 'd', 'x', 'y'] });
+      arrive(rest);
+      edit.sequence.move('b', -1);
+      await settleWrites();
+      expect(saved()).toEqual({});
+    },
+  );
+
+  test.each<[string, ReadonlyArray<1 | -1>]>([
+    ['b', [-1, 1]],
+    ['a', [1, -1]],
+    ['a', [1, 1, -1, -1]],
+  ])('when %s moves past an absent id by %j', async (id, directions) => {
+    const { edit, saved } = open({ order: ['a', 'x', 'b', 'y', 'c'] });
+    for (const direction of directions) {
+      edit.sequence.move(id, direction);
+    }
+    await settleWrites();
+    expect(saved()).toEqual({});
+  });
+
+  test('but a move of a Sidebar plugin that then goes away stays', async () => {
+    const { edit, saved, arrive } = open({ order: ['a', 'x', 'b'] });
+    arrive('a b c d x');
+    edit.sequence.move('x', 1);
+    await settleWrites();
+    arrive('a b c d');
+    edit.sequence.move('d', -1);
+    edit.sequence.move('d', 1);
+    await settleWrites();
+    expect(saved()).toEqual({ order: ['a', 'b', 'x', 'c', 'd'] });
+  });
+
+  test('when an id of the last start did not arrive again', async () => {
+    const { edit, saved } = open({ saved: ['a', 'c', 'b', 'd', 'x'] });
+    edit.sequence.move('b', -1);
+    await settleWrites();
+    expect(saved()).toEqual({});
+  });
+
+  test('but a different position of an absent id stays', async () => {
+    const order = ['a', 'x', 'b', 'c', 'd'];
+    const { edit, saved } = open({ saved: order });
+    edit.sequence.move('b', 1);
+    await settleWrites();
+    edit.sequence.move('b', -1);
+    await settleWrites();
+    expect(saved()).toEqual({ order });
+  });
+
+  test('but the sequence of 2 ids that did not arrive stays', async () => {
+    const order = ['a', 'b', 'c', 'd', 'y', 'x'];
+    const { edit, saved } = open({ saved: order });
+    edit.sequence.move('b', 1);
+    await settleWrites();
+    edit.sequence.move('b', -1);
+    await settleWrites();
+    expect(saved()).toEqual({ order });
   });
 });
 

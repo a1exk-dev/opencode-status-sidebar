@@ -9,7 +9,7 @@ test('shows an error toast when the host cannot save the fold state', async () =
     storage: fakeStorage(new Map(), 'rejects'),
     ui: { toast },
   };
-  foldState(host, new Map()).toggle('ses_1', 'todo', true);
+  foldState(host, () => new Map()).toggle('ses_1', 'todo', true);
   await settleWrites();
   expect(toasts).toEqual([
     {
