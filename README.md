@@ -51,33 +51,22 @@ To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.jso
 | ------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. [The toasts](#the-toasts-of-the-subagents-and-shells) continue. With `false`, the Plugin ignores `sidebarMode`. |
 | `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                           |
+| `order`       | A list of Sidebar plugin ids      | Gives [the sequence of the Sidebar plugins](#the-sequence-of-the-sidebar-plugins).                                                                                                                                                                                                                                               |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
-This example for `cli.json` keeps the opencode sidebar items and the opencode directory row:
+#### The sequence of the Sidebar plugins
 
-```json
-{
-  "plugins": [
-    { "package": "@a1exk-dev/opencode-status-sidebar", "options": { "sidebarMode": "append" } }
-  ]
-}
-```
+The option `order` is a list of Sidebar plugin ids, from the top to the bottom. The ids are `context`, `speed`, `todo`, `skills`, `mcp`, and `agents`. This is also the default sequence. The id `agents` is for `Agents & shells`.
+
+- A Sidebar plugin that `order` does not name goes to the end.
+- A Sidebar plugin that is off keeps its position.
+- The Plugin ignores unknown and repeated ids.
+- A saved sequence replaces the full `order`. The Plugin does not mix the 2 sequences.
 
 #### Options of one Sidebar plugin
 
-The option `plugins` has a group for each Sidebar plugin. The name of the group is the id of the Sidebar plugin: `context`, `speed`, `todo`, `skills`, `mcp`, or `agents`. The id `agents` is for `Agents & shells`. This example turns `Speed` off:
-
-```json
-{
-  "plugins": [
-    {
-      "package": "@a1exk-dev/opencode-status-sidebar",
-      "options": { "plugins": { "speed": { "enabled": false } } }
-    }
-  ]
-}
-```
+The option `plugins` has a group for each Sidebar plugin. The name of the group is [the id of the Sidebar plugin](#the-sequence-of-the-sidebar-plugins).
 
 Each group can have these options:
 
@@ -99,7 +88,9 @@ Each of these lists uses the row limit separately:
 
 The lists below `more available` and `not used` always show all items after a click.
 
-This example starts `MCP` folded in each main session and sets its row limit to 8. It also shows all used skills in `Skills`:
+#### Example of the options
+
+This example for `cli.json` uses each option except `sidebar`:
 
 ```json
 {
@@ -107,15 +98,28 @@ This example starts `MCP` folded in each main session and sets its row limit to 
     {
       "package": "@a1exk-dev/opencode-status-sidebar",
       "options": {
+        "sidebarMode": "append",
+        "order": ["mcp", "todo"],
         "plugins": {
+          "speed": { "enabled": false },
+          "skills": { "rowLimit": "all" },
           "mcp": { "startState": "folded", "rowLimit": 8 },
-          "skills": { "rowLimit": "all" }
+          "agents": { "toasts": false }
         }
       }
     }
   ]
 }
 ```
+
+The example has these results:
+
+- The opencode sidebar items and the opencode directory row stay.
+- `MCP` is at the top, then `Todo`, then the other Sidebar plugins in the default sequence.
+- `Speed` is off.
+- `Skills` shows all used skills.
+- `MCP` starts folded in each main session, and its row limit is 8.
+- The subagents and shells show no toasts.
 
 #### Which value wins
 
