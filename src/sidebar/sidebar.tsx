@@ -11,7 +11,7 @@ import { PartsProvider } from '../parts/context.ts';
 import { onLeftClick } from '../parts/left-click.ts';
 import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
-import type { SidebarPlugin, SidebarPluginContent } from '../plugins/plugin.ts';
+import type { SidebarPluginContent } from '../plugins/plugin.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 
@@ -25,13 +25,20 @@ const TITLE_GAP = 1;
 // the provider.
 export type SidebarPluginProvider = (props: { readonly children: JSX.Element }) => JSX.Element;
 
+// A Sidebar plugin whose `create` has its input.
+export type ReadyPlugin = {
+  readonly id: string;
+  readonly title: string;
+  readonly create: () => SidebarPluginContent;
+};
+
 export type SidebarProps = {
   // The path of the session folder for the Header. It is undefined when opencode does not have the session.
   readonly path: string | undefined;
   // The git state for the Header. It is undefined when there is no repo and when there is no git result.
   readonly git: GitState | undefined;
   // The Sidebar plugins from the top to the bottom. A new object with the same `id` is the same Sidebar plugin.
-  readonly plugins: ReadonlyArray<SidebarPlugin>;
+  readonly plugins: ReadonlyArray<ReadyPlugin>;
   // Tells if the Sidebar plugin with the id is folded.
   readonly folded: (id: string) => boolean;
   readonly onToggle: (id: string, folded: boolean) => void;
@@ -44,7 +51,7 @@ export type SidebarProps = {
 export function Sidebar(props: SidebarProps): JSX.Element {
   // The ids are the keys of the rows, so a Sidebar plugin keeps its open lists when the sequence changes.
   const ids = (): ReadonlyArray<string> => props.plugins.map(({ id }) => id);
-  const pluginOf = (id: string): SidebarPlugin | undefined =>
+  const pluginOf = (id: string): ReadyPlugin | undefined =>
     props.plugins.find((plugin) => plugin.id === id);
   const parts: Parts = {
     clock: createMovingClock(() => props.animations()),
@@ -66,7 +73,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                   <Rule glyph="─" color={props.theme.border.base} />
                 </Show>
                 <Show when={pluginOf(id)}>
-                  {(plugin: () => SidebarPlugin): JSX.Element => (
+                  {(plugin: () => ReadyPlugin): JSX.Element => (
                     <PluginRow
                       plugin={plugin()}
                       folded={folded()}
@@ -94,7 +101,7 @@ type FoldProps = {
   readonly theme: SidebarTheme;
 };
 
-type PluginRowProps = FoldProps & { readonly plugin: SidebarPlugin };
+type PluginRowProps = FoldProps & { readonly plugin: ReadyPlugin };
 
 // One Sidebar plugin inside its own provider and its own error boundary. The boundary holds the title row too, because the
 // title row calls `count` and `summary`.

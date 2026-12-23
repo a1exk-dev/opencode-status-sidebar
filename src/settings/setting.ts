@@ -16,6 +16,22 @@ export type Setting<Value extends SettingValue = SettingValue> = {
   readonly expected: string;
 };
 
+// The values of the own settings of a Sidebar plugin, by the name of each setting.
+export type OwnValues = Readonly<Record<string, SettingValue>>;
+
+// The values of a Sidebar plugin with no own settings.
+export type NoValues = Readonly<Record<never, never>>;
+
+// The declaration of the own settings. The name of each setting is also its name in `cli.json`.
+export type OwnSettings<Values extends OwnValues = OwnValues> = {
+  readonly [Name in keyof Values]: Setting<Values[Name]>;
+};
+
+// A function for each own setting. It gives the current value and notifies a Solid reader.
+export type OwnReaders<Values extends OwnValues> = {
+  readonly [Name in keyof Values]: () => Values[Name];
+};
+
 type Common<Value extends SettingValue> = Pick<Setting<Value>, 'label' | 'help' | 'default'>;
 
 export const toggleSetting = (common: Common<boolean>): Setting<boolean> => ({
@@ -26,11 +42,12 @@ export const toggleSetting = (common: Common<boolean>): Setting<boolean> => ({
 
 const alternatives = new Intl.ListFormat('en', { type: 'disjunction' });
 
-export const choiceSetting = <Value extends string>(
+// The values are strings, numbers, or a mix of them.
+export const choiceSetting = <Value extends string | number>(
   input: Common<Value> & Pick<Setting<Value>, 'values'>,
 ): Setting<Value> => ({
   ...input,
-  expected: alternatives.format(input.values.map((value) => `"${value}"`)),
+  expected: alternatives.format(input.values.map((value) => JSON.stringify(value))),
 });
 
 // Gives undefined for a value that the setting does not have. A saved value and an option can have any type.

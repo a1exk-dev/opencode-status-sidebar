@@ -4,9 +4,10 @@ import { createMemo, For, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import { Percentage } from '../../parts/percentage.tsx';
 import type { SessionData } from '../../session-data.ts';
+import type { NoValues } from '../../settings/setting.ts';
 import type { SidebarTheme } from '../../theme.ts';
 import { createWidth } from '../../width.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { shortNumber } from '../short-number.ts';
 import { barCells, sum } from './bar-cells.ts';
 import type { PartTokens, Usage } from './usage.ts';
@@ -32,10 +33,9 @@ const OLD = '~';
 const totalOf = ({ cache, input, reply }: PartTokens): number => cache + input + reply;
 
 // The tokens in the context window and the limit of the model.
-export const contextPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const contextPlugin: SidebarPlugin<NoValues, { readonly session: SessionData }> = {
   id: 'context',
   title: 'Context',
-  settings: {},
   create: ({ session }) => {
     session.ask('models');
     // The Sidebar calls `render`, `count`, and `summary` inside the error boundary of the Sidebar plugin. Each of them

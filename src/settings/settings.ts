@@ -5,7 +5,7 @@ import type { SequenceEditor } from './sequence.ts';
 import { createSequence } from './sequence.ts';
 import type { SettingCell, SettingEditor } from './setting-cell.ts';
 import { createSettingCell } from './setting-cell.ts';
-import type { Setting, SettingValue } from './setting.ts';
+import type { OwnReaders, OwnSettings, OwnValues, Setting, SettingValue } from './setting.ts';
 import type { SavedSettingsEditor } from './settings-store.ts';
 import { createSettingsStore } from './settings-store.ts';
 import type { SidebarMode, StartState } from './shared-settings.ts';
@@ -14,24 +14,11 @@ import { ENABLED, SIDEBAR, SIDEBAR_MODE, START_STATE } from './shared-settings.t
 export type { SequenceEditor } from './sequence.ts';
 export type { SettingEditor } from './setting-cell.ts';
 
-// The values of the own settings of a Sidebar plugin, by the name of each setting.
-export type OwnValues = Readonly<Record<string, SettingValue>>;
-
-// The declaration of the own settings. The name of each setting is also its name in `cli.json`.
-export type OwnSettings<Values extends OwnValues = OwnValues> = {
-  readonly [Name in keyof Values]: Setting<Values[Name]>;
-};
-
-// A function for each own setting. It gives the current value and notifies a Solid reader.
-export type OwnReaders<Values extends OwnValues> = {
-  readonly [Name in keyof Values]: () => Values[Name];
-};
-
 // The part of a Sidebar plugin that needs no session.
 type DeclaredPlugin<Values extends OwnValues = OwnValues> = {
   readonly id: string;
   readonly title: string;
-  readonly settings: OwnSettings<Values>;
+  readonly settings?: OwnSettings<Values>;
 };
 
 // The current values. Each function notifies a Solid reader.

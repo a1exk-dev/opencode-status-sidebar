@@ -6,9 +6,9 @@ import { LongList } from '../../parts/long-list.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
-import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
+import { rowCount, rowLimitSetting } from '../../settings/row-limit.ts';
 import { createCountedList } from '../counted-sessions.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { DescribedSkill } from './described-skill.tsx';
 import type { ListedSkill, ShownSkill, SkillList } from './skill-list.ts';
 import { readSkillList } from './skill-list.ts';
@@ -19,13 +19,13 @@ const createSkillList = (session: SessionData): (() => SkillList) =>
   createCountedList(session, readSkillList);
 
 // The skills that the session and its subagents used, and the source of each skill.
-export const skillsPlugin: BuiltinSidebarPlugin<
-  { readonly session: SessionData },
-  { readonly rowLimit: RowLimit }
+export const skillsPlugin: SidebarPlugin<
+  { readonly rowLimit: RowLimit },
+  { readonly session: SessionData }
 > = {
   id: 'skills',
   title: 'Skills',
-  settings: { rowLimit: ROW_LIMIT },
+  settings: { rowLimit: rowLimitSetting() },
   create: ({ session, settings }) => {
     session.ask('olderMessages', 'skills', 'folders');
     return {

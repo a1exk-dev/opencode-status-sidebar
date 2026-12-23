@@ -1,5 +1,5 @@
 import type { JSX } from '@opentui/solid';
-import type { OwnReaders, OwnSettings, OwnValues } from '../settings/settings.ts';
+import type { NoValues, OwnReaders, OwnSettings, OwnValues } from '../settings/setting.ts';
 
 // The content of a Sidebar plugin. The Sidebar calls each function inside the error boundary of the Sidebar plugin.
 export type SidebarPluginContent = {
@@ -12,22 +12,23 @@ export type SidebarPluginContent = {
   readonly summary?: () => JSX.Element;
 };
 
-// One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin. A module can read `id` and
-// `title` with no session.
-export type SidebarPlugin<Input = void> = {
-  readonly id: string;
-  readonly title: string;
-  // The Sidebar calls it 1 time when it adds the Sidebar plugin, inside the error boundary. The Solid owner ends when the
-  // Sidebar plugin goes away, and not at a fold. The Sidebar plugin asks for its session data here.
-  readonly create: (input: Input) => SidebarPluginContent;
+// What `create` of each Sidebar plugin gets.
+export type PublicInput = {
+  // The id of the current session. It notifies a Solid reader.
+  readonly sessionID: () => string;
 };
 
-// A Sidebar plugin with a declaration of its own settings. `Values` gives the type of each setting, for example
-// `{ rowLimit: number }`. `create` gets a function for each of them. The settings module adds the settings that all Sidebar
-// plugins have, for example `enabled`.
-export type BuiltinSidebarPlugin<
-  Input,
-  Values extends OwnValues = Readonly<Record<never, never>>,
-> = SidebarPlugin<Input & { readonly settings: OwnReaders<Values> }> & {
-  readonly settings: OwnSettings<Values>;
+// One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin. `Values` gives the type of each
+// own setting, for example `{ rowLimit: number }`. This file is public, so it must not import the settings module, which
+// needs the types of the host.
+export type SidebarPlugin<Values extends OwnValues = NoValues, Input = PublicInput> = {
+  readonly id: string;
+  readonly title: string;
+  // The settings module adds the settings that all Sidebar plugins have, for example `enabled`.
+  readonly settings?: OwnSettings<Values>;
+  // The Sidebar calls it 1 time when it adds the Sidebar plugin, inside the error boundary. The Solid owner ends when the
+  // Sidebar plugin goes away, and not at a fold. The Sidebar plugin asks for its session data here.
+  readonly create: (
+    input: Input & { readonly settings: OwnReaders<Values> },
+  ) => SidebarPluginContent;
 };

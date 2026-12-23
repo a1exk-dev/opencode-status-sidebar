@@ -1,26 +1,27 @@
 import type { SessionData } from '../session-data.ts';
-import type { OwnSettings, OwnValues, SettingsReader } from '../settings/settings.ts';
+import type { OwnSettings, OwnValues } from '../settings/setting.ts';
+import type { SettingsReader } from '../settings/settings.ts';
 import type { WorkControls } from '../work-controls.ts';
 import { agentsPlugin } from './agents/agents.tsx';
 import { contextPlugin } from './context/context.tsx';
 import { mcpPlugin } from './mcp/mcp.tsx';
-import type { BuiltinSidebarPlugin, SidebarPluginContent } from './plugin.ts';
+import type { PublicInput, SidebarPlugin, SidebarPluginContent } from './plugin.ts';
 import { skillsPlugin } from './skills/skills.tsx';
 import { speedPlugin } from './speed/speed.tsx';
 import { todoPlugin } from './todo/todo.tsx';
 
 // What a Built-in Sidebar plugin can use. Each of them names only the members that it needs.
-export type BuiltinInput = {
+export type BuiltinInput = PublicInput & {
   // The data of the current session.
   readonly session: SessionData;
   readonly controls: WorkControls;
 };
 
-// A Built-in Sidebar plugin with own settings of any type. `own` gives the functions of its settings.
+// A Sidebar plugin with own settings of any type. `own` gives the functions of its settings.
 export type RegisteredSidebarPlugin = {
   readonly id: string;
   readonly title: string;
-  readonly settings: OwnSettings;
+  readonly settings?: OwnSettings;
   readonly create: (
     input: BuiltinInput,
     own: SettingsReader<RegisteredSidebarPlugin>['own'],
@@ -28,7 +29,7 @@ export type RegisteredSidebarPlugin = {
 };
 
 const builtin = <Values extends OwnValues>(
-  plugin: BuiltinSidebarPlugin<BuiltinInput, Values>,
+  plugin: SidebarPlugin<Values, BuiltinInput>,
 ): RegisteredSidebarPlugin => ({
   id: plugin.id,
   title: plugin.title,

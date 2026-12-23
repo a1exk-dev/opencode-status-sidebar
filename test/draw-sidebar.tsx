@@ -3,8 +3,9 @@ import type { MouseButton } from '@opentui/core/testing';
 import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import type { SidebarPlugin, SidebarPluginContent } from '../src/plugins/plugin.ts';
+import type { SidebarPluginContent } from '../src/plugins/plugin.ts';
 import type { Folded } from '../src/sidebar/fold-state.ts';
+import type { ReadyPlugin } from '../src/sidebar/sidebar.tsx';
 import { Sidebar } from '../src/sidebar/sidebar.tsx';
 import { cellColor, theme } from './render.ts';
 
@@ -13,9 +14,9 @@ export function Pass(props: { readonly children: JSX.Element }): JSX.Element {
 }
 
 // A Sidebar plugin that needs no session.
-export type StubPlugin = Pick<SidebarPlugin, 'id' | 'title'> & SidebarPluginContent;
+export type StubPlugin = Pick<ReadyPlugin, 'id' | 'title'> & SidebarPluginContent;
 
-export const fromStub = ({ id, title, ...content }: StubPlugin): SidebarPlugin => ({
+export const fromStub = ({ id, title, ...content }: StubPlugin): ReadyPlugin => ({
   id,
   title,
   create: () => content,
@@ -96,7 +97,7 @@ export async function drawSidebar(
     width = 30,
   }: DrawOptions = {},
 ): Promise<Draw> {
-  const drawn = (): ReadonlyArray<SidebarPlugin> =>
+  const drawn = (): ReadonlyArray<ReadyPlugin> =>
     (typeof plugins === 'function' ? plugins() : plugins).map(fromStub);
   const clock = new ManualClock();
   const t = await testRender(

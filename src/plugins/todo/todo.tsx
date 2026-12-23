@@ -7,8 +7,9 @@ import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
 import type { SessionData } from '../../session-data.ts';
+import type { NoValues } from '../../settings/setting.ts';
 import { countedMessages, knownMessages } from '../known-messages.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
 import { OpenList } from './open-list.tsx';
 import { Strip } from './strip.tsx';
@@ -61,10 +62,9 @@ const markOf = (session: SessionData, status: Status): ItemMark => {
 const TALLY: ReadonlyArray<Status> = ['in_progress', 'completed', 'pending', 'cancelled'];
 
 // The progress of the todo list of the agent, and the item in progress.
-export const todoPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const todoPlugin: SidebarPlugin<NoValues, { readonly session: SessionData }> = {
   id: 'todo',
   title: 'Todo',
-  settings: {},
   create: ({ session }) => {
     session.ask('olderMessages', 'todoTool');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own items, so an

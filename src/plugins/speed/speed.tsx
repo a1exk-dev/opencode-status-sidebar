@@ -3,8 +3,9 @@ import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from 'solid-js';
 import { useParts } from '../../parts/context.ts';
 import type { SessionData } from '../../session-data.ts';
+import type { NoValues } from '../../settings/setting.ts';
 import { createWidth } from '../../width.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { shortNumber } from '../short-number.ts';
 import type { Bars } from './chart.ts';
 import { CHART_ROWS, chartRows } from './chart.ts';
@@ -50,10 +51,9 @@ function createValues(session: SessionData): () => SpeedValues {
 }
 
 // TTFT, PP, and TG of the last turn, and a chart of TG for the last turns.
-export const speedPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const speedPlugin: SidebarPlugin<NoValues, { readonly session: SessionData }> = {
   id: 'speed',
   title: 'Speed',
-  settings: {},
   create: ({ session }) => {
     session.ask('olderMessages');
     // The Sidebar calls `render` and `summary` inside the error boundary of the Sidebar plugin. Each of them makes its own
