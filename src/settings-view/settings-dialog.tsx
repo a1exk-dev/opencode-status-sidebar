@@ -13,6 +13,10 @@ import { topLevel } from './top-level.ts';
 
 const PADDING = 2;
 
+// The rows above and below the level: the title row, the rule, a blank row after each of them, and the blank rows at the 2 ends.
+// opencode draws the blank row at the top.
+const OUTER_ROWS = 6;
+
 // The title row with the names of the open levels, and the current level.
 export function SettingsDialog(props: {
   readonly keymap: Pick<Host['keymap'], 'layer'>;
@@ -47,7 +51,13 @@ export function SettingsDialog(props: {
       <Rule glyph="═" color={props.theme.text.faint} />
       <Show when={levels.current()} keyed>
         {(state: LevelState): JSX.Element => (
-          <LevelView state={state} keymap={props.keymap} theme={props.theme} onBack={levels.back} />
+          <LevelView
+            state={state}
+            outerRows={OUTER_ROWS}
+            keymap={props.keymap}
+            theme={props.theme}
+            onBack={levels.back}
+          />
         )}
       </Show>
     </box>

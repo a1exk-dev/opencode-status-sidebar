@@ -13,10 +13,10 @@ import type { Row } from './row.ts';
 
 const MIN_LIST_ROWS = 3;
 
-// The rows of the dialog without the list and the keys: the title row, the 2 rules, the 2 lines of the help, and the blank rows.
-const FIXED_ROWS = 12;
-
 const HELP_ROWS = 2;
+
+// The rows of the level without the list and the keys: the help, the rule, and the 3 blank rows between the parts.
+const FIXED_ROWS = HELP_ROWS + 4;
 
 const command = (bind: string, title: string, run: KeymapCommand['run']): KeymapCommand => ({
   bind,
@@ -30,6 +30,8 @@ const elementID = (row: Row): string => `settings-row-${row.id}`;
 // The list, the help, and the keys of one level. The dialog draws the title row above it.
 export function LevelView(props: {
   readonly state: LevelState;
+  // The rows of the dialog above and below the level.
+  readonly outerRows: number;
   // Goes 1 level back. It gives false when the dialog must close.
   readonly onBack: () => boolean;
   readonly keymap: Pick<Host['keymap'], 'layer'>;
@@ -45,7 +47,7 @@ export function LevelView(props: {
   const listRows = (): number =>
     Math.min(
       level().rows().length,
-      Math.max(MIN_LIST_ROWS, size().height - FIXED_ROWS - keyRows()),
+      Math.max(MIN_LIST_ROWS, size().height - props.outerRows - FIXED_ROWS - keyRows()),
     );
   const select = (row: Row | undefined): void => {
     if (row?.id !== selected()?.id) {
@@ -105,7 +107,7 @@ export function LevelView(props: {
     return value?.changed() ? `${CHANGED} changed, ${value.note()}` : '';
   };
   return (
-    <>
+    <box flexShrink={0} gap={1}>
       <scrollbox
         ref={(box: ScrollBoxRenderable) => {
           setList(box);
@@ -153,6 +155,6 @@ export function LevelView(props: {
           )}
         </For>
       </box>
-    </>
+    </box>
   );
 }
