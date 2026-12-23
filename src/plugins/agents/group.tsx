@@ -10,6 +10,8 @@ export function Group<Item>(props: {
   readonly icon: string;
   readonly name: string;
   readonly each: ReadonlyArray<Item>;
+  // The number of items that the closed list shows.
+  readonly limit: number;
   readonly idOf: (item: Item) => string;
   readonly children: (item: () => Item) => JSX.Element;
 }): JSX.Element {
@@ -27,7 +29,9 @@ export function Group<Item>(props: {
         name={{ text: props.name, color: muted() }}
         detail={{ text: String(props.each.length), color: muted() }}
       />
-      <LongList each={rows.ids()}>{rows.row}</LongList>
+      <LongList each={rows.ids()} limit={props.limit}>
+        {rows.row}
+      </LongList>
     </>
   );
 }

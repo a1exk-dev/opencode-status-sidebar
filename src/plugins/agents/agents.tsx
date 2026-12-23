@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
+import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
@@ -50,14 +52,14 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 }
 
 // The running subagents, the background shells, and the ended subagents of the session.
-export const agentsPlugin: BuiltinSidebarPlugin<{
-  readonly session: SessionData;
-  readonly controls: WorkControls;
-}> = {
+export const agentsPlugin: BuiltinSidebarPlugin<
+  { readonly session: SessionData; readonly controls: WorkControls },
+  { readonly rowLimit: RowLimit }
+> = {
   id: 'agents',
   title: 'Agents & shells',
-  settings: {},
-  create: ({ session, controls }) => {
+  settings: { rowLimit: ROW_LIMIT },
+  create: ({ session, controls, settings }) => {
     session.ask('olderMessages');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
     // error in the list stays inside that boundary.
@@ -69,6 +71,7 @@ export const agentsPlugin: BuiltinSidebarPlugin<{
           <Show when={session.sessionID()} keyed>
             <Body
               list={list()}
+              rowLimit={rowCount(settings.rowLimit())}
               onOpenSession={controls.openSession}
               onOpenOutput={controls.openOutput}
             />

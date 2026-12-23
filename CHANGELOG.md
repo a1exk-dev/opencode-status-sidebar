@@ -66,6 +66,7 @@
 - Add a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails. Many toasts at the same time merge, and 2 seconds are between 2 toasts ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Add the option `plugins.<id>.enabled` in `cli.json`. `false` removes a Sidebar plugin and stops the requests that only this Sidebar plugin needs ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add saved settings, which win over `cli.json`. A change of a saved value applies while opencode runs, also for `sidebar` and `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.rowLimit` in `cli.json` for `skills`, `mcp`, and `agents`. It sets the number of items that a long list shows before `↓ more`, from 1 to 20 or `"all"` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Removed
 

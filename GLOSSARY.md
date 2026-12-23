@@ -67,3 +67,7 @@ _Avoid_: Unused skill, remaining skill
 **Source**:
 The place where a **Used skill**, an **Available skill**, or the config of an MCP server comes from, for example the user or the project. The Source of a skill can also be an MCP server.
 _Avoid_: Origin, provider
+
+**Row limit**:
+The number of items that a closed long list of a **Sidebar plugin** shows before `↓ more`.
+_Avoid_: Max rows, list size

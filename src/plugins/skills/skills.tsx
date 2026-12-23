@@ -5,6 +5,8 @@ import { useParts } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
+import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
 import { createCountedList } from '../counted-sessions.ts';
 import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { DescribedSkill } from './described-skill.tsx';
@@ -17,11 +19,14 @@ const createSkillList = (session: SessionData): (() => SkillList) =>
   createCountedList(session, readSkillList);
 
 // The skills that the session and its subagents used, and the source of each skill.
-export const skillsPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const skillsPlugin: BuiltinSidebarPlugin<
+  { readonly session: SessionData },
+  { readonly rowLimit: RowLimit }
+> = {
   id: 'skills',
   title: 'Skills',
-  settings: {},
-  create: ({ session }) => {
+  settings: { rowLimit: ROW_LIMIT },
+  create: ({ session, settings }) => {
     session.ask('olderMessages', 'skills', 'folders');
     return {
       render: (): JSX.Element => {
@@ -29,7 +34,11 @@ export const skillsPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData 
         return (
           // Each session gets its own body, so its lists and its description start closed.
           <Show when={session.sessionID()} keyed>
-            <Body used={list().used} available={list().available} />
+            <Body
+              used={list().used}
+              available={list().available}
+              rowLimit={rowCount(settings.rowLimit())}
+            />
           </Show>
         );
       },
@@ -49,7 +58,12 @@ export const skillsPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData 
   },
 };
 
-function Body(props: Pick<SkillList, 'used' | 'available'>): JSX.Element {
+function Body(
+  props: Pick<SkillList, 'used' | 'available'> & {
+    // The number of used skills that the closed list shows.
+    readonly rowLimit: number;
+  },
+): JSX.Element {
   const parts = useParts();
   // The skill with the open description. Only 1 description is open, also with the 2 lists.
   const [openID, setOpenID] = createSignal<string>();
@@ -65,13 +79,17 @@ function Body(props: Pick<SkillList, 'used' | 'available'>): JSX.Element {
   return (
     <>
       {props.used.length > 0 ? (
-        <LongList each={props.used}>
+        <LongList each={props.used} limit={props.rowLimit}>
           {(skill): JSX.Element => described(skill, (): JSX.Element => <SkillRow skill={skill} />)}
         </LongList>
       ) : (
         <text fg={parts.theme.text.muted}>no skills used yet</text>
       )}
-      <ClosedList text={`${props.available.length} more available`} each={props.available}>
+      <ClosedList
+        text={`${props.available.length} more available`}
+        each={props.available}
+        limit={Number.POSITIVE_INFINITY}
+      >
         {(skill): JSX.Element =>
           described(skill, (): JSX.Element => <AvailableSkillRow skill={skill} />)
         }
