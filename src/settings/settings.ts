@@ -5,8 +5,8 @@ import type { SettingCell, SettingEditor } from './setting-cell.ts';
 import { createSettingCell } from './setting-cell.ts';
 import type { Setting, SettingValue } from './setting.ts';
 import { createSettingsStore } from './settings-store.ts';
-import type { SidebarMode } from './shared-settings.ts';
-import { ENABLED, SIDEBAR, SIDEBAR_MODE } from './shared-settings.ts';
+import type { SidebarMode, StartState } from './shared-settings.ts';
+import { ENABLED, SIDEBAR, SIDEBAR_MODE, START_STATE } from './shared-settings.ts';
 
 export type { SettingEditor } from './setting-cell.ts';
 
@@ -36,6 +36,8 @@ export type SettingsReader<Plugin> = {
   readonly sidebarMode: () => SidebarMode;
   // The Sidebar plugins that are on, from the top to the bottom.
   readonly plugins: () => ReadonlyArray<Plugin>;
+  // The start state of each Sidebar plugin id, also of those that are off.
+  readonly startStates: ReadonlyMap<string, () => StartState>;
   readonly own: <Values extends OwnValues>(
     plugin: Pick<DeclaredPlugin<Values>, 'id' | 'settings'>,
   ) => OwnReaders<Values>;
@@ -50,6 +52,7 @@ export type SettingsEditor = {
     readonly id: string;
     readonly title: string;
     readonly enabled: SettingEditor;
+    readonly startState: SettingEditor;
     readonly own: ReadonlyArray<SettingEditor>;
   }>;
 };
@@ -97,16 +100,22 @@ export function createSettings<Plugin extends DeclaredPlugin>({
   const rows = plugins.map((plugin) => ({
     plugin,
     enabled: pluginCell(plugin.id, 'enabled', ENABLED),
+    startState: pluginCell(plugin.id, 'startState', START_STATE),
     own: Object.entries(plugin.settings).map(([name, setting]) =>
       pluginCell(plugin.id, name, setting),
     ),
   }));
-  const cells = [sidebar, sidebarMode, ...rows.flatMap(({ enabled, own }) => [enabled, ...own])];
+  const cells = [
+    sidebar,
+    sidebarMode,
+    ...rows.flatMap(({ enabled, startState, own }) => [enabled, startState, ...own]),
+  ];
   return {
     read: {
       sidebar: sidebar.read,
       sidebarMode: sidebarMode.read,
       plugins: () => rows.filter(({ enabled }) => enabled.read()).map(({ plugin }) => plugin),
+      startStates: new Map(rows.map(({ plugin, startState }) => [plugin.id, startState.read])),
       own: <Values extends OwnValues>({
         id,
         settings,
@@ -123,10 +132,11 @@ export function createSettings<Plugin extends DeclaredPlugin>({
     edit: {
       sidebar: sidebar.editor,
       sidebarMode: sidebarMode.editor,
-      plugins: rows.map(({ plugin, enabled, own }) => ({
+      plugins: rows.map(({ plugin, enabled, startState, own }) => ({
         id: plugin.id,
         title: plugin.title,
         enabled: enabled.editor,
+        startState: startState.editor,
         own: own.map(({ editor }) => editor),
       })),
     },

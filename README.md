@@ -82,6 +82,23 @@ The option `plugins` has a group for each Sidebar plugin. The name of the group 
 Each group can have these options:
 
 - `enabled`: `true` (default) or `false`. `false` removes the title row and the body of the Sidebar plugin. The Plugin then also stops the requests that only this Sidebar plugin needs. With all Sidebar plugins off, the Sidebar shows only the Header and the versions footer.
+- `startState`: `"last"` (default), `"folded"`, or `"expanded"`. It sets the fold state in which the Sidebar plugin starts.
+  - With `"last"`, all sessions share one saved fold state, which stays after a restart of opencode. With no saved fold state, the Sidebar plugin is expanded.
+  - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops.
+  - A change to `"folded"` or `"expanded"` applies at once in all sessions and removes the earlier clicks on that Sidebar plugin. A change back to `"last"` shows the saved fold state again.
+
+This example starts `MCP` folded in each main session:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": { "plugins": { "mcp": { "startState": "folded" } } }
+    }
+  ]
+}
+```
 
 #### Which value wins
 

@@ -14,7 +14,6 @@ import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin, SidebarPluginContent } from '../plugins/plugin.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
-import type { Folded } from './fold-state.ts';
 
 const EXPANDED = '▼';
 // U+FE0E asks for the text form, so no font draws the marker as an emoji.
@@ -33,7 +32,8 @@ export type SidebarProps = {
   readonly git: GitState | undefined;
   // The Sidebar plugins from the top to the bottom. A new object with the same `id` is the same Sidebar plugin.
   readonly plugins: ReadonlyArray<SidebarPlugin>;
-  readonly folded: () => Folded;
+  // Tells if the Sidebar plugin with the id is folded.
+  readonly folded: (id: string) => boolean;
   readonly onToggle: (id: string, folded: boolean) => void;
   readonly theme: SidebarTheme;
   // Tells if the animations of opencode are on.
@@ -58,7 +58,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
       <PartsProvider value={parts}>
         <For each={ids()}>
           {(id, index): JSX.Element => {
-            const folded = (): boolean => props.folded()[id] ?? false;
+            // The sessions of opencode change many times. An equal fold state draws nothing again.
+            const folded = createMemo(() => props.folded(id));
             return (
               <>
                 <Show when={index() > 0}>

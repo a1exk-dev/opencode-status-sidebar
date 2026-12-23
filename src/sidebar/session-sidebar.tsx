@@ -95,8 +95,10 @@ export function SessionSidebar(props: {
       path={path()}
       git={gitState()}
       plugins={plugins()}
-      folded={props.fold.folded}
-      onToggle={props.fold.toggle}
+      folded={(id) => props.fold.folded(props.sessionID, id)}
+      onToggle={(id, folded) => {
+        props.fold.toggle(props.sessionID, id, folded);
+      }}
       theme={props.host.theme}
       animations={() => animationsOn(props.host.keymap.commands())}
       provider={props.provider}

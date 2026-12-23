@@ -66,6 +66,7 @@
 - Add a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails. Many toasts at the same time merge, and 2 seconds are between 2 toasts ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Add the option `plugins.<id>.enabled` in `cli.json`. `false` removes a Sidebar plugin and stops the requests that only this Sidebar plugin needs ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add saved settings, which win over `cli.json`. A change of a saved value applies while opencode runs, also for `sidebar` and `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.startState` in `cli.json` with the values `"last"`, `"folded"`, and `"expanded"`. With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session, and a click stays only for that session and its subagents ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Removed
 

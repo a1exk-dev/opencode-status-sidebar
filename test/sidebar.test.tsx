@@ -16,7 +16,7 @@ describe('Sidebar', () => {
           path="~"
           git={undefined}
           plugins={plugins.map(fromStub)}
-          folded={() => ({})}
+          folded={() => false}
           onToggle={() => undefined}
           theme={theme}
           animations={() => true}
@@ -123,7 +123,7 @@ describe('Sidebar', () => {
             path="~"
             git={undefined}
             plugins={[fromStub({ id: 'todo', title: 'Todo', render: body('task row') })]}
-            folded={() => ({})}
+            folded={() => false}
             onToggle={() => undefined}
             theme={theme}
             animations={() => true}

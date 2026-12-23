@@ -14,6 +14,7 @@ import { createSessionFamily } from './session-family.ts';
 import { createSettings } from './settings/settings.ts';
 import type { SidebarMode } from './settings/shared-settings.ts';
 import { createOutputDialogs } from './shell-output/output-dialogs.tsx';
+import type { FoldState } from './sidebar/fold-state.ts';
 import { foldState } from './sidebar/fold-state.ts';
 import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
@@ -79,9 +80,8 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
   for (const message of settings.warnings) {
     host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });
   }
-  const fold = foldState(host.storage, host.ui.toast);
   const versions = { opencode: host.app.version, statusSidebar: pkg.version };
-  const startSidebar = (): (() => void) => {
+  const startSidebar = (fold: FoldState): (() => void) => {
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
     const dialogs = createOutputDialogs(host);
@@ -109,7 +109,9 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     return releaseAll([background.stop, dialogs.close]);
   };
   return createRoot((stop) => {
-    runWhile(settings.read.sidebar, startSidebar);
+    // It continues while the Sidebar is off, so the clicks in memory stay.
+    const fold = foldState(host, settings.read.startStates);
+    runWhile(settings.read.sidebar, () => startSidebar(fold));
     runWhile(settings.read.sidebar, () => startWorkToasts(host));
     return stop;
   });

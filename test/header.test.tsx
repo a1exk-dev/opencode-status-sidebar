@@ -61,7 +61,7 @@ async function drawHeader({
         path={path}
         git={git()}
         plugins={plugins.map(fromStub)}
-        folded={() => ({})}
+        folded={() => false}
         onToggle={() => undefined}
         theme={theme}
         animations={() => true}

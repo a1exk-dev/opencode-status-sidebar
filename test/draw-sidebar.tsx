@@ -105,7 +105,7 @@ export async function drawSidebar(
         path="~"
         git={undefined}
         plugins={drawn()}
-        folded={folded}
+        folded={(id) => folded()[id] ?? false}
         onToggle={onToggle}
         theme={theme}
         animations={animations}
