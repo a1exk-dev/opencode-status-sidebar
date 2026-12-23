@@ -114,12 +114,12 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context. `src/server.ts` is the entry of the server part.        |
-| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it. |
-| `test/`    | The vitest tests.                                                                                                                                                                                              |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                 |
+| Path       | Contents                                                                                                                                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context of this Plugin. `src/server.ts` is the entry of the server part. |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it.         |
+| `test/`    | The vitest tests.                                                                                                                                                                                                      |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                         |
 
 ### The 2 parts of the Plugin
 
@@ -196,10 +196,10 @@ The check does these steps:
 2. It sets `checked` to `true`.
 3. When `running` is `false`, it shows 1 toast that names all External Sidebar plugins in the registry.
 
-- **Maximum of 1 toast:** `checked` stays `true` until opencode ends, also after a hot reload of an author's Plugin.
+- **End of `checked`:** `checked` stays `true` until opencode ends. The author guide gives the [effect on the toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 - **No toast after a start of this Plugin:** this Plugin sets `checked` when it starts. No toast shows when `sidebar` is off, or when the user turns this Plugin off later.
 - **End of the wait:** `remove` and the end of the keymap layer stop the wait. A hot reload before the toast starts a new wait of 30 seconds.
-- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. An install that takes longer than 30 seconds can still give an incorrect toast.
+- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. The author guide gives the [effect of a slow installation](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 - **Version of opencode:** the register function does not examine it.
 
 ### Registry
@@ -306,9 +306,22 @@ Do this check after the check of the tarball, before each release on a new openc
 
 Prepare the check:
 
-1. Make the tarball of this Plugin with `bun run build` and `npm pack`.
-2. Clone the [template repo](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). In its `package.json`, set the version of `@a1exk-dev/opencode-status-sidebar` to `file:` and the absolute path of the tarball.
-3. In the clone, run `bun install --no-cache`, `bun run check`, and `npm pack`.
+1. Make the tarball of this Plugin:
+
+   ```sh
+   bun run build
+   npm pack
+   ```
+
+2. Clone the template repo `a1exk-dev/opencode-status-sidebar-plugin-template`. In its `package.json`, set the version of `@a1exk-dev/opencode-status-sidebar` to `file:` and the absolute path of the tarball.
+3. In the clone, make the tarball of `Prompts`:
+
+   ```sh
+   bun install --no-cache
+   bun run check
+   npm pack
+   ```
+
 4. Get the opencode binary of the minimum version from npm. This command does not change your opencode installation:
 
    ```sh
@@ -349,19 +362,19 @@ Prepare the check:
 
 Then examine each case:
 
-| Case              | What you do                                                                                                                                                                                         | Correct result                                                                                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Drawing           | Send 5 prompts.                                                                                                                                                                                     | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                               |
-| Settings          | Type `/status-sidebar`, and open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                       |
-| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                             | The rows go away and return 1 time.                                                                                                                              |
-| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder, and start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                         |
-| Failed `setup`    | In the clone, make `setup` async. After the register call, wait 15 seconds and throw an error. Make the tarball again and start opencode. Then turn the Plugin on in `/plugins`.                    | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                      |
-| Failed hot reload | In the copy of the case `Hot reload`, change `title` and throw an error after the register call.                                                                                                    | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                |
-| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode, and wait 30 seconds.                                                                                                                         | 1 [warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
+| Case              | What you do                                                                                                                                                                                     | Correct result                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drawing           | Send 5 prompts.                                                                                                                                                                                 | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                               |
+| Settings          | Type `/status-sidebar`. Open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                       |
+| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                         | The rows go away and return 1 time.                                                                                                                              |
+| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder. Start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                         |
+| Failed `setup`    | In the clone, make `setup` async. Make `setup` throw an error 15 seconds after the register call. Make the tarball again. Start opencode. Then turn the Plugin on in `/plugins`.                | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                      |
+| Failed hot reload | In the copy of the case `Hot reload`, change `title`. Then add a line that throws an error after the register call.                                                                             | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                |
+| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode. Wait 30 seconds.                                                                                                                         | 1 [warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
 
 ### Check the template repo
 
-An author starts from the template repo [opencode-status-sidebar-plugin-template](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). `check:template` finds a change of `/sdk` that breaks the project of an author. The template repo is private, so you need access to it and an SSH key on GitHub.
+An author starts from the template repo `a1exk-dev/opencode-status-sidebar-plugin-template`. `check:template` finds a change of `/sdk` that breaks the project of an author. The template repo is private, so you need access to it and an SSH key on GitHub.
 
 ```sh
 bun run check:template

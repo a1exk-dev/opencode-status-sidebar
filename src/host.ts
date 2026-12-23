@@ -259,8 +259,8 @@ type MessageListInput = Pick<
   'sessionID' | 'limit' | 'order' | 'cursor'
 >;
 
-// The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context.
-// It gives each module only the members that the module uses.
+// The members of the Plugin Context that the Plugin uses. Only the entry `src/tui.tsx` reads the Plugin Context of this Plugin.
+// The entry gives each module only the members that the module uses.
 // Plugin.Context is assignable to Host, so a test can give a small fake with no type assertion.
 export type Host = {
   readonly options: Context['options'];
