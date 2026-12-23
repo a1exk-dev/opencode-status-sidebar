@@ -2,7 +2,10 @@ import type { SettingsEditor } from '../settings/settings.ts';
 import { HINTS } from './keys.ts';
 import type { Level, OpenLevel } from './level.ts';
 import type { Row } from './row.ts';
-import { opensLevel, resetNote, settingRow, valueText } from './row.ts';
+import { levelValue, resetNote, settingRow, valueText } from './row.ts';
+
+// The part of the settings that the level `Plugins` changes.
+export type PluginsEditor = Pick<SettingsEditor, 'plugins' | 'sequence'>;
 
 type PluginEditor = SettingsEditor['plugins'][number];
 
@@ -26,7 +29,7 @@ const pluginRow = (
     id,
     label: title,
     help: () => 'enter opens the settings of this Sidebar plugin.',
-    value: () => opensLevel(valueText(startState.value())),
+    value: () => levelValue(valueText(startState.value())),
     enter: () => {
       open(pluginLevel(plugin));
     },
@@ -49,10 +52,7 @@ const pluginRow = (
 };
 
 // The Sidebar plugins in their sequence.
-export function pluginsLevel(
-  edit: Pick<SettingsEditor, 'plugins' | 'sequence'>,
-  open: OpenLevel,
-): Level {
+export function pluginsLevel(edit: PluginsEditor, open: OpenLevel): Level {
   // A change of the sequence must not make a new row.
   const rows = new Map(
     edit.plugins.map((plugin) => [plugin.id, pluginRow(plugin, edit.sequence, open)]),

@@ -102,7 +102,7 @@ export function LevelView(props: {
       ),
     ],
   }));
-  const change = (): string => {
+  const changeNote = (): string => {
     const value = selected()?.change;
     return value?.changed() ? `${CHANGED} changed, ${value.note()}` : '';
   };
@@ -134,7 +134,7 @@ export function LevelView(props: {
       </scrollbox>
       <box flexShrink={0} height={HELP_ROWS} overflow="hidden">
         <Cell text={selected()?.help() ?? ''} color={props.theme.text.muted} />
-        <Cell text={change()} color={props.theme.hue.accent[500]} />
+        <Cell text={changeNote()} color={props.theme.hue.accent[500]} />
       </box>
       <Rule glyph="─" color={props.theme.text.faint} />
       <box

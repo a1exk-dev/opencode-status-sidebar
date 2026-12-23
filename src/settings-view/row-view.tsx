@@ -4,7 +4,7 @@ import { Show } from 'solid-js';
 import { useReleaseClick } from '../parts/release-click.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { Cell } from './cell.tsx';
-import type { Row } from './row.ts';
+import type { Row, Tone } from './row.ts';
 
 // The mark of a changed setting.
 export const CHANGED = '•';
@@ -29,7 +29,7 @@ function ClickCell(props: {
   );
 }
 
-// One row of the list: the eye and the label at the left, and the signs of a move, the mark, and the value at the right.
+// One row of the list. The eye and the label are at the left. The signs of a move, the mark, and the value are at the right.
 export function RowView(props: {
   readonly id: string;
   readonly row: Row;
@@ -42,13 +42,13 @@ export function RowView(props: {
     props.row.enter();
   };
   const label = useReleaseClick(enter);
-  const valueColor = (): RGBA =>
+  const toneColor = (tone: Tone): RGBA =>
     ({
       on: props.theme.text.feedback.success.base,
       off: props.theme.text.faint,
       plain: props.theme.text.base,
       muted: props.theme.text.muted,
-    })[props.row.value().tone];
+    })[tone];
   // The space of the 2 signs stays while the row is not selected, so the value does not move.
   const sign = (text: string): string => (props.selected ? text : ' '.repeat(text.length));
   return (
@@ -75,9 +75,7 @@ export function RowView(props: {
         {(toggle: () => NonNullable<Row['toggle']>): JSX.Element => (
           <ClickCell
             text={`${toggle().isOn() ? EYE_ON : EYE_OFF} `}
-            color={
-              toggle().isOn() ? props.theme.text.feedback.success.base : props.theme.text.faint
-            }
+            color={toneColor(toggle().isOn() ? 'on' : 'off')}
             onClick={() => {
               toggle().run();
             }}
@@ -110,7 +108,11 @@ export function RowView(props: {
           onClick={() => props.row.step?.(-1)}
         />
       </Show>
-      <ClickCell text={props.row.value().text} color={valueColor()} onClick={enter} />
+      <ClickCell
+        text={props.row.value().text}
+        color={toneColor(props.row.value().tone)}
+        onClick={enter}
+      />
       <Show when={props.row.step !== undefined}>
         <ClickCell
           text={sign(' ›')}

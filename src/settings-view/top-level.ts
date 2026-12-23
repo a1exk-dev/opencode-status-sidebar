@@ -2,37 +2,32 @@ import { createSignal } from 'solid-js';
 import type { SettingsEditor } from '../settings/settings.ts';
 import { HINTS } from './keys.ts';
 import type { Level, OpenLevel } from './level.ts';
+import type { PluginsEditor } from './plugin-levels.ts';
 import { pluginsLevel } from './plugin-levels.ts';
 import type { Row } from './row.ts';
-import { opensLevel, settingRow } from './row.ts';
+import { levelValue, settingRow } from './row.ts';
 
-type PluginsEditor = Pick<SettingsEditor, 'plugins' | 'sequence'>;
-
-const pluginsRow = (edit: PluginsEditor, open: OpenLevel): Row => ({
+const pluginsRow = (edit: Pick<PluginsEditor, 'plugins'>, enter: Row['enter']): Row => ({
   id: 'plugins',
   label: 'Sidebar plugins',
   help: () => 'On and off, the sequence, and the settings of each one.',
   value: () => {
     const { plugins } = edit;
     const on = plugins.filter(({ enabled }) => enabled.value() === true);
-    return opensLevel(`${on.length}/${plugins.length}`);
+    return levelValue(`${on.length}/${plugins.length}`);
   },
-  enter: () => {
-    open(pluginsLevel(edit, open));
-  },
+  enter,
 });
 
 // The level `Plugins` changes the sequence, so this row opens the same level as the row above it.
-const sequenceRow = (edit: PluginsEditor, open: OpenLevel): Row => {
-  const { changed, resetTo, reset } = edit.sequence;
+const sequenceRow = ({ sequence }: Pick<PluginsEditor, 'sequence'>, enter: Row['enter']): Row => {
+  const { changed, resetTo, reset } = sequence;
   return {
     id: 'sequence',
     label: 'Sequence',
     help: () => 'k and j in the list move a Sidebar plugin.',
-    value: () => opensLevel(changed() ? 'changed' : 'default'),
-    enter: () => {
-      open(pluginsLevel(edit, open));
-    },
+    value: () => levelValue(changed() ? 'changed' : 'default'),
+    enter,
     change: {
       changed,
       // The ids of the sequence do not fit in the dialog.
@@ -73,9 +68,12 @@ const resetAllRow = ({ changedCount, reset }: SettingsEditor['all']): Row => {
 };
 
 export function topLevel(edit: SettingsEditor, open: OpenLevel): Level {
+  const openPlugins = (): void => {
+    open(pluginsLevel(edit, open));
+  };
   const rows = [
-    pluginsRow(edit, open),
-    sequenceRow(edit, open),
+    pluginsRow(edit, openPlugins),
+    sequenceRow(edit, openPlugins),
     settingRow('sidebar', edit.sidebar),
     settingRow('sidebarMode', edit.sidebarMode),
     resetAllRow(edit.all),

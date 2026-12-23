@@ -1,7 +1,7 @@
 import type { SettingValue } from '../settings/setting.ts';
 import type { SettingEditor } from '../settings/settings.ts';
 
-type Tone = 'on' | 'off' | 'plain' | 'muted';
+export type Tone = 'on' | 'off' | 'plain' | 'muted';
 
 type RowValue = { readonly text: string; readonly tone: Tone };
 
@@ -48,7 +48,7 @@ export const valueText = (value: SettingValue): string => {
 };
 
 // The value of a row that opens a level.
-export const opensLevel = (text: string): RowValue => ({ text: `${text} ›`, tone: 'muted' });
+export const levelValue = (text: string): RowValue => ({ text: `${text} ›`, tone: 'muted' });
 
 // Tells which value a reset gives, and its place.
 export const resetNote = ({ resetTo }: Pick<SettingEditor, 'resetTo'>): string =>
