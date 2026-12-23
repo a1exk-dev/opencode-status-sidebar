@@ -1,7 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { createMemo, createSignal, For, Show } from 'solid-js';
-import { useReleaseClick } from '../parts/release-click.ts';
+import { createMemo, For, Show } from 'solid-js';
+import { useHoverClick } from '../parts/hover-click.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 
@@ -54,23 +54,11 @@ function versionLines(versions: Versions, width: number): Array<FooterLine> {
 
 // A click on the gear opens the settings view.
 function Gear(props: { readonly theme: FooterTheme; readonly onClick: () => void }): JSX.Element {
-  const [hover, setHover] = createSignal(false);
-  const click = useReleaseClick(() => {
+  const { hover, handlers } = useHoverClick(() => {
     props.onClick();
   });
   return (
-    <box
-      flexShrink={0}
-      marginLeft={GEAR_GAP}
-      {...click}
-      onMouseOver={() => {
-        setHover(true);
-      }}
-      onMouseOut={() => {
-        click.onMouseOut();
-        setHover(false);
-      }}
-    >
+    <box flexShrink={0} marginLeft={GEAR_GAP} {...handlers}>
       <text
         wrapMode="none"
         selectable={false}
