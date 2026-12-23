@@ -7,7 +7,6 @@ import {
   createSignal,
   ErrorBoundary,
   For,
-  Index,
   Show,
   untrack,
 } from 'solid-js';
@@ -21,6 +20,8 @@ import { onLeftClick } from '../parts/left-click.ts';
 import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin } from '../plugins/plugin.ts';
+import { foldedNow, keepClick, shown } from '../../prototypes/m4-settings-view/settings.ts';
+import { ProtoPlugin } from '../parts/long-list.tsx';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 import type { Folded } from './rows.ts';
@@ -51,7 +52,7 @@ export type SidebarProps = {
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
-  const rows = createMemo(() => pluginRows(props.plugins, props.folded()));
+  const rows = createMemo(() => pluginRows(shown(props.plugins), props.folded()));
   const parts: Parts = {
     clock: createMovingClock(() => props.animations()),
     get theme(): SidebarTheme {
@@ -62,8 +63,10 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     <box width="100%">
       <Header path={props.path} git={props.git} theme={props.theme} />
       <PartsProvider value={parts}>
-        <Index each={rows()}>
-          {(row): JSX.Element => {
+        <For each={shown(props.plugins)}>
+          {(own): JSX.Element => {
+            // PROTOTYPE: rows by id, because the sequence can change.
+            const row = () => rows().find((r) => r.plugin === own) ?? { plugin: own, folded: false, ruleAbove: false };
             // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
             // change does not draw the body again.
             const plugin = untrack(row).plugin;
@@ -71,10 +74,11 @@ export function Sidebar(props: SidebarProps): JSX.Element {
               plugin,
               theme: props.theme,
               get folded(): boolean {
-                return row().folded;
+                return foldedNow(own.id, row().folded);
               },
               onToggle: (): void => {
-                props.onToggle(plugin.id, !row().folded);
+                const next = !foldedNow(own.id, row().folded);
+                if (!keepClick(own.id, next)) props.onToggle(plugin.id, next);
               },
             };
             const fallback = (error: unknown): JSX.Element => (
@@ -88,13 +92,15 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 {/* The boundary holds the title row too, because the title row calls count and summary. */}
                 <ErrorBoundary fallback={fallback}>
                   <props.provider>
-                    <PluginBlock {...block} />
+                    <ProtoPlugin.Provider value={own.id}>
+                      <PluginBlock {...block} />
+                    </ProtoPlugin.Provider>
                   </props.provider>
                 </ErrorBoundary>
               </>
             );
           }}
-        </Index>
+        </For>
       </PartsProvider>
     </box>
   );

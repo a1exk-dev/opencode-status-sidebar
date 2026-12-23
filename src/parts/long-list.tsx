@@ -1,10 +1,13 @@
 import type { JSX } from '@opentui/solid';
-import { createSignal, For, Show } from 'solid-js';
+import { createContext, createSignal, For, Show, useContext } from 'solid-js';
+import { limitOf } from '../../prototypes/m4-settings-view/settings.ts';
 import { onLeftClick } from './left-click.ts';
 import { MoreRow } from './more-row.tsx';
 
 // The number of rows of a closed list when the Sidebar plugin gives no limit.
 export const DEFAULT_LIMIT = 4;
+// PROTOTYPE: the id of the Sidebar plugin around a list.
+export const ProtoPlugin = createContext<string>();
 
 // The state of a list that the parent of the list keeps.
 export type OpenState = { readonly open: boolean; readonly onToggle: () => void };
@@ -29,7 +32,8 @@ export function LongList<Item>(props: {
       props.state.onToggle();
     }
   };
-  const limit = (): number => props.limit ?? DEFAULT_LIMIT;
+  const id = useContext(ProtoPlugin);
+  const limit = (): number => props.limit ?? limitOf(id);
   const shown = (): ReadonlyArray<Item> => (open() ? props.each : props.each.slice(0, limit()));
   return (
     <>
