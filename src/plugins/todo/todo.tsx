@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
@@ -116,7 +116,7 @@ function Body(props: {
   // The text of a body with no items.
   readonly emptyText: string;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   // The list starts closed. The Plugin does not store this state, and a new list from the agent does not change it.
   const [open, setOpen] = createSignal(false);
   const onToggle = useToggleClick(() => setOpen(!open()));
@@ -135,7 +135,7 @@ function Body(props: {
           <MoreRow open={open()} />
         </box>
       ) : (
-        <text fg={parts.theme.text.muted}>{props.emptyText}</text>
+        <text fg={theme.text.muted}>{props.emptyText}</text>
       )}
     </>
   );

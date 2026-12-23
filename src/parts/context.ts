@@ -20,3 +20,20 @@ export function useParts(): Parts {
   }
   return parts;
 }
+
+// Gives the theme of the Sidebar. Each read of a member gives the current theme, so a color changes with the theme. A member
+// that a caller reads outside a Solid computation does not change.
+export function useTheme(): SidebarTheme {
+  const parts = useParts();
+  return {
+    get text(): SidebarTheme['text'] {
+      return parts.theme.text;
+    },
+    get hue(): SidebarTheme['hue'] {
+      return parts.theme.hue;
+    },
+    get border(): SidebarTheme['border'] {
+      return parts.theme.border;
+    },
+  };
+}

@@ -103,6 +103,13 @@ describe('Tally', () => {
     d.destroy();
   });
 
+  test('draws a string in the muted color', async () => {
+    const d = await drawTally(() => ['2/5', { mark: 'failed' }]);
+    expect((await d.frame())[0]).toBe('▶\uFE0E Todo:                 2/5  \u{F0159}');
+    expect([d.fg(0, 24), d.fg(0, 29)]).toEqual([theme.text.muted, feedback.error.base]);
+    d.destroy();
+  });
+
   test('draws a glyph of the Sidebar plugin and its count in the color of the glyph', async () => {
     const d = await drawTally(() => [{ mark: { glyph: '@', color: accent }, count: 7 }]);
     expect((await d.frame())[0]).toBe('▶\uFE0E Todo:                   @  7');

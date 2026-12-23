@@ -1,7 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import type { SessionData } from '../../session-data.ts';
 import { createWidth } from '../../width.ts';
 import type { BuiltinSidebarPlugin } from '../plugin.ts';
@@ -73,17 +73,17 @@ export const speedPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }
 };
 
 function Body(props: { readonly values: SpeedValues }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   return (
     <>
       <Columns
         first={seconds(props.values.last.ttft)}
         second={rate(props.values.last.pp)}
         third={tgText(props.values.last)}
-        color={parts.theme.text.base}
+        color={theme.text.base}
         bold
       />
-      <Columns first="TTFT" second="PP" third="TG" color={parts.theme.text.muted} />
+      <Columns first="TTFT" second="PP" third="TG" color={theme.text.muted} />
       <Show when={props.values.bars.speeds.length >= MIN_BARS}>
         <Chart bars={props.values.bars} />
       </Show>
@@ -93,7 +93,7 @@ function Body(props: { readonly values: SpeedValues }): JSX.Element {
 
 // The bars start at the left edge, and the scale is at the right edge. A blank row is above the chart.
 function Chart(props: { readonly bars: Bars }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const measured = createWidth(0);
   const rows = createMemo(() => chartRows(props.bars, measured.width()));
   return (
@@ -101,10 +101,10 @@ function Chart(props: { readonly bars: Bars }): JSX.Element {
       <Index each={rows()}>
         {(row): JSX.Element => (
           <box flexDirection="row" width="100%" height={1}>
-            <RowPart text={row().older} color={parts.theme.text.muted} />
-            <RowPart text={row().last} color={parts.theme.hue.accent[500]} />
+            <RowPart text={row().older} color={theme.text.muted} />
+            <RowPart text={row().last} color={theme.hue.accent[500]} />
             <box flexGrow={1} />
-            <RowPart text={row().scale} color={parts.theme.text.faint} />
+            <RowPart text={row().scale} color={theme.text.faint} />
           </box>
         )}
       </Index>

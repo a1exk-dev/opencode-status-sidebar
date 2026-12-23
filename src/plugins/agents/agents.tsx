@@ -3,7 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
-import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
+import { ROW_LIMIT } from '../../settings/row-limit.ts';
 import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
@@ -83,7 +83,7 @@ export const agentsPlugin: BuiltinSidebarPlugin<
           <Show when={session.sessionID()} keyed>
             <Body
               list={list()}
-              rowLimit={rowCount(settings.rowLimit())}
+              rowLimit={settings.rowLimit()}
               onOpenSession={controls.openSession}
               onOpenOutput={controls.openOutput}
             />

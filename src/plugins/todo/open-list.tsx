@@ -1,7 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { Index } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import { ListRow } from '../../parts/list-row.tsx';
 import type { ItemMark } from '../../parts/mark.tsx';
 import type { SidebarTheme } from '../../theme.ts';
@@ -19,13 +19,13 @@ export function OpenList(props: {
   readonly items: ReadonlyArray<TodoItem>;
   readonly markOf: (status: Status) => ItemMark;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   return (
     <Index each={props.items}>
       {(item): JSX.Element => (
         <ListRow
           mark={props.markOf(item().status)}
-          name={{ text: item().name, color: NAME_COLORS[item().status](parts.theme) }}
+          name={{ text: item().name, color: NAME_COLORS[item().status](theme) }}
           struck={item().status === 'cancelled'}
         />
       )}

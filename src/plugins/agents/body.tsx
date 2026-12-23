@@ -1,6 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
 import type { BackgroundShell } from '../../shells.ts';
 import { EndedList } from './ended-list.tsx';
 import { Group } from './group.tsx';
@@ -15,16 +16,16 @@ import { runningCount } from './work-list.ts';
 export function Body(props: {
   readonly list: WorkList;
   // The number of items that each long list shows before `↓ more`.
-  readonly rowLimit: number;
+  readonly rowLimit: RowLimit;
   readonly onOpenSession: (sessionID: string) => void;
   readonly onOpenOutput: (shell: BackgroundShell) => void;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const clock = createSecondsClock();
   return (
     <>
       <Show when={runningCount(props.list) === 0}>
-        <text fg={parts.theme.text.muted}>nothing running</text>
+        <text fg={theme.text.muted}>nothing running</text>
       </Show>
       <Show when={props.list.subagents.length > 0}>
         <Group

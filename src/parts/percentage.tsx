@@ -1,7 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import type { SidebarTheme } from '../theme.ts';
-import { useParts } from './context.ts';
+import { useTheme } from './context.ts';
 
 const WARNING_FROM = 50;
 const ERROR_FROM = 85;
@@ -20,9 +20,9 @@ export function Percentage(props: {
   readonly value: number;
   readonly prefix?: string;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   return (
-    <text flexShrink={0} wrapMode="none" fg={levelColor(props.value, parts.theme)}>
+    <text flexShrink={0} wrapMode="none" fg={levelColor(props.value, theme)}>
       {`${props.prefix ?? ''}${props.value}%`}
     </text>
   );

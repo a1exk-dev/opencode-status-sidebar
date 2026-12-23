@@ -1,6 +1,7 @@
 import type { JSX } from '@opentui/solid';
-import { useParts } from './context.ts';
-import type { Label } from './label.ts';
+import { useTheme } from './context.ts';
+import type { LabelText } from './label.ts';
+import { labelsOf } from './label.ts';
 import { Labels } from './labels.tsx';
 import { useToggleClick } from './toggle-click.ts';
 
@@ -11,24 +12,20 @@ export const toggleSign = (open: boolean): string => (open ? '−' : '+');
 // the state and draws the list.
 export function SignRow(props: {
   // A string is in the muted color.
-  readonly text: string | ReadonlyArray<Label>;
+  readonly text: LabelText | ReadonlyArray<LabelText>;
   readonly open: boolean;
   readonly onToggle: () => void;
 }): JSX.Element {
-  const parts = useParts();
-  const labels = (): ReadonlyArray<Label> =>
-    typeof props.text === 'string'
-      ? [{ text: props.text, color: parts.theme.text.muted }]
-      : props.text;
+  const theme = useTheme();
   const onToggle = useToggleClick(() => {
     props.onToggle();
   });
   return (
     <box flexDirection="row" width="100%" justifyContent="space-between" onMouseDown={onToggle}>
       <box flexDirection="row" flexShrink={1} overflow="hidden">
-        <Labels labels={labels()} gap="" />
+        <Labels labels={labelsOf(props.text, theme.text.muted)} gap="" />
       </box>
-      <text flexShrink={0} wrapMode="none" fg={parts.theme.text.muted}>
+      <text flexShrink={0} wrapMode="none" fg={theme.text.muted}>
         {toggleSign(props.open)}
       </text>
     </box>

@@ -205,4 +205,22 @@ describe('ListRow', () => {
     expect([d.fg(2, 2), d.fg(3, 5), d.fg(3, 28)]).toEqual([muted, muted, accent]);
     d.destroy();
   });
+
+  test('gives the base color to a name as a string, and the muted color to each other string', async () => {
+    const d = await drawSidebar([
+      withRow((): JSX.Element => (
+        <>
+          <ListRow lead="└ " mark="done" name="github" detail="12 tools" />
+          <ListRow name="gitlab" detail={['@dev', { text: '×3', color: accent }]} />
+        </>
+      )),
+    ]);
+    expect((await d.frame()).slice(2)).toEqual([
+      '  └ \u{F0133}  github         12 tools',
+      '  gitlab              @dev  ×3',
+    ]);
+    expect([d.fg(2, 2), d.fg(2, 7), d.fg(2, 22)]).toEqual([muted, base, muted]);
+    expect([d.fg(3, 2), d.fg(3, 22), d.fg(3, 28)]).toEqual([base, muted, accent]);
+    d.destroy();
+  });
 });
