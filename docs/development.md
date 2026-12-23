@@ -31,19 +31,20 @@ bun run check
 
 ## Scripts
 
-| Script                   | What it does                                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file. |
-| `bun run build`          | Writes `dist/` from `src/`. See [Build](#build).                                               |
-| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.         |
-| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                        |
-| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                        |
-| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                         |
-| `bun run test`           | Runs the vitest tests on Node.                                                                 |
-| `bun run spelling`       | Runs cspell on the Markdown and source files.                                                  |
-| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                       |
+| Script                   | What it does                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file.                  |
+| `bun run build`          | Writes `dist/` from `src/`. See [Build](#build).                                                                |
+| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.                          |
+| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                                         |
+| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                                         |
+| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                                          |
+| `bun run test`           | Runs the vitest tests on Node.                                                                                  |
+| `bun run spelling`       | Runs cspell on the Markdown and source files.                                                                   |
+| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                                        |
+| `bun run check:template` | Runs the checks of the template repo with this Plugin. See [Check the template repo](#check-the-template-repo). |
 
-`bun run check` runs each script, also after a script fails. You see all problems in one run.
+`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template`.
 
 ## Container
 
@@ -298,6 +299,33 @@ OPENCODE_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-
 Open a session, and send a prompt that makes no todo list. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
 
 To start only the TUI part, as for a user who has the Plugin only in `cli.json`, use `OPENCODE_CLI_CONFIG_CONTENT` with the same value. `Todo` then shows `no tasks yet`.
+
+### Check the template repo
+
+An author starts from the template repo [opencode-status-sidebar-plugin-template](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). `check:template` finds a change of `/sdk` that breaks the project of an author. The template repo is private, so you need access to it and an SSH key on GitHub.
+
+```sh
+bun run check:template
+```
+
+The script does these steps in a new temporary folder, and it deletes the folder at the end:
+
+1. It runs `bun run build` and `npm pack` in this repo.
+2. It clones the template repo.
+3. It puts the `.tgz` file in place of the version of this Plugin in `package.json` of the clone, and it runs `bun install`.
+4. It runs `bun run check` in the clone: the types, the unit tests, and the build.
+
+The script stops with a non-zero exit code when one of these steps fails.
+
+To examine a change of the template repo before you push it, give the path of your clone. The script also accepts a URL. It uses only the commits, not the changes that you did not commit:
+
+```sh
+bun run check:template /absolute/path/to/opencode-status-sidebar-plugin-template
+```
+
+The script does not draw. To see the sample `Prompts` in opencode, obey the README of the template repo.
+
+When you correct `build.ts` of the template repo, name the correction in `CHANGELOG.md`. The existing copies of the template repo do not get it.
 
 ## Render tests
 
