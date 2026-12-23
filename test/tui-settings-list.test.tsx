@@ -111,6 +111,29 @@ test('on a screen with 50 columns and 18 rows, the title, the help, and the 2 li
   expect(rows).toContain('x'.repeat(44));
 });
 
+// The label of the selected row on the screen. Only the selected row shows `‹`.
+const selectedOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
+  labels((await rows()).filter((row) => row.includes('‹')))[0];
+
+test('after a scroll with the wheel, the selected row is the nearest visible row', async () => {
+  const screen = await opened(50, 18);
+  await screen.press('down');
+  await screen.rows();
+  await screen.dialog.scroll('down', 6);
+  expect(labels(await screen.rows())).toEqual(['Size 1', 'Size 2', 'Size 3', 'Size 4']);
+  expect(await selectedOf(screen)).toBe('Size 1');
+  await screen.dialog.scroll('down', 6);
+  expect(await selectedOf(screen)).toBe('Size 2');
+  await screen.press('right');
+  expect((await screen.rows()).find((row) => row.includes('Size 2'))).toMatch(/• ‹ 3 ›$/u);
+  await screen.press('up');
+  await screen.press('up');
+  await screen.press('up');
+  expect(await selectedOf(screen)).toBe('Size 7');
+  await screen.dialog.scroll('up', 6);
+  expect(await selectedOf(screen)).toBe('Size 6');
+});
+
 test('a lower screen keeps the selected row visible', async () => {
   const screen = await opened(160, 40);
   await screen.press('up');

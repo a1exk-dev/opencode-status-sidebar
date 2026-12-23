@@ -65,6 +65,16 @@ export function LevelView(props: {
     }
   };
   createEffect(showSelected);
+  // The wheel can move the selected row out of the list. A key must not change a row that the user does not see.
+  const selectVisible = (): void => {
+    const box = list();
+    if (box !== undefined) {
+      const rows = level().rows();
+      const index = rows.findIndex(({ id }) => id === selected()?.id);
+      const last = box.scrollTop + box.height - 1;
+      select(rows[Math.min(Math.max(index, box.scrollTop), last)]);
+    }
+  };
   props.keymap.layer(() => ({
     // Only this mode is active while a dialog is open.
     mode: 'modal',
@@ -101,7 +111,7 @@ export function LevelView(props: {
         }}
         flexShrink={0}
         height={listRows()}
-        scrollbarOptions={{ visible: false }}
+        scrollbarOptions={{ visible: false, onChange: selectVisible }}
         // A lower screen makes the list lower only in the next layout.
         onSizeChange={showSelected}
       >
