@@ -73,7 +73,7 @@ Each group can have these options:
 - `enabled`: `true` (default) or `false`. `false` removes the title row and the body of the Sidebar plugin. The Plugin then also stops the requests that only this Sidebar plugin needs. With all Sidebar plugins off, the Sidebar shows only the Header and the versions footer.
 - `startState`: `"last"` (default), `"folded"`, or `"expanded"`. It sets the fold state in which the Sidebar plugin starts.
   - With `"last"`, all sessions share one saved fold state, which stays after a restart of opencode. With no saved fold state, the Sidebar plugin is expanded.
-  - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops.
+  - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops. An edit of the options in `cli.json` starts the Plugin again and removes these clicks.
   - A change to `"folded"` or `"expanded"` applies at once in all sessions and removes the earlier clicks on that Sidebar plugin. A change back to `"last"` shows the saved fold state again.
 - `rowLimit`: a whole number from 1 to 20, or `"all"`. The default is 4. Only `skills`, `mcp`, and `agents` have this option. It sets the row limit: the number of items that a closed long list shows before `↓ more`. With `"all"`, the lists show each item and no `↓ more`.
 - `toasts`: `true` (default) or `false`. Only the group `agents` has this option. `false` turns off [the toasts of the subagents and shells](#the-toasts-of-the-subagents-and-shells).
@@ -131,7 +131,7 @@ The Plugin can also save the value of a setting in a file of opencode. It never 
 
 The saved values apply to all projects. A change of a saved value applies at once, with no restart of opencode.
 
-An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. The Plugin ignores the names that it does not know.
+An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. Each warning stays on the screen for a minimum of 2 seconds before the next toast of the Plugin. The Plugin ignores the names that it does not know.
 
 ### Sidebar plugins
 

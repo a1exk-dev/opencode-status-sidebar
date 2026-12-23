@@ -21,7 +21,7 @@ import type { RawOptions } from '../src/settings/options.ts';
 import plugin from '../src/tui.tsx';
 import type { FakeDialogs } from './fake-dialog.tsx';
 import { fakeDialogs } from './fake-dialog.tsx';
-import type { ToastOptions } from './fakes.ts';
+import type { ToastOptions, Write } from './fakes.ts';
 import { fakeStorage, fakeToast } from './fakes.ts';
 import { dialogTheme, theme } from './render.ts';
 
@@ -40,6 +40,8 @@ type FakeHostInput = {
   readonly options?: RawOptions;
   // The saved settings by their flat names, for example `plugins.mcp.enabled`.
   readonly settings?: RawOptions;
+  // The result of each write of the fold state and of the settings.
+  readonly write?: Write;
   // The reachable commands of opencode.
   readonly commands?: Host['keymap']['commands'];
   // The folder of each session.
@@ -148,6 +150,7 @@ export const shellNotFound = ({ id }: { readonly id: string }): Promise<never> =
 export function fakeHost({
   options = {},
   settings = {},
+  write,
   commands = () => [],
   sessions = () => ({ ses_1: '/srv/app' }),
   tree = () => ({}),
@@ -204,7 +207,7 @@ export function fakeHost({
   const [drawn, setDrawn] = createSignal<ReadonlyArray<Claim>>([]);
   const released: Array<Claim> = [];
   const { toast, toasts } = fakeToast();
-  const storage = fakeStorage(new Map([['settings', settings]]));
+  const storage = fakeStorage(new Map([['settings', settings]]), write);
   const [, writeSettings] = storage.store<Record<string, RawOptions[string]>>('settings', {
     initial: {},
   });

@@ -6,7 +6,7 @@ import { oneLine } from './one-line.ts';
 import { cutEnd } from './parts/cut.ts';
 import { releaseAll } from './release-all.ts';
 import type { SessionFamily } from './session-family.ts';
-import { createToastQueue } from './toast-queue.ts';
+import type { ToastQueue } from './toast-queue.ts';
 import type { ToastOptions } from './toast.ts';
 import type { ToastEvent, ToastGroup } from './waiting-work.ts';
 import { createWaitingWork } from './waiting-work.ts';
@@ -70,25 +70,20 @@ export type WorkToasts = {
 };
 
 export function createWorkToasts(
+  { data, renderer }: Pick<Host, 'renderer'> & { readonly data: Pick<Host['data'], 'on'> },
   {
-    data,
-    ui: { toast },
-    renderer,
-  }: Pick<Host, 'renderer'> & {
-    readonly data: Pick<Host['data'], 'on'>;
-    readonly ui: Pick<Host['ui'], 'toast'>;
-  },
-  {
+    queue,
     family,
     isOn,
   }: {
+    readonly queue: Pick<ToastQueue, 'setSource' | 'update' | 'hold'>;
     readonly family: Pick<SessionFamily, 'shownFamily' | 'watch'>;
     // Notifies a Solid reader. While it gives false, no toast shows or waits.
     readonly isOn: () => boolean;
   },
 ): WorkToasts {
   const waiting = createWaitingWork();
-  const queue = createToastQueue(toast, () => {
+  queue.setSource(() => {
     const events = waiting.takeNext();
     return events && toToast(events, renderer.widthMethod);
   });
@@ -101,7 +96,6 @@ export function createWorkToasts(
     return dispose;
   });
   const stop = releaseAll([
-    queue.stop,
     stopClear,
     family.watch(waiting.clear),
     // opencode shows "Session failed" for each session, also for a main session and for a different family.

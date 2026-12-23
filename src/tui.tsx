@@ -21,6 +21,8 @@ import { SessionSidebar } from './sidebar/session-sidebar.tsx';
 import type { SidebarPluginProvider } from './sidebar/sidebar.tsx';
 import { VersionsFooter } from './sidebar/versions.tsx';
 import { createSubagentText } from './subagent-text.ts';
+import type { ToastQueue } from './toast-queue.ts';
+import { createToastQueue } from './toast-queue.ts';
 import { TOAST_TITLE } from './toast.ts';
 import { watchWork } from './work-events.ts';
 import { createWorkToasts } from './work-toasts.ts';
@@ -36,11 +38,11 @@ function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRende
 
 // Shows a toast for the subagents and the shells while `isOn` gives true, until the returned function stops it. The tracking
 // continues while `isOn` gives false, so the next end toast has the correct name and time.
-function startWorkToasts(host: Host, isOn: () => boolean): () => void {
+function startWorkToasts(host: Host, queue: ToastQueue, isOn: () => boolean): () => void {
   const subagents = trackSubagents(host.data);
   const family = createSessionFamily(host, subagents);
   const textOf = createSubagentText(host.data.session, subagents, family);
-  const toasts = createWorkToasts(host, { family, isOn });
+  const toasts = createWorkToasts(host, { queue, family, isOn });
   return releaseAll([
     subagents.stop,
     watchWork(host.data, { family, textOf }, toasts.add),
@@ -73,14 +75,15 @@ function runWhile(isOn: () => boolean, work: () => () => void): void {
 
 // `provider` gives the Plugin Context to each Sidebar plugin. `git` runs the git commands of the Header.
 export function start(host: Host, provider: SidebarPluginProvider, git: RunGit): () => void {
+  const toasts = createToastQueue(host.ui.toast);
   const settings = createSettings({
     options: host.options,
     plugins: builtinPlugins,
     storage: host.storage,
-    toast: host.ui.toast,
+    toast: toasts,
   });
   for (const message of settings.warnings) {
-    host.ui.toast.show({ variant: 'warning', title: TOAST_TITLE, message });
+    toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
   }
   const versions = { opencode: host.app.version, statusSidebar: pkg.version };
   const startSidebar = (fold: FoldState): (() => void) => {
@@ -112,10 +115,14 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
   };
   return createRoot((stop) => {
     // It continues while the Sidebar is off, so the clicks in memory stay.
-    const fold = foldState(host, settings.read.startStates);
+    const fold = foldState(
+      { data: host.data, storage: host.storage, ui: { toast: toasts } },
+      settings.read.startStates,
+    );
     runWhile(settings.read.sidebar, () => startSidebar(fold));
     // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
-    onCleanup(startWorkToasts(host, settings.read.own(agentsPlugin).toasts));
+    onCleanup(startWorkToasts(host, toasts, settings.read.own(agentsPlugin).toasts));
+    onCleanup(toasts.stop);
     return stop;
   });
 }
