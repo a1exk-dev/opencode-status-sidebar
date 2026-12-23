@@ -159,6 +159,7 @@ A different Plugin adds an External Sidebar plugin with an entry in a shared reg
 | `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.                             |
 | `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.                         |
 | `src/external/register.tsx`        | The register function for authors.                                                      |
+| `src/external/absent-check.ts`     | The check that warns the user when this Plugin is absent.                               |
 
 ### Subpath `/sdk`
 
@@ -185,13 +186,33 @@ const remove = registerSidebarPlugin(context, {
 ```
 
 - **Entry:** the function adds 1 entry with the contract version of its own copy, and it calls each listener of the registry. 2 calls add 2 External Sidebar plugins.
-- **Remove function:** the function gives back `remove`, which removes the entry and calls each listener. A second call does nothing.
+- **Remove function:** the function gives back `remove`, which removes the entry, stops the wait for the check for this Plugin, and calls each listener. A second call does nothing.
 - **End of the author's Plugin:** opencode ends each keymap layer of a Plugin when it ends the Plugin. The function thus adds a keymap layer with no commands, and the end of the layer calls `remove`. The author writes no cleanup.
 - **Providers:** `create`, `render`, `count`, and `summary` run inside `PluginContextProvider` with the Plugin Context of the author, and inside the providers of the shared parts. The function takes the values for the shared parts from the field `internal`. The author does not see this field.
 - **Errors:** an error in `create` leaves the providers as a value. The function then throws the error again, and the body shows it.
 - **Incorrect External Sidebar plugin:** the function does not throw. This Plugin checks the entry and shows the warning toast.
 
 The opencode docs do not promise that the keymap layer ends with the Plugin. Examine this in a real opencode before each release on a new opencode version. Turn the author's Plugin off in `/plugins`, and make sure that its rows go away.
+
+### Check for this Plugin
+
+Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show this warning toast:
+
+```text
+Weather and Builds need opencode-status-sidebar. Install it, or turn it on in /plugins.
+```
+
+The check does these steps:
+
+1. When `checked` in the registry is `true`, it does nothing more.
+2. It sets `checked` to `true`.
+3. When `running` is `false`, it shows 1 toast that names all External Sidebar plugins in the registry.
+
+- **Maximum of 1 toast:** `checked` stays `true` until opencode ends, also after a hot reload of an author's Plugin.
+- **No toast after a start of this Plugin:** this Plugin sets `checked` when it starts. No toast shows when `sidebar` is off, or when the user turns this Plugin off later.
+- **End of the wait:** `remove` and the end of the keymap layer stop the wait. A hot reload before the toast starts a new wait of 30 seconds.
+- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. An install that takes longer than 30 seconds can still give an incorrect toast.
+- **Version of opencode:** the register function does not examine it.
 
 ### Registry
 

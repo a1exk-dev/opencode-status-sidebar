@@ -6,6 +6,7 @@ import { PartsProvider } from '../parts/context.ts';
 import { TitleRoomProvider } from '../parts/title-room.ts';
 import type { SidebarPlugin, SidebarPluginContent } from '../plugins/plugin.ts';
 import type { NoValues, OwnValues } from '../settings/setting.ts';
+import { startAbsentCheck } from './absent-check.ts';
 import type { EntryInput, Internal } from './contract.ts';
 import { CONTRACT_VERSION } from './contract.ts';
 import type { Entry } from './registry.ts';
@@ -96,7 +97,9 @@ export function registerSidebarPlugin<Values extends OwnValues = NoValues>(
     // The check of the entry finds an incorrect `create`, so the entry keeps it.
     plugin: hasCreate(plugin) ? { ...plugin, create: entryCreate(context, plugin) } : plugin,
   };
+  const stopCheck = startAbsentCheck(context.ui.toast);
   const remove = (): void => {
+    stopCheck();
     if (registry().entries.includes(entry)) {
       changeEntries((entries) => entries.filter((item) => item !== entry));
     }
