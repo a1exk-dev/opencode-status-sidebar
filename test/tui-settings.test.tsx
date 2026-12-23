@@ -52,8 +52,11 @@ describe('a change of the saved settings while opencode runs', () => {
       options: { sidebarMode: 'append' },
     });
     const handlers = handlerCount();
+    // The toasts of the subagents and shells do not follow `sidebar`, so their handlers stay.
+    const withoutSidebar = startWith({ options: { sidebar: false } }).handlerCount();
+    expect(withoutSidebar).toBeLessThan(handlers);
     await saveSettings({ sidebar: false });
-    expect([drawn(), handlerCount()]).toEqual([[], 0]);
+    expect([drawn(), handlerCount()]).toEqual([[], withoutSidebar]);
     await saveSettings({ sidebar: undefined });
     expect([drawn(), handlerCount()]).toEqual([APPEND, handlers]);
     stop();
