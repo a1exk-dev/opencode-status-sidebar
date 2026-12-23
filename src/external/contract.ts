@@ -2,8 +2,8 @@ import type { Parts } from '../parts/context.ts';
 import type { PublicInput, SidebarPluginContent } from '../plugins/plugin.ts';
 import type { OwnReaders, OwnSettings, OwnValues } from '../settings/setting.ts';
 
-// The version of all that crosses between this Plugin and the Plugin of an author at run time: the types of this file and the types
-// that they use. It goes up only when one of the 2 sides can fail.
+// The version of the contract between this Plugin and the Plugin of an author. The contract is the types of this file and the types
+// that they use. The version goes up only when one of the 2 sides can fail.
 export const CONTRACT_VERSION = 1;
 
 // The contract versions that this Plugin can draw.

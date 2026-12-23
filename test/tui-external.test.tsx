@@ -24,7 +24,7 @@ const weather = (text = 'Oslo', fields: object = {}): object => ({
   ...fields,
 });
 
-// An External Sidebar plugin with a list that a click opens. The list closes when the content is created again.
+// An External Sidebar plugin with a list that a click opens. The list closes when the Sidebar creates the content again.
 const builds = (): object => ({
   id: 'acme.builds',
   title: 'Builds',

@@ -19,7 +19,7 @@ export type PublicInput = {
 };
 
 // One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin. `Values` gives the type of each
-// own setting, for example `{ rowLimit: number }`. This file is public, so it must not import the settings module, which
+// own setting, for example `{ rowLimit: number }`. This file is public, so it must not import `settings/settings.ts`, which
 // needs the types of the host.
 export type SidebarPlugin<Values extends OwnValues = NoValues, Input = PublicInput> = {
   readonly id: string;
