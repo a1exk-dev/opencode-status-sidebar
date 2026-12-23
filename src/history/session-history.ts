@@ -15,6 +15,7 @@ import type { SubagentTurn } from './subagent-turn.ts';
 
 // The loaded messages of 1 session. `LoadedMessages` tells what `follow`, `loadMore`, `list`, and `state` do.
 export type SessionHistory = {
+  // More than one caller can follow the session at the same time. They share the requests.
   readonly follow: (following: Following) => void;
   readonly loadMore: () => void;
   readonly list: () => Messages;
@@ -54,6 +55,9 @@ export function createSessionHistory({
   const [history, setHistory] = createSignal<History>(NOT_LOADED);
   const gap = createGap();
   const seen = createSeenMessages();
+  // The callers of `follow` whose Solid owner did not end, from old to new.
+  const followers = new Set<Following>();
+  // The value of the newest follower, or of the last one while the Plugin does not follow the session.
   let following: Following = { whenDropped: 'wait' };
   let request: Request | undefined;
   // The messages that opencode held at the last start of a revert. It is undefined after a failed first request, because the
@@ -161,6 +165,13 @@ export function createSessionHistory({
     }
     // After a failed request, `newer` can have messages from before the new pages.
     const newer = [...olderThanHeld(current.newer, pages.messages), ...pages.messages];
+    if (followers.size === 0) {
+      // No Sidebar plugin needs the messages now. The next `follow` closes the gap.
+      endRequest();
+      gap.noteUnseen();
+      setHistory({ ...current, state: stateAt(current), newer });
+      return;
+    }
     setHistory({ ...current, newer });
     await loadNewest(own, pages);
   };
@@ -194,18 +205,27 @@ export function createSessionHistory({
 
   return {
     follow: (value) => {
+      const isReturn = followers.size === 0;
+      followers.add(value);
       following = value;
       if (untrack(history).state === 'not-started') {
         noteHeld();
         startRequest(NOT_LOADED);
       }
-      gap.noteReturn();
+      if (isReturn) {
+        gap.noteReturn();
+      }
       // A copy is necessary before each drop, because the Plugin gets no notice before opencode drops the messages.
       const copies = createMemo(heldCopies);
       let active = true;
       onCleanup(() => {
         active = false;
-        if (isRunning()) {
+        followers.delete(value);
+        const newest = Array.from(followers).at(-1);
+        if (newest !== undefined) {
+          // A different caller still sees each message.
+          following = newest;
+        } else if (isRunning()) {
           if (request !== undefined) {
             request.isUnseen = true;
           }

@@ -11,6 +11,8 @@
 - Rename the project from opencode-tui to opencode-status-sidebar, with the package `@a1exk-dev/opencode-status-sidebar`, the Plugin id `a1exk-dev.opencode-status-sidebar`, and the label `status-sidebar` in the versions footer ([#69](https://github.com/a1exk-dev/opencode-status-sidebar/pull/69)) (Aliaksandr Katkou)
 - Change the installation to an entry in `opencode.json`, because opencode loads the new server part only from that file. The options stay in `cli.json`. With the Plugin only in `cli.json`, the sidebar works without the text `todowrite is off` ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Change the cut names in all Sidebar plugins to have no space before `…`, for example `the dry run…` ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
+- Change the warning toast for an incorrect option to tell that the Plugin ignores the value in `cli.json`. The text no longer names the default, because a saved value can apply. Each warning stays for 2 seconds before the next toast of the Plugin ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Change the toasts of the subagents and shells to show also with `sidebar: false`. A user with `sidebar: false` will start to see these toasts after the update. To turn them off, set `plugins.agents.toasts` to `false` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Added
 
@@ -63,12 +65,19 @@
 - Add the ended subagents to `Agents & shells`. The last row shows the number of the ended and of the failed subagents, and a click on it opens their list. The list shows the reason of a failure below the name of the subagent ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Add a tally to the folded title row of `Agents & shells`: the running subagents, the background shells, and the failed subagents ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Add a toast when a subagent starts or finishes, and when a background shell starts, finishes, or fails. Many toasts at the same time merge, and 2 seconds are between 2 toasts ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.enabled` in `cli.json`. `false` removes a Sidebar plugin and stops the requests that only this Sidebar plugin needs ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `order` in `cli.json`, which gives the sequence of the Sidebar plugins. A Sidebar plugin that `order` does not name goes to the end ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add saved settings, which win over `cli.json`. A change of a saved value applies while opencode runs, also for `sidebar` and `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.startState` in `cli.json` with the values `"last"`, `"folded"`, and `"expanded"`. With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click stays only for that session and its subagents ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.rowLimit` in `cli.json` for `skills`, `mcp`, and `agents`. It sets the number of items that a long list shows before `↓ more`, from 1 to 20 or `"all"` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.agents.toasts` in `cli.json`. `false` turns off the toasts of the subagents and shells ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Removed
 
 - Remove the `@opencode/plugin` peer ([#38](https://github.com/a1exk-dev/opencode-status-sidebar/pull/38)) (Aliaksandr Katkou)
 - Remove the spinner, the key hints, and the shadow `session.interrupt` command of the Status line, because opencode draws its own spinner and key hints ([#68](https://github.com/a1exk-dev/opencode-status-sidebar/pull/68)) (Aliaksandr Katkou)
 - Remove the speed stats TTFT, PP, and TG from the opencode footer row, and remove the option `statusLine`, so that the Plugin draws only in the sidebar ([#71](https://github.com/a1exk-dev/opencode-status-sidebar/pull/71)) (Aliaksandr Katkou)
+- Remove the warning toast for `sidebar: false` together with `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Fixed
 

@@ -1,17 +1,17 @@
 import type { JSX } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
-import type { SidebarPlugin } from '../src/plugins/plugin.ts';
-import type { Folded } from '../src/sidebar/rows.ts';
+import type { Folded } from '../src/sidebar/fold-state.ts';
+import type { StubPlugin } from './draw-sidebar.tsx';
 import { body, drawSidebar } from './draw-sidebar.tsx';
 import { theme } from './render.ts';
 
 const accent = theme.hue.accent[500];
 
-const next: SidebarPlugin = { id: 'next', title: 'Next', render: body('next row') };
+const next: StubPlugin = { id: 'next', title: 'Next', render: body('next row') };
 
 // A Sidebar plugin with the same content at the right of its title row when expanded and when folded.
-const withRight = (right: () => JSX.Element): SidebarPlugin => ({
+const withRight = (right: () => JSX.Element): StubPlugin => ({
   id: 'todo',
   title: 'Todo',
   render: body('task row'),
@@ -69,7 +69,7 @@ describe('the right side of a title row', () => {
   test.each([
     ['an empty string', withRight(() => '')],
     ['no function', { id: 'todo', title: 'Todo', render: body('task row') }],
-  ])('draws an empty right side for %s', async (_case, plugin: SidebarPlugin) => {
+  ])('draws an empty right side for %s', async (_case, plugin: StubPlugin) => {
     const [folded, setFolded] = createSignal<Folded>({});
     const d = await drawSidebar([plugin], { folded });
     expect((await d.frame())[0]).toBe('▼ Todo:');

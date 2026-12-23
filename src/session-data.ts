@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { createEffect, createMemo, on } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js';
 import type { BackgroundData } from './background-data.ts';
 import { deliveredMessages } from './delivered-messages.ts';
 import type { FolderAnswers } from './folder-answers.ts';
@@ -52,10 +52,25 @@ export type SubagentWork = SessionWork & {
   readonly follow: (newestCall: () => number) => void;
 };
 
-// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `loadOlderMessages`,
+// The members of the session data that need a request of the Plugin.
+export type RequestedData =
+  | 'olderMessages'
+  | 'models'
+  | 'todoTool'
+  | 'skills'
+  | 'mcpServers'
+  | 'mcpConfigPaths'
+  | 'toolCounts'
+  | 'folders';
+
+// The data of the current session for the Sidebar plugins. Each member is a Solid accessor, except `ask`, `loadOlderMessages`,
 // `subagent`, and `askToolCounts`. A change of the session tab changes the values, so a Sidebar plugin stays the same.
 export type SessionData = SessionWork & {
   readonly sessionID: () => string;
+  // Asks for the data until the Solid owner ends, also after a change of the session tab. The Plugin sends no request for a
+  // member of `RequestedData` that no Sidebar plugin asks for. 2 Sidebar plugins that ask for the same data share the requests.
+  // `olderMessages` loads only the newest page. `loadOlderMessages` loads the next pages.
+  readonly ask: (...data: ReadonlyArray<RequestedData>) => void;
   // Gives the work of a subagent by the ID of its session.
   readonly subagent: (sessionID: string) => SubagentWork;
   // The subagents that opencode has in the session family, of each level and in no sequence.
@@ -103,12 +118,33 @@ type CurrentSession = {
   readonly location: () => Location | undefined;
 };
 
+// Data with a request. `follow` sends the request that is necessary now. It runs in a Solid effect, which calls it again after
+// each change.
+type Requested<Value> = { readonly value: () => Value; readonly follow: () => void };
+
+// Gives a function that keeps `follow` active until the Solid owner of each caller ended. More than one caller starts it 1 time.
+// `follow` runs in the effect itself and not in a nested effect. The request for the session is thus before the requests of
+// the Sidebar plugins for its subagents.
+function createShared(follow: () => void): () => void {
+  const [users, setUsers] = createSignal(0);
+  const isUsed = createMemo(() => users() > 0);
+  createEffect(() => {
+    if (isUsed()) {
+      follow();
+    }
+  });
+  return () => {
+    setUsers((count) => count + 1);
+    onCleanup(() => setUsers((count) => count - 1));
+  };
+}
+
 // Gives the list of the session location. opencode loads a list only for the locations that it uses, so the Plugin asks for a
 // list that is not there. After a failed request, the list stays undefined.
 function createLocationList<Item>(
   { list, sync }: LocationList<Item>,
   location: CurrentSession['location'],
-): () => ReadonlyArray<Item> | undefined {
+): Requested<ReadonlyArray<Item> | undefined> {
   const listOf = (current: Location | undefined): ReadonlyArray<Item> | undefined =>
     current === undefined ? undefined : list(current);
   // This is the session location while it has no list.
@@ -116,30 +152,33 @@ function createLocationList<Item>(
     const current = location();
     return listOf(current) === undefined ? current : undefined;
   });
-  createEffect(
-    on(missing, (current) => {
+  return {
+    value: () => listOf(location()),
+    follow: () => {
+      const current = missing();
       if (current !== undefined) {
-        sync(current).catch(() => undefined);
+        untrack(() => sync(current)).catch(() => undefined);
       }
-    }),
-  );
-  return () => listOf(location());
+    },
+  };
 }
 
 // Gives the answer for the folder of the session location, and asks for it when the Plugin does not have it.
 function createLocationAnswer<Value>(
   { load, value }: Pick<FolderAnswers<Value>, 'load' | 'value'>,
   location: CurrentSession['location'],
-): () => Value | undefined {
-  createEffect(() => {
-    const current = location();
-    if (current !== undefined) {
-      load(current.directory);
-    }
-  });
-  return () => {
-    const current = location();
-    return current && value(current.directory);
+): Requested<Value | undefined> {
+  return {
+    value: () => {
+      const current = location();
+      return current && value(current.directory);
+    },
+    follow: () => {
+      const current = location();
+      if (current !== undefined) {
+        load(current.directory);
+      }
+    },
   };
 }
 
@@ -152,11 +191,23 @@ export function createSessionData(
   const skills = createLocationList(data.location.skill, location);
   const mcpServers = createLocationList(data.location.mcp.server, location);
   const ownFolders = opencodeFolders(process.env, homedir());
-  createEffect(on(sessionID, (id) => loaded.follow(id, { whenDropped: 'wait' })));
   const todoTool = createLocationAnswer(background.todoTool, location);
   const serverFolders = createLocationAnswer(background.serverFolders, location);
   const mcpConfigPaths = createLocationAnswer(background.mcpConfig, location);
   const toolCounts = createLocationAnswer(background.toolCounts, location);
+  const requests: Readonly<Record<RequestedData, () => void>> = {
+    olderMessages: createShared(() => {
+      const id = sessionID();
+      untrack(() => loaded.follow(id, { whenDropped: 'wait' }));
+    }),
+    models: createShared(models.follow),
+    todoTool: createShared(todoTool.follow),
+    skills: createShared(skills.follow),
+    mcpServers: createShared(mcpServers.follow),
+    mcpConfigPaths: createShared(mcpConfigPaths.follow),
+    toolCounts: createShared(toolCounts.follow),
+    folders: createShared(serverFolders.follow),
+  };
   const workOf = (id: () => string): SessionWork => ({
     messages: () => deliveredMessages(data.session, id()),
     olderMessages: () => loaded.list(id()),
@@ -173,6 +224,11 @@ export function createSessionData(
   return {
     ...current,
     sessionID,
+    ask: (...names) => {
+      for (const name of names) {
+        requests[name]();
+      }
+    },
     olderMessages: createMemo(current.olderMessages),
     subagent: (id) => ({
       ...workOf(() => id),
@@ -189,20 +245,20 @@ export function createSessionData(
       ),
     shells: () => readShells(data, sessionID()),
     streamedLength: (messageID) => streamed.length(sessionID(), messageID),
-    models: () => models() ?? [],
+    models: () => models.value() ?? [],
     selectedModel: () => {
       const selected = ui.model.current();
       // `modelID` of the prompt holds the `id` of the model list, not its `modelID`.
       return selected && { id: selected.modelID, providerID: selected.providerID };
     },
-    todoTool: () => todoTool() ?? 'unknown',
+    todoTool: () => todoTool.value() ?? 'unknown',
     directory: () => location()?.directory,
-    skills,
-    mcpServers,
-    mcpConfigPaths,
-    toolCounts,
-    // The effect of `createLocationAnswer` then loads the answer for the session location.
+    skills: skills.value,
+    mcpServers: mcpServers.value,
+    mcpConfigPaths: mcpConfigPaths.value,
+    toolCounts: toolCounts.value,
+    // While a Sidebar plugin asks for `toolCounts`, the effect of `createShared` then loads the answer.
     askToolCounts: background.toolCounts.expire,
-    folders: () => serverFolders() ?? ownFolders,
+    folders: () => serverFolders.value() ?? ownFolders,
   };
 }

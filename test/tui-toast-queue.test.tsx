@@ -1,8 +1,11 @@
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { fakeGit } from './fake-git.ts';
+import { fakeHost } from './fake-host.ts';
 import { shell } from './open-agents.tsx';
+import { openSidebar } from './open-sidebar.tsx';
 import type { FakeHostInput } from './open-toasts.tsx';
-import { GENERAL_STARTED, openToasts, stopTime, wait } from './open-toasts.tsx';
+import { events, GENERAL_STARTED, openToasts, stopTime, wait } from './open-toasts.tsx';
 
 type Opened = ReturnType<typeof openToasts>;
 
@@ -267,5 +270,83 @@ describe('a change of the page while a toast waits', () => {
     expect(vi.getTimerCount()).toBe(0);
     wait(10);
     expect(next()).toEqual([]);
+  });
+});
+
+const warningFor = (name: string, expected: string): string =>
+  `"${name}" must be ${expected}. The Plugin ignores this value in cli.json.`;
+const SIDEBAR_WARNING = warningFor('sidebar', 'true or false');
+const ORDER_WARNING = warningFor('order', 'a list of Sidebar plugin ids');
+const INCORRECT = { sidebar: 'no', order: 'mcp' };
+
+// opencode draws only the newest toast. Gives its message at the start of each period of 2 seconds and just before its end.
+function watchScreen({ toasts }: Pick<Opened, 'toasts'>, periods: number) {
+  return Array.from({ length: periods }, () => {
+    const start = toasts.at(-1)?.message;
+    wait(1.999);
+    const end = toasts.at(-1)?.message;
+    wait(0.001);
+    return [start, end];
+  });
+}
+
+describe('the warnings for incorrect options', () => {
+  test('stay on the screen for 2 seconds each, before the toast of a shell that starts early', () => {
+    const opened = openToasts({ options: INCORRECT });
+    opened.job(shell('npm test', 0));
+    expect(watchScreen(opened, 3)).toEqual([
+      [SIDEBAR_WARNING, SIDEBAR_WARNING],
+      [ORDER_WARNING, ORDER_WARNING],
+      ['npm test', 'npm test'],
+    ]);
+  });
+
+  test('stay, and only the toasts of the shells go away, after a change of toasts to off', async () => {
+    const opened = openToasts({ options: INCORRECT });
+    opened.job(shell('npm test', 0));
+    await opened.fake.saveSettings({ 'plugins.agents.toasts': false });
+    wait(10);
+    expect(opened.toasts.map(({ message }) => message)).toEqual([SIDEBAR_WARNING, ORDER_WARNING]);
+  });
+
+  test('do not show after the Plugin stops', () => {
+    const opened = openToasts({ options: INCORRECT });
+    opened.stop();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(opened.toasts).toHaveLength(1);
+  });
+});
+
+// Clicks 3 times on the title row of `Context`.
+async function openFailed(options: FakeHostInput['options'] = {}) {
+  const fake = fakeHost({ options, write: 'rejects' });
+  const screen = await openSidebar(fake, fakeGit().git);
+  await screen.frame();
+  for (let click = 0; click < 3; click += 1) {
+    await screen.slowClick(2, 4);
+  }
+  // Lets each rejection reach its handler.
+  await screen.frame();
+  screen.destroy();
+  return { ...events(fake), ...fake };
+}
+
+describe('the error for a failed write', () => {
+  const ERROR = 'opencode-status-sidebar did not save the fold state.';
+
+  test('shows also with toasts: false', async () => {
+    const { toasts } = await openFailed({ plugins: { agents: { toasts: false } } });
+    expect(toasts[0]).toMatchObject({ variant: 'error', message: ERROR });
+  });
+
+  test('waits for the warnings, shows 1 time, and shows before the toast of a shell', async () => {
+    const opened = await openFailed(INCORRECT);
+    opened.job(shell('npm test', 0));
+    expect(watchScreen(opened, 4)).toEqual([
+      [SIDEBAR_WARNING, SIDEBAR_WARNING],
+      [ORDER_WARNING, ORDER_WARNING],
+      [ERROR, ERROR],
+      ['npm test', 'npm test'],
+    ]);
   });
 });

@@ -11,8 +11,10 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
-import { builtinPlugins } from '../plugins/registry.ts';
+import type { SidebarPlugin } from '../plugins/plugin.ts';
+import type { BuiltinInput, RegisteredSidebarPlugin } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
+import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
 import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
@@ -27,6 +29,7 @@ export function SessionSidebar(props: {
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
+  readonly settings: Pick<SettingsReader<RegisteredSidebarPlugin>, 'plugins' | 'own'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -65,12 +68,12 @@ export function SessionSidebar(props: {
       ),
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
-  const plugins = builtinPlugins(
-    createSessionData(
+  const input: BuiltinInput = {
+    session: createSessionData(
       { data: props.host.data, ui: props.host.ui, background: props.background },
       { sessionID: () => props.sessionID, location },
     ),
-    createWorkControls(
+    controls: createWorkControls(
       {
         data: props.host.data,
         ui: props.host.ui,
@@ -79,14 +82,23 @@ export function SessionSidebar(props: {
       },
       location,
     ),
+  };
+  const plugins = createMemo(() =>
+    props.settings.plugins().map(({ id, title, create }): SidebarPlugin => ({
+      id,
+      title,
+      create: () => create(input, props.settings.own),
+    })),
   );
   return (
     <Sidebar
       path={path()}
       git={gitState()}
-      plugins={plugins}
-      folded={props.fold.folded}
-      onToggle={props.fold.toggle}
+      plugins={plugins()}
+      folded={(id) => props.fold.folded(props.sessionID, id)}
+      onToggle={(id, folded) => {
+        props.fold.toggle(props.sessionID, id, folded);
+      }}
       theme={props.host.theme}
       animations={() => animationsOn(props.host.keymap.commands())}
       provider={props.provider}

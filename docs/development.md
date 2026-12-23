@@ -135,7 +135,7 @@ The server part registers an RPC, and the TUI part calls it with `client.rpc`. T
 | `folders`    | The home, config, and cache folders of the opencode server                 | `Skills` and `MCP` find the sources with the folders of the TUI process |
 | `toolCounts` | The number of tools for each namespace of the tool list, with no tool name | `MCP` shows no tool count                                               |
 
-The TUI part calls the 3 methods for the location of the session on the screen. It calls them again after `config.updated` and `plugin.updated`. It also calls `toolCounts` again at these times:
+The Sidebar plugins ask for these answers, and the TUI part calls only the methods that a Sidebar plugin asks for. It uses the location of the session on the screen. It calls them again after `config.updated` and `plugin.updated`. It also calls `toolCounts` again at these times:
 
 - After `mcp.status.changed`.
 - 1 second after the last `mcp.status.changed`, because opencode adds the tools a short time after this event and sends no event for them.
@@ -145,7 +145,7 @@ With the Plugin only in `cli.json`, each call fails, and the TUI part shows no t
 
 The 2 parts share only the RPC definition in `src/rpc.ts` and the folder rules in `src/opencode-folders.ts`. The server part must not import OpenTUI, Solid, or a module of the Sidebar, because the server does not draw.
 
-The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state.
+The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state and the saved settings.
 
 ## Build
 

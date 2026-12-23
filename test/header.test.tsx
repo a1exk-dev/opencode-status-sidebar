@@ -2,9 +2,9 @@ import type { JSX } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import type { GitState } from '../src/header/git-state.ts';
-import type { SidebarPlugin } from '../src/plugins/plugin.ts';
 import { Sidebar } from '../src/sidebar/sidebar.tsx';
-import { body, Pass } from './draw-sidebar.tsx';
+import type { StubPlugin } from './draw-sidebar.tsx';
+import { body, fromStub, Pass } from './draw-sidebar.tsx';
 import type { Frame } from './render.ts';
 import { drawColors, theme } from './render.ts';
 
@@ -42,7 +42,7 @@ const DIRTY: GitState = {
 type HeaderInput = {
   readonly path?: string;
   readonly git?: () => GitState | undefined;
-  readonly plugins?: ReadonlyArray<SidebarPlugin>;
+  readonly plugins?: ReadonlyArray<StubPlugin>;
   readonly width?: number;
   readonly change?: () => void;
 };
@@ -60,8 +60,8 @@ async function drawHeader({
       <Sidebar
         path={path}
         git={git()}
-        plugins={plugins}
-        folded={() => ({})}
+        plugins={plugins.map(fromStub)}
+        folded={() => false}
         onToggle={() => undefined}
         theme={theme}
         animations={() => true}

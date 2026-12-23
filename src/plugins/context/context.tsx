@@ -6,7 +6,7 @@ import { Percentage } from '../../parts/percentage.tsx';
 import type { SessionData } from '../../session-data.ts';
 import type { SidebarTheme } from '../../theme.ts';
 import { createWidth } from '../../width.ts';
-import type { SidebarPlugin } from '../plugin.ts';
+import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { shortNumber } from '../short-number.ts';
 import { barCells, sum } from './bar-cells.ts';
 import type { PartTokens, Usage } from './usage.ts';
@@ -32,25 +32,29 @@ const OLD = '~';
 const totalOf = ({ cache, input, reply }: PartTokens): number => cache + input + reply;
 
 // The tokens in the context window and the limit of the model.
-export function contextPlugin(session: SessionData): SidebarPlugin {
-  // The Sidebar calls `render`, `count`, and `summary` inside the error boundary of the Sidebar plugin. Each of them
-  // makes its own memo, so an error in the usage stays inside that boundary.
-  const createUsage = (): (() => Usage) => createMemo(() => contextUsage(session));
-  const titleValues = (): JSX.Element => {
-    const usage = createUsage();
-    return <TitleValues usage={usage()} />;
-  };
-  return {
-    id: 'context',
-    title: 'Context',
-    render: (): JSX.Element => {
+export const contextPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+  id: 'context',
+  title: 'Context',
+  settings: {},
+  create: ({ session }) => {
+    session.ask('models');
+    // The Sidebar calls `render`, `count`, and `summary` inside the error boundary of the Sidebar plugin. Each of them
+    // makes its own memo, so an error in the usage stays inside that boundary.
+    const createUsage = (): (() => Usage) => createMemo(() => contextUsage(session));
+    const titleValues = (): JSX.Element => {
       const usage = createUsage();
-      return <Body usage={usage()} />;
-    },
-    count: titleValues,
-    summary: titleValues,
-  };
-}
+      return <TitleValues usage={usage()} />;
+    };
+    return {
+      render: (): JSX.Element => {
+        const usage = createUsage();
+        return <Body usage={usage()} />;
+      },
+      count: titleValues,
+      summary: titleValues,
+    };
+  },
+};
 
 function TitleValues(props: { readonly usage: Usage }): JSX.Element {
   const parts = useParts();

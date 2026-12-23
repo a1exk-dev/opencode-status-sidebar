@@ -3,7 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import { LongList } from '../src/parts/long-list.tsx';
-import type { Folded } from '../src/sidebar/rows.ts';
+import type { Folded } from '../src/sidebar/fold-state.ts';
 import { drawSidebar } from './draw-sidebar.tsx';
 import { theme } from './render.ts';
 
@@ -11,7 +11,7 @@ const items = (count: number): Array<string> =>
   Array.from({ length: count }, (_item, index) => `item ${index + 1}`);
 
 // A Sidebar plugin whose body is one list with a text for each item.
-const withList = (each: () => ReadonlyArray<string>, limit?: number) => ({
+const withList = (each: () => ReadonlyArray<string>, limit = 4) => ({
   id: 'todo',
   title: 'Todo',
   render: (): JSX.Element => (

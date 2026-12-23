@@ -61,24 +61,19 @@ describe('the Plugin entry', () => {
       {
         variant: 'warning',
         title: 'opencode-status-sidebar',
-        message: '"sidebarMode" must be "replace" or "append". The Plugin uses "replace".',
+        message:
+          '"sidebarMode" must be "replace" or "append". The Plugin ignores this value in cli.json.',
       },
     ]);
     expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);
   });
 
-  test('shows a warning toast and claims no sidebar slot with sidebar: false and a sidebarMode', () => {
+  test('shows no toast and claims no sidebar slot with sidebar: false and a sidebarMode', () => {
     const { host, claims, toasts } = fakeHost({
       options: { sidebar: false, sidebarMode: 'append' },
     });
     start(host, Pass, fakeGit().git);
-    expect(toasts).toEqual([
-      {
-        variant: 'warning',
-        title: 'opencode-status-sidebar',
-        message: '"sidebar" is false, so the Plugin ignores "sidebarMode".',
-      },
-    ]);
+    expect(toasts).toEqual([]);
     expect(claims.map(placement).filter((p) => p.includes('sidebar.'))).toEqual([]);
   });
 
@@ -95,7 +90,7 @@ describe('the Plugin entry', () => {
       {
         variant: 'warning',
         title: 'opencode-status-sidebar',
-        message: '"sidebar" must be true or false. The Plugin uses true.',
+        message: '"sidebar" must be true or false. The Plugin ignores this value in cli.json.',
       },
     ]);
     expect(claims.map(placement)).toEqual(['replace sidebar.content', 'replace sidebar.footer']);

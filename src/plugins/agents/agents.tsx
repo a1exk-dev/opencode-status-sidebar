@@ -2,10 +2,13 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
+import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
+import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
-import type { SidebarPlugin } from '../plugin.ts';
+import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import { countedSubagents, revertedSubagents } from './counted-subagents.ts';
 import { WorkTally } from './title-row.tsx';
@@ -50,36 +53,55 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 }
 
 // The running subagents, the background shells, and the ended subagents of the session.
-export function agentsPlugin(session: SessionData, controls: WorkControls): SidebarPlugin {
-  // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
-  // error in the list stays inside that boundary.
-  return {
-    id: 'agents',
-    title: 'Agents & shells',
-    render: (): JSX.Element => {
-      const list = createWorkList(session, controls);
-      return (
-        // Each session gets its own body, so its lists start closed.
-        <Show when={session.sessionID()} keyed>
-          <Body
-            list={list()}
-            onOpenSession={controls.openSession}
-            onOpenOutput={controls.openOutput}
-          />
-        </Show>
-      );
-    },
-    count: (): JSX.Element => {
-      const list = createWorkList(session, controls);
-      return (
-        <Show when={runningCount(list())}>
-          {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
-        </Show>
-      );
-    },
-    summary: (): JSX.Element => {
-      const list = createWorkList(session, controls);
-      return <WorkTally list={list()} />;
-    },
-  };
-}
+export const agentsPlugin: BuiltinSidebarPlugin<
+  {
+    readonly session: SessionData;
+    readonly controls: WorkControls;
+  },
+  { readonly rowLimit: RowLimit; readonly toasts: boolean }
+> = {
+  id: 'agents',
+  title: 'Agents & shells',
+  settings: {
+    rowLimit: ROW_LIMIT,
+    // The TUI entry reads it, because the toasts also show while this Sidebar plugin is off.
+    toasts: toggleSetting({
+      label: 'Toasts',
+      help: 'Shows a toast for each subagent and shell.',
+      default: true,
+    }),
+  },
+  create: ({ session, controls, settings }) => {
+    session.ask('olderMessages');
+    // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
+    // error in the list stays inside that boundary.
+    return {
+      render: (): JSX.Element => {
+        const list = createWorkList(session, controls);
+        return (
+          // Each session gets its own body, so its lists start closed.
+          <Show when={session.sessionID()} keyed>
+            <Body
+              list={list()}
+              rowLimit={rowCount(settings.rowLimit())}
+              onOpenSession={controls.openSession}
+              onOpenOutput={controls.openOutput}
+            />
+          </Show>
+        );
+      },
+      count: (): JSX.Element => {
+        const list = createWorkList(session, controls);
+        return (
+          <Show when={runningCount(list())}>
+            {(running: () => number): JSX.Element => <>{`${running()} running`}</>}
+          </Show>
+        );
+      },
+      summary: (): JSX.Element => {
+        const list = createWorkList(session, controls);
+        return <WorkTally list={list()} />;
+      },
+    };
+  },
+};

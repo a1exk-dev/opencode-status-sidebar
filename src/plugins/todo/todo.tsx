@@ -8,7 +8,7 @@ import { Tally } from '../../parts/tally.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
 import type { SessionData } from '../../session-data.ts';
 import { countedMessages, knownMessages } from '../known-messages.ts';
-import type { SidebarPlugin } from '../plugin.ts';
+import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
 import { OpenList } from './open-list.tsx';
 import { Strip } from './strip.tsx';
@@ -61,48 +61,54 @@ const markOf = (session: SessionData, status: Status): ItemMark => {
 const TALLY: ReadonlyArray<Status> = ['in_progress', 'completed', 'pending', 'cancelled'];
 
 // The progress of the todo list of the agent, and the item in progress.
-export function todoPlugin(session: SessionData): SidebarPlugin {
-  // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own items, so an
-  // error in the items stays inside that boundary.
-  return {
-    id: 'todo',
-    title: 'Todo',
-    render: (): JSX.Element => {
-      const list = createList(session);
-      // A list that a revert hides tells that the tool was on. Thus the reverted messages also count here.
-      const toolIsOff = (): boolean =>
-        session.todoTool() === 'off' &&
-        session.historyState() === 'complete' &&
-        newestTodoList(knownMessages(session)) === undefined;
-      return (
-        // Each session gets its own body, so its list starts closed.
-        <Show when={session.sessionID()} keyed>
-          <Body
-            items={list() ?? NO_ITEMS}
-            markOf={(status) => markOf(session, status)}
-            emptyText={toolIsOff() ? 'todowrite is off' : 'no tasks yet'}
+export const todoPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+  id: 'todo',
+  title: 'Todo',
+  settings: {},
+  create: ({ session }) => {
+    session.ask('olderMessages', 'todoTool');
+    // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own items, so an
+    // error in the items stays inside that boundary.
+    return {
+      render: (): JSX.Element => {
+        const list = createList(session);
+        // A list that a revert hides tells that the tool was on. Thus the reverted messages also count here.
+        const toolIsOff = (): boolean =>
+          session.todoTool() === 'off' &&
+          session.historyState() === 'complete' &&
+          newestTodoList(knownMessages(session)) === undefined;
+        return (
+          // Each session gets its own body, so its list starts closed.
+          <Show when={session.sessionID()} keyed>
+            <Body
+              items={list() ?? NO_ITEMS}
+              markOf={(status) => markOf(session, status)}
+              emptyText={toolIsOff() ? 'todowrite is off' : 'no tasks yet'}
+            />
+          </Show>
+        );
+      },
+      count: (): JSX.Element => {
+        const items = createItems(session);
+        const total = (): number => items().length - countOf(items(), 'cancelled');
+        return (
+          <Show when={items().length > 0}>{`${countOf(items(), 'completed')}/${total()}`}</Show>
+        );
+      },
+      summary: (): JSX.Element => {
+        const items = createItems(session);
+        return (
+          <Tally
+            items={TALLY.map((status) => ({
+              mark: markOf(session, status),
+              count: countOf(items(), status),
+            }))}
           />
-        </Show>
-      );
-    },
-    count: (): JSX.Element => {
-      const items = createItems(session);
-      const total = (): number => items().length - countOf(items(), 'cancelled');
-      return <Show when={items().length > 0}>{`${countOf(items(), 'completed')}/${total()}`}</Show>;
-    },
-    summary: (): JSX.Element => {
-      const items = createItems(session);
-      return (
-        <Tally
-          items={TALLY.map((status) => ({
-            mark: markOf(session, status),
-            count: countOf(items(), status),
-          }))}
-        />
-      );
-    },
-  };
-}
+        );
+      },
+    };
+  },
+};
 
 function Body(props: {
   readonly items: ReadonlyArray<TodoItem>;

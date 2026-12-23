@@ -1,16 +1,7 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
-import {
-  children,
-  createMemo,
-  createSignal,
-  ErrorBoundary,
-  For,
-  Index,
-  Show,
-  untrack,
-} from 'solid-js';
+import { children, createMemo, createSignal, ErrorBoundary, For, Show, untrack } from 'solid-js';
 import { columnsOf } from '../columns.ts';
 import type { GitState } from '../header/git-state.ts';
 import { Header } from '../header/header.tsx';
@@ -20,11 +11,9 @@ import { PartsProvider } from '../parts/context.ts';
 import { onLeftClick } from '../parts/left-click.ts';
 import { Rule } from '../parts/rule.tsx';
 import { TitleRoomProvider } from '../parts/title-room.ts';
-import type { SidebarPlugin } from '../plugins/plugin.ts';
+import type { SidebarPlugin, SidebarPluginContent } from '../plugins/plugin.ts';
 import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
-import type { Folded } from './rows.ts';
-import { pluginRows } from './rows.ts';
 
 const EXPANDED = '▼';
 // U+FE0E asks for the text form, so no font draws the marker as an emoji.
@@ -41,8 +30,10 @@ export type SidebarProps = {
   readonly path: string | undefined;
   // The git state for the Header. It is undefined when there is no repo and when there is no git result.
   readonly git: GitState | undefined;
+  // The Sidebar plugins from the top to the bottom. A new object with the same `id` is the same Sidebar plugin.
   readonly plugins: ReadonlyArray<SidebarPlugin>;
-  readonly folded: () => Folded;
+  // Tells if the Sidebar plugin with the id is folded.
+  readonly folded: (id: string) => boolean;
   readonly onToggle: (id: string, folded: boolean) => void;
   readonly theme: SidebarTheme;
   // Tells if the animations of opencode are on.
@@ -51,7 +42,10 @@ export type SidebarProps = {
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
-  const rows = createMemo(() => pluginRows(props.plugins, props.folded()));
+  // The ids are the keys of the rows, so a Sidebar plugin keeps its open lists when the sequence changes.
+  const ids = (): ReadonlyArray<string> => props.plugins.map(({ id }) => id);
+  const pluginOf = (id: string): SidebarPlugin | undefined =>
+    props.plugins.find((plugin) => plugin.id === id);
   const parts: Parts = {
     clock: createMovingClock(() => props.animations()),
     get theme(): SidebarTheme {
@@ -62,71 +56,86 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     <box width="100%">
       <Header path={props.path} git={props.git} theme={props.theme} />
       <PartsProvider value={parts}>
-        <Index each={rows()}>
-          {(row): JSX.Element => {
-            // A fold change gives new rows with the same Sidebar plugins. Each body draws one time, and a fold
-            // change does not draw the body again.
-            const plugin = untrack(row).plugin;
-            const block = {
-              plugin,
-              theme: props.theme,
-              get folded(): boolean {
-                return row().folded;
-              },
-              onToggle: (): void => {
-                props.onToggle(plugin.id, !row().folded);
-              },
-            };
-            const fallback = (error: unknown): JSX.Element => (
-              <PluginBlock {...block} failure={{ error }} />
-            );
+        <For each={ids()}>
+          {(id, index): JSX.Element => {
+            // The sessions of opencode change many times. An equal fold state draws nothing again.
+            const folded = createMemo(() => props.folded(id));
             return (
               <>
-                <Show when={row().ruleAbove}>
+                <Show when={index() > 0}>
                   <Rule glyph="─" color={props.theme.border.base} />
                 </Show>
-                {/* The boundary holds the title row too, because the title row calls count and summary. */}
-                <ErrorBoundary fallback={fallback}>
-                  <props.provider>
-                    <PluginBlock {...block} />
-                  </props.provider>
-                </ErrorBoundary>
+                <Show when={pluginOf(id)}>
+                  {(plugin: () => SidebarPlugin): JSX.Element => (
+                    <PluginRow
+                      plugin={plugin()}
+                      folded={folded()}
+                      theme={props.theme}
+                      provider={props.provider}
+                      onToggle={() => {
+                        props.onToggle(id, !folded());
+                      }}
+                    />
+                  )}
+                </Show>
               </>
             );
           }}
-        </Index>
+        </For>
       </PartsProvider>
     </box>
   );
 }
 
-// The error of a Sidebar plugin after the Sidebar plugin throws.
-type Failure = { readonly error: unknown };
-
-// The title row and the body of one Sidebar plugin. After a failure, the block calls no function of the Sidebar plugin.
-function PluginBlock(props: {
-  readonly plugin: SidebarPlugin;
+// The fold state, the click on the title row, and the colors of one Sidebar plugin.
+type FoldProps = {
   readonly folded: boolean;
-  readonly theme: SidebarTheme;
-  readonly failure?: Failure;
   readonly onToggle: () => void;
-}): JSX.Element {
+  readonly theme: SidebarTheme;
+};
+
+type PluginRowProps = FoldProps & { readonly plugin: SidebarPlugin };
+
+// One Sidebar plugin inside its own provider and its own error boundary. The boundary holds the title row too, because the
+// title row calls `count` and `summary`.
+function PluginRow(
+  props: PluginRowProps & { readonly provider: SidebarPluginProvider },
+): JSX.Element {
+  const fallback = (error: unknown): JSX.Element => (
+    <PluginBlock {...props} title={props.plugin.title} result={{ error }} />
+  );
+  return (
+    <ErrorBoundary fallback={fallback}>
+      <props.provider>
+        <CreatedPlugin {...props} />
+      </props.provider>
+    </ErrorBoundary>
+  );
+}
+
+// Creates the content 1 time. A fold and a change of the sequence do not create it again.
+function CreatedPlugin(props: PluginRowProps): JSX.Element {
+  const content = untrack(() => props.plugin.create());
+  return <PluginBlock {...props} title={props.plugin.title} result={{ content }} />;
+}
+
+// The content of a Sidebar plugin, or its error after it throws. The Sidebar then calls no function of the Sidebar plugin.
+type PluginResult = { readonly content: SidebarPluginContent } | { readonly error: unknown };
+
+type PluginBlockProps = FoldProps & { readonly title: string; readonly result: PluginResult };
+
+// The title row and the body of one Sidebar plugin.
+function PluginBlock(props: PluginBlockProps): JSX.Element {
   return (
     <>
-      <TitleRow
-        plugin={props.plugin}
-        folded={props.folded}
-        theme={props.theme}
-        failed={props.failure !== undefined}
-        onToggle={props.onToggle}
-      />
+      <TitleRow {...props} />
       <Show when={!props.folded}>
         <text fg={props.theme.text.base}> </text>
         <box paddingLeft={2}>
-          {props.failure === undefined ? (
-            props.plugin.render()
+          {'content' in props.result ? (
+            props.result.content.render()
           ) : (
-            <PluginError error={props.failure.error} color={props.theme.text.muted} />
+            <PluginError error={props.result.error} color={props.theme.text.muted} />
           )}
         </box>
         <text fg={props.theme.text.base}> </text>
@@ -142,33 +151,26 @@ function PluginError(props: { readonly error: unknown; readonly color: RGBA }): 
   return <text fg={props.color}>Error: {message()}</text>;
 }
 
-function TitleRow(props: {
-  readonly plugin: SidebarPlugin;
-  readonly folded: boolean;
-  readonly theme: SidebarTheme;
-  // True after a failure of the Sidebar plugin. The row then calls no function of the Sidebar plugin.
-  readonly failed: boolean;
-  readonly onToggle: () => void;
-}): JSX.Element {
+function TitleRow(props: PluginBlockProps): JSX.Element {
   const [hover, setHover] = createSignal(false);
   const renderer = useRenderer();
   // Before the first layout, the right side has no limit.
   const measured = createWidth(Number.POSITIVE_INFINITY);
   const marker = (): string => (props.folded ? FOLDED : EXPANDED);
-  const title = (): string => ` ${props.plugin.title}:`;
+  const title = (): string => ` ${props.title}:`;
   const room = createMemo(() => {
     const used = columnsOf(marker() + title(), renderer.widthMethod);
     return measured.width() - used - TITLE_GAP;
   });
   // `children` calls the function one time for each change, and also resolves a component that returns a string.
   const right = children((): JSX.Element => {
-    if (props.failed) {
+    if ('error' in props.result) {
       // A folded row hides the body with the error, so the row itself tells that there is an error.
       return props.folded ? 'Error' : '';
     }
     return (
       <TitleRoomProvider value={room}>
-        {(props.folded ? props.plugin.summary : props.plugin.count)?.()}
+        {(props.folded ? props.result.content.summary : props.result.content.count)?.()}
       </TitleRoomProvider>
     );
   });
