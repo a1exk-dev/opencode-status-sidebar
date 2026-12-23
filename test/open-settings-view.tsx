@@ -59,6 +59,16 @@ export type OpenedView = StartedPlugin & {
   readonly colorOf: (label: string, text?: string) => Promise<RGBA | undefined>;
 };
 
+// The names of the open levels.
+export const levelsOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
+  (await rows())[0]?.replace(/ +esc$/u, '');
+
+// The rows of the list, with 1 space for each gap and without the signs `▲` and `▼` of the selected row.
+export const listOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> =>
+  (await rows())
+    .filter((row) => row.startsWith('› '))
+    .map((row) => row.replace('▲ ▼', '').replaceAll(/ +/gu, ' '));
+
 // The help text and the text about the reset: the rows between the list and the last rule.
 export const helpOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> => {
   const all = await rows();
