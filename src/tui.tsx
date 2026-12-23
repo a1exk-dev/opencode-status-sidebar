@@ -3,6 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { createMemo, createRenderEffect, createRoot, onCleanup, untrack } from 'solid-js';
 import pkg from '../package.json' with { type: 'json' };
 import { collectBackgroundData } from './background-data.ts';
+import { createExternalPlugins } from './external/external-plugins.ts';
 import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
@@ -84,9 +85,10 @@ function startInOwner(host: Host, provider: SidebarPluginProvider, git: RunGit):
   const warn = (message: string): void => {
     toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
   };
+  const external = createExternalPlugins(warn);
   const settings = createSettings({
     options,
-    plugins: () => builtinPlugins,
+    plugins: createMemo(() => [...builtinPlugins, ...external()]),
     storage: host.storage,
     toast: toasts,
     warn,

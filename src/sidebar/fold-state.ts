@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, on } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
 import type { Host } from '../host.ts';
 import type { SettingsReader } from '../settings/settings.ts';
 import type { StartState } from '../settings/shared-settings.ts';
@@ -39,19 +39,19 @@ export function foldState(
 ): FoldState {
   const [saved, setSaved] = storage.store<Record<string, boolean>>('folded', { initial: {} });
   const [clicks, setClicks] = createSignal<ReadonlyArray<Click>>([]);
-  for (const [id, read] of startStates()) {
-    // A change of the saved setting can give the same start state again. The clicks then stay.
-    const startState = createMemo(read);
-    createEffect(
-      on(
-        startState,
-        () => {
-          setClicks((all) => all.filter((click) => click.id !== id));
-        },
-        { defer: true },
-      ),
-    );
-  }
+  // The last start state of each Sidebar plugin. It also keeps the absent ones, so the clicks stay after a hot reload.
+  const known = new Map<string, StartState>();
+  createEffect(() => {
+    for (const [id, read] of startStates()) {
+      const startState = read();
+      const before = known.get(id);
+      known.set(id, startState);
+      // A change of the saved setting can give the same start state again. The clicks then stay.
+      if (before !== undefined && before !== startState) {
+        setClicks((all) => all.filter((click) => click.id !== id));
+      }
+    }
+  });
   const startStateOf = (id: string): StartState => startStates().get(id)?.() ?? 'last';
   // The family can be empty for a session that opencode does not have.
   const familyOf = (sessionID: string): ReadonlyArray<string> => [

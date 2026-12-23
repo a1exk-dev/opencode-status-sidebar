@@ -1,3 +1,4 @@
+import type { Internal } from '../external/contract.ts';
 import type { SessionData } from '../session-data.ts';
 import type { OwnSettings, OwnValues } from '../settings/setting.ts';
 import type { SettingsReader } from '../settings/settings.ts';
@@ -17,7 +18,8 @@ export type BuiltinInput = PublicInput & {
   readonly controls: WorkControls;
 };
 
-// A Sidebar plugin with own settings of any type. `own` gives the functions of its settings.
+// A Sidebar plugin with own settings of any type. `own` gives the functions of its settings. Only an External Sidebar plugin needs
+// `internal`, because a Built-in one sees the Solid contexts of the Sidebar.
 export type RegisteredSidebarPlugin = {
   readonly id: string;
   readonly title: string;
@@ -25,6 +27,7 @@ export type RegisteredSidebarPlugin = {
   readonly create: (
     input: BuiltinInput,
     own: SettingsReader<RegisteredSidebarPlugin>['own'],
+    internal: Internal,
   ) => SidebarPluginContent;
 };
 

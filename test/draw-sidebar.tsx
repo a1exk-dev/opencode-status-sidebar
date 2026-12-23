@@ -103,8 +103,15 @@ export async function drawSidebar(
     theme = () => hostTheme,
   }: DrawOptions = {},
 ): Promise<Draw> {
+  // The same stub is the same Sidebar plugin after each change of the list.
+  const ready = new Map<StubPlugin, ReadyPlugin>();
+  const readyOf = (stub: StubPlugin): ReadyPlugin => {
+    const plugin = ready.get(stub) ?? fromStub(stub);
+    ready.set(stub, plugin);
+    return plugin;
+  };
   const drawn = (): ReadonlyArray<ReadyPlugin> =>
-    (typeof plugins === 'function' ? plugins() : plugins).map(fromStub);
+    (typeof plugins === 'function' ? plugins() : plugins).map(readyOf);
   const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (

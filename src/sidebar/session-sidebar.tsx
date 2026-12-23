@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
-import { createMemo } from 'solid-js';
+import { createMemo, mapArray } from 'solid-js';
 import { animationsOn } from '../animations.ts';
 import type { BackgroundData } from '../background-data.ts';
 import { createGitState } from '../header/git-state.ts';
@@ -83,12 +83,16 @@ export function SessionSidebar(props: {
       location,
     ),
   };
-  const plugins = createMemo(() =>
-    props.settings.plugins().map(({ id, title, create }): ReadyPlugin => ({
-      id,
-      title,
-      create: () => create(input, props.settings.own),
-    })),
+  // Each Sidebar plugin keeps its object while the settings give the same one, so the Sidebar does not create it again.
+  const plugins = createMemo(
+    mapArray(
+      () => props.settings.plugins(),
+      ({ id, title, create }): ReadyPlugin => ({
+        id,
+        title,
+        create: (internal) => create(input, props.settings.own, internal),
+      }),
+    ),
   );
   return (
     <Sidebar
