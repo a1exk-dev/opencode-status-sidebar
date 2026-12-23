@@ -1,4 +1,5 @@
 import type { WidthMethod } from '@opentui/core';
+import { createEffect, createRoot } from 'solid-js';
 import { durationText } from './duration.ts';
 import type { Host } from './host.ts';
 import { oneLine } from './one-line.ts';
@@ -77,15 +78,31 @@ export function createWorkToasts(
     readonly data: Pick<Host['data'], 'on'>;
     readonly ui: Pick<Host['ui'], 'toast'>;
   },
-  family: Pick<SessionFamily, 'shownFamily' | 'watch'>,
+  {
+    family,
+    isOn,
+  }: {
+    readonly family: Pick<SessionFamily, 'shownFamily' | 'watch'>;
+    // Notifies a Solid reader. While it gives false, no toast shows or waits.
+    readonly isOn: () => boolean;
+  },
 ): WorkToasts {
   const waiting = createWaitingWork();
   const queue = createToastQueue(toast, () => {
     const events = waiting.takeNext();
     return events && toToast(events, renderer.widthMethod);
   });
+  const stopClear = createRoot((dispose) => {
+    createEffect(() => {
+      if (!isOn()) {
+        waiting.clear();
+      }
+    });
+    return dispose;
+  });
   const stop = releaseAll([
     queue.stop,
+    stopClear,
     family.watch(waiting.clear),
     // opencode shows "Session failed" for each session, also for a main session and for a different family.
     data.on('session.execution.failed', ({ data: { error } }) => {
@@ -99,7 +116,7 @@ export function createWorkToasts(
       if (event.type !== 'start') {
         waiting.removeStart(event);
       }
-      if (hasToast(event) && event.familyID === family.shownFamily()) {
+      if (isOn() && hasToast(event) && event.familyID === family.shownFamily()) {
         waiting.add(event);
         queue.update();
       }

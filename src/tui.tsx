@@ -7,6 +7,7 @@ import type { RunGit } from './header/run-git.ts';
 import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
 import { trackSubagents } from './known-subagents.ts';
+import { agentsPlugin } from './plugins/agents/agents.tsx';
 import { builtinPlugins } from './plugins/registry.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
@@ -33,12 +34,13 @@ function sidebarClaim(mode: SidebarMode, path: SidebarPath, render: SidebarRende
   return mode === 'replace' ? { replace: path, render } : { append: path, render };
 }
 
-// Shows a toast for the subagents and the shells until the returned function stops it.
-function startWorkToasts(host: Host): () => void {
+// Shows a toast for the subagents and the shells while `isOn` gives true, until the returned function stops it. The tracking
+// continues while `isOn` gives false, so the next end toast has the correct name and time.
+function startWorkToasts(host: Host, isOn: () => boolean): () => void {
   const subagents = trackSubagents(host.data);
   const family = createSessionFamily(host, subagents);
   const textOf = createSubagentText(host.data.session, subagents, family);
-  const toasts = createWorkToasts(host, family);
+  const toasts = createWorkToasts(host, { family, isOn });
   return releaseAll([
     subagents.stop,
     watchWork(host.data, { family, textOf }, toasts.add),
@@ -112,7 +114,8 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     // It continues while the Sidebar is off, so the clicks in memory stay.
     const fold = foldState(host, settings.read.startStates);
     runWhile(settings.read.sidebar, () => startSidebar(fold));
-    runWhile(settings.read.sidebar, () => startWorkToasts(host));
+    // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
+    onCleanup(startWorkToasts(host, settings.read.own(agentsPlugin).toasts));
     return stop;
   });
 }

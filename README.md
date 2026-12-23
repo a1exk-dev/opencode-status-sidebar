@@ -47,10 +47,10 @@ Keep the entry in `opencode.json` of the server, because it loads the server par
 
 To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.json`, in the object form. Keep the entry in `opencode.json`. opencode does not give the options in `opencode.json` to the TUI part. With the same package name in the 2 files, opencode loads the TUI part one time, with the options in `cli.json`.
 
-| Option        | Values                            | What it does                                                                                                                                                                                                                                                                                                                              |
-| ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. It also turns off [the toasts](#the-toasts-of-the-subagents-and-shells). With `false`, the Plugin ignores `sidebarMode`. |
-| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                                    |
+| Option        | Values                            | What it does                                                                                                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidebar`     | `true` (default), `false`         | Draws the Header, the Sidebar plugins, and the versions footer in the sidebar. The Header shows the path of the session folder and its git state. `false` removes the three and gives the opencode sidebar back. [The toasts](#the-toasts-of-the-subagents-and-shells) continue. With `false`, the Plugin ignores `sidebarMode`. |
+| `sidebarMode` | `"replace"` (default), `"append"` | `"replace"` hides the opencode sidebar items and the opencode directory row. `"append"` keeps them together with the Header, the Sidebar plugins, and the versions footer. The Header is the same with the two values.                                                                                                           |
 
 `"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
 
@@ -86,6 +86,7 @@ Each group can have these options:
   - With `"last"`, all sessions share one saved fold state, which stays after a restart of opencode. With no saved fold state, the Sidebar plugin is expanded.
   - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops.
   - A change to `"folded"` or `"expanded"` applies at once in all sessions and removes the earlier clicks on that Sidebar plugin. A change back to `"last"` shows the saved fold state again.
+- `toasts`: `true` (default) or `false`. Only the group `agents` has this option. `false` turns off [the toasts of the subagents and shells](#the-toasts-of-the-subagents-and-shells).
 
 This example starts `MCP` folded in each main session:
 
@@ -457,7 +458,21 @@ The Plugin shows a toast when a subagent starts or finishes, and when a backgrou
 - opencode shows the failure of a subagent with its own toast `Session failed`, so the Plugin shows no toast for it.
 - A subagent or a shell that you or the agent stops gives no toast.
 - The toasts are only for the session on the screen, its subagents, and their shells. They also show in the session of a subagent and while opencode hides the sidebar.
-- `sidebar: false` turns off these toasts. The two values of `sidebarMode` keep them.
+- Only the option `toasts` of the group `agents` turns off these toasts. They also show with `Agents & shells` off and with `sidebar: false`. When you turn them off, the toasts that wait go away.
+- The option `toasts` does not change the other toasts of the Plugin: the warnings for incorrect options and the errors for failed writes.
+
+This example for `cli.json` turns off the toasts of the subagents and shells:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": { "plugins": { "agents": { "toasts": false } } }
+    }
+  ]
+}
+```
 
 ### Turn off the Plugin
 

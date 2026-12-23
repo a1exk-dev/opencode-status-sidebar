@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
@@ -50,13 +51,23 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 }
 
 // The running subagents, the background shells, and the ended subagents of the session.
-export const agentsPlugin: BuiltinSidebarPlugin<{
-  readonly session: SessionData;
-  readonly controls: WorkControls;
-}> = {
+export const agentsPlugin: BuiltinSidebarPlugin<
+  {
+    readonly session: SessionData;
+    readonly controls: WorkControls;
+  },
+  { readonly toasts: boolean }
+> = {
   id: 'agents',
   title: 'Agents & shells',
-  settings: {},
+  settings: {
+    // The TUI entry reads it, because the toasts also show while this Sidebar plugin is off.
+    toasts: toggleSetting({
+      label: 'Toasts',
+      help: 'Shows a toast for each subagent and shell.',
+      default: true,
+    }),
+  },
   create: ({ session, controls }) => {
     session.ask('olderMessages');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an

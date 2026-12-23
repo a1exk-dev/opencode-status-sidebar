@@ -12,6 +12,7 @@
 - Change the installation to an entry in `opencode.json`, because opencode loads the new server part only from that file. The options stay in `cli.json`. With the Plugin only in `cli.json`, the sidebar works without the text `todowrite is off` ([#123](https://github.com/a1exk-dev/opencode-status-sidebar/pull/123)) (Aliaksandr Katkou)
 - Change the cut names in all Sidebar plugins to have no space before `…`, for example `the dry run…` ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Change the warning toast for an incorrect option to tell that the Plugin ignores the value in `cli.json`. The text no longer names the default, because a saved value can apply ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Change the toasts of the subagents and shells to show also with `sidebar: false`. A user with `sidebar: false` will start to see these toasts after the update. To turn them off, set `plugins.agents.toasts` to `false` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Added
 
@@ -67,6 +68,7 @@
 - Add the option `plugins.<id>.enabled` in `cli.json`. `false` removes a Sidebar plugin and stops the requests that only this Sidebar plugin needs ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add saved settings, which win over `cli.json`. A change of a saved value applies while opencode runs, also for `sidebar` and `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add the option `plugins.<id>.startState` in `cli.json` with the values `"last"`, `"folded"`, and `"expanded"`. With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session, and a click stays only for that session and its subagents ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.agents.toasts` in `cli.json`. `false` turns off the toasts of the subagents and shells ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Removed
 
