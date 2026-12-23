@@ -1,9 +1,7 @@
-import type { MouseEvent, RGBA } from '@opentui/core';
+import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { useRenderer } from '@opentui/solid';
-import { createSignal } from 'solid-js';
 import { useParts } from './context.ts';
-import { onLeftClick } from './left-click.ts';
+import { useHoverClick } from './hover-click.ts';
 import { useToggleClick } from './toggle-click.ts';
 
 // An item that opens something with a left click. `children` gets a function for the color of the name. It gives the accent color while
@@ -14,36 +12,18 @@ export function ClickItem(props: {
   readonly opensOn?: 'press' | 'release';
   readonly children: (nameColor: (base: RGBA) => RGBA) => JSX.Element;
 }): JSX.Element {
-  const [hover, setHover] = createSignal(false);
   const parts = useParts();
-  const renderer = useRenderer();
-  const click = useToggleClick(() => {
+  const run = (): void => {
     props.onClick();
-  });
-  const [pressed, setPressed] = createSignal(false);
-  const press = onLeftClick(() => {
-    setPressed(true);
-  });
-  const release = (event: MouseEvent): void => {
-    // The end of a text selection is not a click.
-    if (pressed() && !renderer.getSelection()?.getSelectedText()) {
-      click(event);
-    }
-    setPressed(false);
   };
+  const press = useToggleClick(run);
+  const { hover, handlers } = useHoverClick(run);
   return (
     <box
       width="100%"
+      {...handlers}
       onMouseDown={(event) => {
-        (props.opensOn === 'release' ? press : click)(event);
-      }}
-      onMouseUp={release}
-      onMouseOver={(): void => {
-        setHover(true);
-      }}
-      onMouseOut={(): void => {
-        setPressed(false);
-        setHover(false);
+        (props.opensOn === 'release' ? handlers.onMouseDown : press)(event);
       }}
     >
       {props.children((base) => (hover() ? parts.theme.hue.accent[500] : base))}

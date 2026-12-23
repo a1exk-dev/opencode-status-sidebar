@@ -230,7 +230,7 @@ export function fakeHost({
     app: { version: '2.5.1' },
     renderer: { widthMethod: 'unicode' },
     theme: { ...theme, surface: () => dialogTheme },
-    keymap: { commands, layer: dialogs.layer },
+    keymap: { commands, layer: dialogs.layer, mode: { current: dialogs.mode } },
     data: {
       on: (type, handler) => {
         const listener = (event: HostEvent): void => {

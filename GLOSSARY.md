@@ -71,3 +71,7 @@ _Avoid_: Origin, provider
 **Row limit**:
 The number of items that a closed long list of a **Sidebar plugin** shows before `↓ more`.
 _Avoid_: Max rows, list size
+
+**Settings view**:
+The dialog in which the user changes the settings of this **Plugin**.
+_Avoid_: Menu, config screen

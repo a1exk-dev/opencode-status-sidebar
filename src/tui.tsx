@@ -12,6 +12,10 @@ import { builtinPlugins } from './plugins/registry.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
 import { createSessionFamily } from './session-family.ts';
+import { addSettingsCommand } from './settings-view/settings-command.ts';
+import { readSettingsKey } from './settings-view/settings-key.ts';
+import { createSettingsView } from './settings-view/settings-view.tsx';
+import type { RawOptions } from './settings/options.ts';
 import { createSettings } from './settings/settings.ts';
 import type { SidebarMode } from './settings/shared-settings.ts';
 import { createOutputDialogs } from './shell-output/output-dialogs.tsx';
@@ -76,17 +80,20 @@ function runWhile(isOn: () => boolean, work: () => () => void): void {
 // `provider` gives the Plugin Context to each Sidebar plugin. `git` runs the git commands of the Header.
 export function start(host: Host, provider: SidebarPluginProvider, git: RunGit): () => void {
   const toasts = createToastQueue(host.ui.toast);
+  const options: RawOptions = host.options;
   const settings = createSettings({
-    options: host.options,
+    options,
     plugins: builtinPlugins,
     storage: host.storage,
     toast: toasts,
   });
-  for (const message of settings.warnings) {
+  const settingsKey = readSettingsKey(options['settingsKey']);
+  const warnings = [...settings.warnings, settingsKey.warning].flatMap((message) => message ?? []);
+  for (const message of warnings) {
     toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
   }
   const versions = { opencode: host.app.version, statusSidebar: pkg.version };
-  const startSidebar = (fold: FoldState): (() => void) => {
+  const startSidebar = (fold: FoldState, openSettings: () => void): (() => void) => {
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
     const dialogs = createOutputDialogs(host);
@@ -103,7 +110,9 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
           git={git}
         />
       ),
-      footer: (): JSX.Element => <VersionsFooter versions={versions} theme={host.theme} />,
+      footer: (): JSX.Element => (
+        <VersionsFooter versions={versions} theme={host.theme} onOpenSettings={openSettings} />
+      ),
     };
     const mode = createMemo(settings.read.sidebarMode);
     // A slot claim cannot change its kind, so each new mode needs new claims.
@@ -119,10 +128,14 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
       { data: host.data, storage: host.storage, ui: { toast: toasts } },
       settings.read.startStates,
     );
-    runWhile(settings.read.sidebar, () => startSidebar(fold));
+    const view = createSettingsView(host, settings.edit);
+    runWhile(settings.read.sidebar, () => startSidebar(fold, view.open));
     // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
     onCleanup(startWorkToasts(host, toasts, settings.read.own(agentsPlugin).toasts));
     onCleanup(toasts.stop);
+    // It works also with `sidebar` off, so that the user can set `sidebar` to on again.
+    addSettingsCommand(host.keymap, view, settingsKey.key);
+    onCleanup(view.close);
     return stop;
   });
 }

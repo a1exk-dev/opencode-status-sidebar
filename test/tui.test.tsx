@@ -9,9 +9,6 @@ import { fakeGit } from './fake-git.ts';
 import { fakeHost, findClaim, STORAGE_SEGMENT } from './fake-host.ts';
 import { drawColors, drawFrame, theme } from './render.ts';
 
-// A layer of the keymap of the Plugin Context. `Host` has no `layer`, so the fake host has no `layer`.
-type KeymapLayer = ReturnType<Parameters<Plugin.Context['keymap']['layer']>[0]>;
-
 // The entry test has no Plugin Context, so each Sidebar plugin draws with no provider.
 function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
@@ -104,7 +101,7 @@ describe('the Plugin entry', () => {
       width: 60,
       height: 2,
     });
-    expect(frame.split('\n')[0]?.trimEnd()).toBe(
+    expect(frame.split('\n')[0]).toContain(
       `opencode: 2.5.1 │ status-sidebar: ${pkg.version}, inherit`,
     );
   });
@@ -187,22 +184,5 @@ describe('the Plugin entry', () => {
     const cleanup = start(host, Pass, fakeGit().git);
     cleanup();
     expect(released).toEqual(claims);
-  });
-
-  test('registers no keymap layer and so no command', () => {
-    const { host } = fakeHost();
-    const layers: Array<KeymapLayer> = [];
-    // A Plugin registers each command in a layer of the keymap of the Plugin Context.
-    const context = {
-      ...host,
-      keymap: {
-        ...host.keymap,
-        layer: (factory: () => KeymapLayer) => {
-          layers.push(factory());
-        },
-      },
-    };
-    start(context, Pass, fakeGit().git);
-    expect(layers).toEqual([]);
   });
 });
