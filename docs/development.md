@@ -113,12 +113,12 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context. `src/server.ts` is the entry of the server part. |
-| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js` and `./server` to `dist/server.js`. Git ignores it.                                         |
-| `test/`    | The vitest tests.                                                                                                                                                                                       |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                          |
+| Path       | Contents                                                                                                                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context. `src/server.ts` is the entry of the server part.        |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it. |
+| `test/`    | The vitest tests.                                                                                                                                                                                              |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                 |
 
 ### The 2 parts of the Plugin
 
@@ -159,6 +159,15 @@ A different Plugin adds an External Sidebar plugin with an entry in a shared reg
 | `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.                             |
 | `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.                         |
 | `src/external/register.tsx`        | The register function for authors.                                                      |
+
+### Subpath `/sdk`
+
+`src/sdk.ts` exports all that an author imports from `@a1exk-dev/opencode-status-sidebar/sdk`: the register function, the shared parts, the settings functions, and their types. This Plugin does not import `src/sdk.ts`.
+
+- The names, the props, and the types are public. A change that breaks one of them is a breaking change. The exact look is not public.
+- `test/sdk.test.ts` has the list of the public names. When you add a name, add it to `src/sdk.ts` and to this list.
+- Do not export an internal part, for example the rule or the clock.
+- A public type must not import a module that needs the types of the host, for example `src/settings/settings.ts`. Else the `.d.ts` files of that module also go into the package.
 
 ### Register function
 
@@ -224,7 +233,7 @@ Obey these rules when you change the contract:
 
 ## Build
 
-opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`.
+opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`. It also writes `dist/sdk.js` and the `.d.ts` files for authors.
 
 ```sh
 bun run build
@@ -237,6 +246,11 @@ The build does these steps:
 3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-status-sidebar version as text.
 4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are. For example, `@opencode/plugin` and `@opencode/plugin/rpc` stay, because opencode gives these modules to the 2 parts.
 5. It writes the result to `dist/`, with the `.js` extension.
+6. It runs `tsc` with `tsconfig.sdk.json`, because the Solid transform writes no types. `tsc` writes `dist/sdk.d.ts` and the `.d.ts` file of each module that `src/sdk.ts` needs.
+
+`scripts/build.ts` does steps 1 to 5. `dist/sdk.js` and its modules have the same `opentui:runtime-module:*` imports as `dist/tui.js`. The build of an author copies this code into the `dist/tui.js` of the author, and it keeps these imports.
+
+The imports in the `.d.ts` files end with `.ts` or `.tsx`. TypeScript finds the `.d.ts` files for them.
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 

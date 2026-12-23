@@ -43,9 +43,10 @@ export const toggleSetting = (common: Common<boolean>): Setting<boolean> => ({
 const alternatives = new Intl.ListFormat('en', { type: 'disjunction' });
 
 // The values are strings, numbers, or a mix of them. `const` keeps the type of each value, for example `'c' | 'f'`, when an author
-// declares the setting inside the call of the register function.
+// declares the setting inside the call of the register function. `NoInfer` takes the type only from `values`, so the types reject a
+// default that is not one of the values.
 export const choiceSetting = <const Value extends string | number>(
-  input: Common<Value> & Pick<Setting<Value>, 'values'>,
+  input: Common<NoInfer<Value>> & Pick<Setting<Value>, 'values'>,
 ): Setting<Value> => ({
   ...input,
   expected: alternatives.format(input.values.map((value) => JSON.stringify(value))),

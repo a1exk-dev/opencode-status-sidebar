@@ -1,9 +1,5 @@
 import { vi } from 'vitest';
-import type { registerSidebarPlugin } from '../src/external/register.tsx';
-import type { useTheme } from '../src/parts/context.ts';
-import type { ListRow } from '../src/parts/list-row.tsx';
-import type { Mark } from '../src/parts/mark.tsx';
-import type { Tally } from '../src/parts/tally.tsx';
+import type { ListRow, Mark, registerSidebarPlugin, Tally, useTheme } from '../src/sdk.ts';
 
 export type Copy = {
   readonly registerSidebarPlugin: typeof registerSidebarPlugin;
@@ -25,13 +21,7 @@ export async function loadCopy(): Promise<Copy> {
   vi.doMock('solid-js', () => solid);
   vi.doMock('@opentui/solid', () => openTuiSolid);
   vi.doMock('@opencode/plugin/tui', () => pluginTui);
-  const copy = {
-    ...(await import('../src/external/register.tsx')),
-    ...(await import('../src/parts/context.ts')),
-    ...(await import('../src/parts/list-row.tsx')),
-    ...(await import('../src/parts/mark.tsx')),
-    ...(await import('../src/parts/tally.tsx')),
-  };
+  const copy = await import('../src/sdk.ts');
   vi.doUnmock('solid-js');
   vi.doUnmock('@opentui/solid');
   vi.doUnmock('@opencode/plugin/tui');
