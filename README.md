@@ -86,16 +86,32 @@ Each group can have these options:
   - With `"last"`, all sessions share one saved fold state, which stays after a restart of opencode. With no saved fold state, the Sidebar plugin is expanded.
   - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops.
   - A change to `"folded"` or `"expanded"` applies at once in all sessions and removes the earlier clicks on that Sidebar plugin. A change back to `"last"` shows the saved fold state again.
+- `rowLimit`: a whole number from 1 to 20, or `"all"`. The default is 4. Only `skills`, `mcp`, and `agents` have this option. It sets the row limit: the number of items that a closed long list shows before `↓ more`. With `"all"`, the lists show each item and no `↓ more`.
 - `toasts`: `true` (default) or `false`. Only the group `agents` has this option. `false` turns off [the toasts of the subagents and shells](#the-toasts-of-the-subagents-and-shells).
 
-This example starts `MCP` folded in each main session:
+Each of these lists uses the row limit separately:
+
+| Sidebar plugin    | Lists that use the row limit                                        |
+| ----------------- | ------------------------------------------------------------------- |
+| `Skills`          | The used skills                                                     |
+| `MCP`             | The servers, and the tools of each open server                      |
+| `Agents & shells` | The subagents, the shells, and the open list of the ended subagents |
+
+The lists below `more available` and `not used` always show all items after a click.
+
+This example starts `MCP` folded in each main session and sets its row limit to 8. It also shows all used skills in `Skills`:
 
 ```json
 {
   "plugins": [
     {
       "package": "@a1exk-dev/opencode-status-sidebar",
-      "options": { "plugins": { "mcp": { "startState": "folded" } } }
+      "options": {
+        "plugins": {
+          "mcp": { "startState": "folded", "rowLimit": 8 },
+          "skills": { "rowLimit": "all" }
+        }
+      }
     }
   ]
 }
@@ -196,7 +212,7 @@ The home, config, and cache folders are the folders of the opencode server. Unti
 
 While a skill loads, the row shows the mark of the work in progress. This mark moves only while opencode works in the session or in the subagent that loads the skill. A failed load shows `failed` in the error color. When a skill has more than 1 load, a load in progress shows first, then a good load, then a failed load.
 
-The first 4 skills show. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+The first 4 skills show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. With more skills, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
 A left click on a skill shows its complete description below the name, and a second click hides it. Only 1 description is open at a time. A click on a skill with no description does nothing.
 
@@ -267,11 +283,11 @@ When only subagents called a tool, `@` and the agent name show before the counts
 
 When 2 or more subagents called the tool, the row shows the name of the agent that called it first. When your session also called the tool, the row shows no agent name, also when that call failed. While a call of the tool runs, the agent name does not show.
 
-The tool with the newest call is first. While a call of a tool runs, the name of the tool has the warning color. The count of failed calls does not include the interrupted calls. The first 4 tools show, and a left click on `↓ more` opens the full list. After a change of the session tab, each server is folded.
+The tool with the newest call is first. While a call of a tool runs, the name of the tool has the warning color. The count of failed calls does not include the interrupted calls. The first 4 tools show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. A left click on `↓ more` opens the full list. After a change of the session tab, each server is folded.
 
 While a call of a server runs, the mark of the work in progress replaces the icon of the state. This mark moves only while opencode works in the session or in the subagent that has the call.
 
-The servers with a problem are first. The servers with a call in progress follow, then the other servers with a call. Each group goes from A to Z. The first 4 servers show. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+The servers with a problem are first. The servers with a call in progress follow, then the other servers with a call. Each group goes from A to Z. The first 4 servers show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. With more servers, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
 
 When folded, the title row shows the servers with a call in progress and the servers with a problem or a connection in progress. It also shows the count of all calls:
 
@@ -327,7 +343,7 @@ The oldest subagent is first. `└` shows a subagent that the subagent above it 
 
 The time is the elapsed time of the current run. When a subagent runs again, the time starts again. The mark of a subagent also moves while your session is idle, because the subagent works. A long name and an agent name with more than 10 columns end with `…`.
 
-The first 4 subagents show. With more subagents, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+The first 4 subagents show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. With more subagents, a left click on `↓ more` opens the full list, and a left click on `↑ less` closes it. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
 
 A left click on a subagent opens its session. While the pointer is on the row, the name has the accent color. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc`. The key `up` also goes back, but only when the first row of the opencode picker is selected. Else, `up` selects the row above.
 
@@ -343,7 +359,7 @@ A left click on a subagent opens its session. While the pointer is on the row, t
   󰪟  bun run typecheck  @explore  18s
 ```
 
-The oldest shell is first. The row shows the command and the elapsed time. `@` and the agent name show that a subagent started the shell. A line break in a command shows as a space. The group has its own limit of 4 rows, with `↓ more` and `↑ less`.
+The oldest shell is first. The row shows the command and the elapsed time. `@` and the agent name show that a subagent started the shell. A line break in a command shows as a space. The first 4 shells show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. The group has its own `↓ more` and `↑ less`.
 
 | Shell                                            | Row |
 | ------------------------------------------------ | --- |
@@ -412,7 +428,7 @@ The newest end is first. The time is the length of the last run. When a subagent
 
 The reason of a failure shows below the name, in the error color. It has 1 row, and `…` shows that the text is longer. After a resume, the reason shows when the Plugin has loaded the messages of the subagent. The Plugin does not load the messages of a subagent that a Code Mode script started. The reason of such a subagent shows only while opencode holds its messages, or after the Plugin saw the reason.
 
-The first 4 subagents show. A reason does not count as a subagent. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent or on its reason opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
+The first 4 subagents show, or the number that the [row limit](#options-of-one-sidebar-plugin) gives. A reason does not count as a subagent. With more subagents, a left click on `↓ more` opens the full list. A left click on a subagent or on its reason opens its session. The list starts closed after a restart, after you fold `Agents & shells`, and after you change the session tab.
 
 While a revert hides the message that started a subagent, the ended subagent does not show and does not count. When you cancel the revert, it shows again. After a new prompt completes the revert, it stays hidden. A subagent that a Code Mode script started always shows, because no message of the session starts it.
 

@@ -7,7 +7,6 @@ import { ClosedList } from '../../parts/closed-list.tsx';
 import { useParts } from '../../parts/context.ts';
 import type { Label } from '../../parts/label.ts';
 import { ListRow } from '../../parts/list-row.tsx';
-import { DEFAULT_LIMIT } from '../../parts/long-list.tsx';
 import type { State } from '../../parts/mark.tsx';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import type { SubagentEnd } from '../../subagents.ts';
@@ -25,6 +24,8 @@ const MARKS: Readonly<Record<SubagentEnd['outcome'], State>> = {
 // The ended subagents: 1 row with their number, which opens the list with a left click.
 export function EndedList(props: {
   readonly each: ReadonlyArray<EndedSubagent>;
+  // The number of subagents that the open list shows before `↓ more`.
+  readonly limit: number;
   readonly onOpenSession: (sessionID: string) => void;
 }): JSX.Element {
   const parts = useParts();
@@ -49,7 +50,7 @@ export function EndedList(props: {
     ),
   );
   return (
-    <ClosedList text={text()} each={rows.ids()} limit={DEFAULT_LIMIT}>
+    <ClosedList text={text()} each={rows.ids()} limit={props.limit}>
       {rows.row}
     </ClosedList>
   );

@@ -14,6 +14,8 @@ import { runningCount } from './work-list.ts';
 // The running work in groups, or a text when nothing runs. The ended subagents are below it.
 export function Body(props: {
   readonly list: WorkList;
+  // The number of items that each long list shows before `↓ more`.
+  readonly rowLimit: number;
   readonly onOpenSession: (sessionID: string) => void;
   readonly onOpenOutput: (shell: BackgroundShell) => void;
 }): JSX.Element {
@@ -29,6 +31,7 @@ export function Body(props: {
           icon={SUBAGENTS_ICON}
           name="subagents"
           each={props.list.subagents}
+          limit={props.rowLimit}
           idOf={({ sessionID }) => sessionID}
         >
           {(subagent): JSX.Element => (
@@ -48,6 +51,7 @@ export function Body(props: {
             icon={SHELLS_ICON}
             name="shells"
             each={props.list.shells}
+            limit={props.rowLimit}
             idOf={({ shellID }) => shellID}
           >
             {(shell): JSX.Element => (
@@ -62,7 +66,11 @@ export function Body(props: {
           </Group>
         </box>
       </Show>
-      <EndedList each={props.list.ended} onOpenSession={props.onOpenSession} />
+      <EndedList
+        each={props.list.ended}
+        limit={props.rowLimit}
+        onOpenSession={props.onOpenSession}
+      />
     </>
   );
 }

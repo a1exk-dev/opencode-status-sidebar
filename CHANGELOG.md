@@ -68,6 +68,7 @@
 - Add the option `plugins.<id>.enabled` in `cli.json`. `false` removes a Sidebar plugin and stops the requests that only this Sidebar plugin needs ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add saved settings, which win over `cli.json`. A change of a saved value applies while opencode runs, also for `sidebar` and `sidebarMode` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add the option `plugins.<id>.startState` in `cli.json` with the values `"last"`, `"folded"`, and `"expanded"`. With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session, and a click stays only for that session and its subagents ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Add the option `plugins.<id>.rowLimit` in `cli.json` for `skills`, `mcp`, and `agents`. It sets the number of items that a long list shows before `↓ more`, from 1 to 20 or `"all"` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Add the option `plugins.agents.toasts` in `cli.json`. `false` turns off the toasts of the subagents and shells ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 
 ### Removed

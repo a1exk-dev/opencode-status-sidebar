@@ -11,6 +11,8 @@ import type { ServerList, ShownServer } from './server-list.ts';
 // there is no server. The other servers are in a closed list below them.
 export function Body(props: {
   readonly list: ServerList;
+  // The number of items that each long list shows before `↓ more`.
+  readonly rowLimit: number;
   // Runs each time the user opens the list of the other servers.
   readonly onOpenOthers: () => void;
 }): JSX.Element {
@@ -36,12 +38,13 @@ export function Body(props: {
   return (
     <>
       {props.list.shown.length > 0 ? (
-        <LongList each={names()}>
+        <LongList each={names()} limit={props.rowLimit}>
           {(name): JSX.Element => (
             <Show when={serverOf(name)}>
               {(server: () => ShownServer): JSX.Element => (
                 <ServerItem
                   server={server()}
+                  rowLimit={props.rowLimit}
                   open={openNames().has(name)}
                   onToggle={() => {
                     toggle(name);
@@ -65,6 +68,7 @@ export function Body(props: {
       <ClosedList
         text={`${props.list.others.length} not used`}
         each={props.list.others}
+        limit={Number.POSITIVE_INFINITY}
         onOpen={props.onOpenOthers}
       >
         {(server): JSX.Element => <OtherServerRow server={server} />}

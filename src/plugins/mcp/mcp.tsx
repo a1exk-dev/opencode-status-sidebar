@@ -1,6 +1,8 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
+import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
 import { createCountedList } from '../counted-sessions.ts';
 import type { BuiltinSidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
@@ -12,11 +14,14 @@ const createServerList = (session: SessionData): (() => ServerList) =>
   createCountedList(session, readServerList);
 
 // The MCP servers that the session and its subagents used, and the servers with a problem.
-export const mcpPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const mcpPlugin: BuiltinSidebarPlugin<
+  { readonly session: SessionData },
+  { readonly rowLimit: RowLimit }
+> = {
   id: 'mcp',
   title: 'MCP',
-  settings: {},
-  create: ({ session }) => {
+  settings: { rowLimit: ROW_LIMIT },
+  create: ({ session, settings }) => {
     session.ask('olderMessages', 'mcpServers', 'mcpConfigPaths', 'toolCounts', 'folders');
     return {
       render: (): JSX.Element => {
@@ -24,7 +29,11 @@ export const mcpPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> 
         return (
           // Each session gets its own body, so its list starts closed.
           <Show when={session.sessionID()} keyed>
-            <Body list={list()} onOpenOthers={session.askToolCounts} />
+            <Body
+              list={list()}
+              rowLimit={rowCount(settings.rowLimit())}
+              onOpenOthers={session.askToolCounts}
+            />
           </Show>
         );
       },

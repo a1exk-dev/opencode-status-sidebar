@@ -10,8 +10,8 @@ export function ClosedList<Item>(props: {
   // A string is in the muted color.
   readonly text: string | ReadonlyArray<Label>;
   readonly each: ReadonlyArray<Item>;
-  // The number of items that the open list shows before `↓ more`. With no `limit`, it shows all items.
-  readonly limit?: number;
+  // The number of items that the open list shows before `↓ more`. `Infinity` gives no limit.
+  readonly limit: number;
   // Runs each time the user opens the list.
   readonly onOpen?: () => void;
   readonly children: (item: Item) => JSX.Element;
@@ -29,7 +29,7 @@ export function ClosedList<Item>(props: {
         <SignRow text={props.text} open={open()} onToggle={toggle} />
       </box>
       <Show when={open()}>
-        <LongList each={props.each} limit={props.limit ?? Number.POSITIVE_INFINITY}>
+        <LongList each={props.each} limit={props.limit}>
           {(item): JSX.Element => props.children(item)}
         </LongList>
       </Show>

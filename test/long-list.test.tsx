@@ -11,7 +11,7 @@ const items = (count: number): Array<string> =>
   Array.from({ length: count }, (_item, index) => `item ${index + 1}`);
 
 // A Sidebar plugin whose body is one list with a text for each item.
-const withList = (each: () => ReadonlyArray<string>, limit?: number) => ({
+const withList = (each: () => ReadonlyArray<string>, limit = 4) => ({
   id: 'todo',
   title: 'Todo',
   render: (): JSX.Element => (

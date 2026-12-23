@@ -15,9 +15,11 @@ function openAgents(write?: Write) {
     storage: fakeStorage(stored, write),
     toast,
   });
-  const [editor] = edit.plugins.find(({ id }) => id === 'agents')?.own ?? [];
+  const editor = edit.plugins
+    .find(({ id }) => id === 'agents')
+    ?.own.find(({ label }) => label === 'Toasts');
   if (editor === undefined) {
-    throw new Error('Agents & shells has no own setting.');
+    throw new Error('Agents & shells has no setting Toasts.');
   }
   return {
     editor,
@@ -29,7 +31,7 @@ function openAgents(write?: Write) {
 
 test('Agents & shells has the setting Toasts, which is on by default', async () => {
   const { editor, isOn, saved } = openAgents();
-  expect([editor.label, isOn()]).toEqual(['Toasts', true]);
+  expect([editor.value(), isOn()]).toEqual([true, true]);
   await step(editor);
   expect([isOn(), saved()]).toEqual([false, { 'plugins.agents.toasts': false }]);
   await step(editor);

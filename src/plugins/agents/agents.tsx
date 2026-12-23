@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
+import type { RowLimit } from '../../settings/row-limit.ts';
+import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
 import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
@@ -56,11 +58,12 @@ export const agentsPlugin: BuiltinSidebarPlugin<
     readonly session: SessionData;
     readonly controls: WorkControls;
   },
-  { readonly toasts: boolean }
+  { readonly rowLimit: RowLimit; readonly toasts: boolean }
 > = {
   id: 'agents',
   title: 'Agents & shells',
   settings: {
+    rowLimit: ROW_LIMIT,
     // The TUI entry reads it, because the toasts also show while this Sidebar plugin is off.
     toasts: toggleSetting({
       label: 'Toasts',
@@ -68,7 +71,7 @@ export const agentsPlugin: BuiltinSidebarPlugin<
       default: true,
     }),
   },
-  create: ({ session, controls }) => {
+  create: ({ session, controls, settings }) => {
     session.ask('olderMessages');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
     // error in the list stays inside that boundary.
@@ -80,6 +83,7 @@ export const agentsPlugin: BuiltinSidebarPlugin<
           <Show when={session.sessionID()} keyed>
             <Body
               list={list()}
+              rowLimit={rowCount(settings.rowLimit())}
               onOpenSession={controls.openSession}
               onOpenOutput={controls.openOutput}
             />

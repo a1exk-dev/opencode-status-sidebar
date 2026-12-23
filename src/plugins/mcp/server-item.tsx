@@ -13,6 +13,8 @@ import { ToolRow } from './tool-row.tsx';
 // the row of a server with no error text and no call does nothing.
 export function ServerItem(props: {
   readonly server: ShownServer;
+  // The number of tools that the closed list of the tools shows.
+  readonly rowLimit: number;
   readonly open: boolean;
   readonly onToggle: () => void;
   // The state of the full list of the tools.
@@ -40,7 +42,7 @@ export function ServerItem(props: {
               </text>
             )}
           </Show>
-          <LongList each={props.server.calls.tools} state={props.toolList}>
+          <LongList each={props.server.calls.tools} limit={props.rowLimit} state={props.toolList}>
             {(tool): JSX.Element => <ToolRow tool={tool} />}
           </LongList>
         </box>
