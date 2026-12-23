@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import type { RawOptions } from '../src/settings/options.ts';
 import type { OpenedView } from './open-settings-view.tsx';
-import { openSettingsView } from './open-settings-view.tsx';
+import { helpOf, openSettingsView } from './open-settings-view.tsx';
 import { dialogTheme } from './render.ts';
 
 const ACCENT = dialogTheme.hue.accent[500];
@@ -31,10 +31,6 @@ const rowOf = async ({ rows }: OpenedView, label: string): Promise<string | unde
   (await rows())
     .find((row) => new RegExp(`^› ${label} {2}`, 'u').test(row))
     ?.replaceAll(/ +/gu, ' ');
-
-// The help text and the text about the reset.
-const helpOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> =>
-  (await rows()).slice(7, -2);
 
 const placements = ({ fake }: OpenedView): ReadonlyArray<string> =>
   fake.claims

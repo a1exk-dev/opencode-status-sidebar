@@ -1,7 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { StartedPlugin } from './open-settings-view.tsx';
-import { openSettingsView, startPlugin } from './open-settings-view.tsx';
+import { openSettingsView, startPlugin, titleOf } from './open-settings-view.tsx';
 
 const TITLE = /^Status sidebar settings +esc$/;
 
@@ -15,9 +15,6 @@ async function started(...input: Parameters<typeof startPlugin>): Promise<Starte
   plugin = await startPlugin(...input);
   return plugin;
 }
-
-const titleOf = async ({ dialog }: StartedPlugin): Promise<string | undefined> =>
-  (await dialog.frame())?.[1];
 
 const WAYS = [
   [

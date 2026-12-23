@@ -25,6 +25,10 @@ export type StartedPlugin = Screen & {
   readonly press: (key: string) => Promise<void>;
 };
 
+// The title row of the open dialog. It gives undefined with no open dialog.
+export const titleOf = async ({ dialog }: Pick<Screen, 'dialog'>): Promise<string | undefined> =>
+  (await dialog.frame())?.[1];
+
 // Starts the Plugin with no open dialog.
 export async function startPlugin(
   input: Input = {},
@@ -53,6 +57,13 @@ export type OpenedView = StartedPlugin & {
   readonly pointAt: (label: string) => Promise<void>;
   // The color of the text in the row that has `label`.
   readonly colorOf: (label: string, text?: string) => Promise<RGBA | undefined>;
+};
+
+// The help text and the text about the reset: the rows between the list and the last rule.
+export const helpOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> => {
+  const all = await rows();
+  const start = all.findLastIndex((row) => row.startsWith('› ')) + 1;
+  return all.slice(start, all.lastIndexOf('─'.repeat(all[1]?.length ?? 0)));
 };
 
 // Starts the Plugin and opens the settings view.

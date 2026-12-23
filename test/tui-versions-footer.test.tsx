@@ -6,6 +6,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { fakeGit } from './fake-git.ts';
 import { fakeHost } from './fake-host.ts';
 import { GEAR } from './glyphs.ts';
+import { titleOf } from './open-settings-view.tsx';
 import type { Screen } from './open-sidebar.tsx';
 import { openSidebar } from './open-sidebar.tsx';
 import { theme } from './render.ts';
@@ -82,9 +83,6 @@ describe('the rows of the versions footer', () => {
     expect(footer.fg(0, row.indexOf('2.5.1'))).toEqual(light);
   });
 });
-
-const titleOf = async ({ dialog }: Screen): Promise<string | undefined> =>
-  (await dialog.frame())?.[1];
 
 describe('the gear', () => {
   test('has the accent color only while the pointer is on it', async () => {

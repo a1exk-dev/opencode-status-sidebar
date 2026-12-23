@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { EYE_OFF, EYE_ON } from './glyphs.ts';
 import type { OpenedView } from './open-settings-view.tsx';
-import { openSettingsView } from './open-settings-view.tsx';
+import { helpOf, openSettingsView } from './open-settings-view.tsx';
 import { dialogTheme } from './render.ts';
 
 const SUCCESS = dialogTheme.text.feedback.success.base;
@@ -32,7 +32,8 @@ const TO_MCP = [...PLUGINS, 'down', 'down', 'down', 'down'];
 const MCP = [...TO_MCP, 'return'];
 const AGENTS = [...PLUGINS, 'up', 'return'];
 
-const titleOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
+// The names of the open levels.
+const levelsOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
   (await rows())[0]?.replace(/ +esc$/u, '');
 
 // The rows of the list, with 1 space for each gap and without the signs `▲` and `▼` of the selected row.
@@ -51,19 +52,19 @@ describe('the levels', () => {
     const screen = await opened();
     expect((await listOf(screen))[0]).toBe('› Sidebar plugins 6/6 ›');
     await screen.press('return');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins');
     await screen.press('down');
     await screen.press('return');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins › Speed');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins › Speed');
   });
 
   test('esc goes 1 level back with the previous row selected, and then closes the dialog', async () => {
     const screen = await opened(MCP);
     await screen.press('escape');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins');
     expect(await screen.selectedRow()).toBe('MCP');
     await screen.press('escape');
-    expect(await titleOf(screen)).toBe('Status sidebar settings');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings');
     expect(await screen.selectedRow()).toBe('Sidebar plugins');
     await screen.press('escape');
     expect(await screen.dialog.frame()).toBeUndefined();
@@ -82,24 +83,18 @@ describe('the levels', () => {
     const screen = await opened();
     await screen.clickOn('Sidebar plugins', '6/6');
     await screen.clickOn('Agents & shells');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins › Agents & shells');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins › Agents & shells');
   });
 
   test('the settings view opens again at the top level', async () => {
     const screen = await opened(MCP);
     screen.fake.dialogs.press('<leader>k');
     screen.fake.dialogs.press('<leader>k');
-    expect(await titleOf(screen)).toBe('Status sidebar settings');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings');
   });
 });
 
 const HELP = 'enter opens the settings of this Sidebar plugin.';
-
-const helpOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> => {
-  const all = await rows();
-  const start = all.findLastIndex((row) => row.startsWith('› ')) + 1;
-  return all.slice(start, all.lastIndexOf('─'.repeat(all[1]?.length ?? 0)));
-};
 
 const sidebarOf = async ({ frame }: OpenedView): Promise<string> => (await frame()).join('\n');
 
@@ -242,13 +237,13 @@ describe('a move in the level Plugins', () => {
     expect((await titlesOf(screen)).slice(0, 3)).toEqual(['Speed', 'Context', 'Todo']);
     await screen.clickOn('Speed', '▼', 2);
     expect((await titlesOf(screen))[0]).toBe('Speed');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins');
   });
 
   test('a click on the space after ▼ does the same as enter', async () => {
     const screen = await opened([...PLUGINS, 'down']);
     await screen.clickOn('Speed', ' last ›');
-    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins › Speed');
+    expect(await levelsOf(screen)).toBe('Status sidebar settings › Plugins › Speed');
   });
 
   test('keeps the moved row visible on a screen with 18 rows', async () => {
