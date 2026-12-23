@@ -27,3 +27,12 @@ const store: typeof globalThis & { [KEY]?: Registry } = globalThis;
 // Gives the registry of the process. The first Plugin that needs it makes it.
 export const registry = (): Registry =>
   (store[KEY] ??= { entries: [], listeners: new Set(), running: false, checked: false });
+
+// Changes the entries and tells each listener. `change` gives a new list.
+export function changeEntries(change: (entries: Registry['entries']) => Registry['entries']): void {
+  const all = registry();
+  all.entries = change(all.entries);
+  for (const listener of all.listeners) {
+    listener();
+  }
+}

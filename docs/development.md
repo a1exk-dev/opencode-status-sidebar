@@ -158,6 +158,31 @@ A different Plugin adds an External Sidebar plugin with an entry in a shared reg
 | `src/external/external-id.ts`      | The rule that tells the id of an External Sidebar plugin from the id of a Built-in one. |
 | `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.                             |
 | `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.                         |
+| `src/external/register.tsx`        | The register function for authors.                                                      |
+
+### Register function
+
+An author adds an External Sidebar plugin with 1 call of `registerSidebarPlugin`. The build of the author copies this function and the shared parts.
+
+```tsx
+const remove = registerSidebarPlugin(context, {
+  id: 'acme.weather',
+  title: 'Weather',
+  settings: { rowLimit: rowLimitSetting() },
+  create: ({ sessionID, settings }) => ({
+    render: () => <text>{settings.rowLimit()}</text>,
+  }),
+});
+```
+
+- **Entry:** the function adds 1 entry with the contract version of its own copy, and it calls each listener of the registry. 2 calls add 2 External Sidebar plugins.
+- **Remove function:** the function gives back `remove`, which removes the entry and calls each listener. A second call does nothing.
+- **End of the author's Plugin:** opencode ends each keymap layer of a Plugin when it ends the Plugin. The function thus adds a keymap layer with no commands, and the end of the layer calls `remove`. The author writes no cleanup.
+- **Providers:** `create`, `render`, `count`, and `summary` run inside `PluginContextProvider` with the Plugin Context of the author, and inside the providers of the shared parts. The function takes the values for the shared parts from the field `internal`. The author does not see this field.
+- **Errors:** an error in `create` leaves the providers as a value. The function then throws the error again, and the body shows it.
+- **Incorrect External Sidebar plugin:** the function does not throw. This Plugin checks the entry and shows the warning toast.
+
+The opencode docs do not promise that the keymap layer ends with the Plugin. Examine this in a real opencode before each release on a new opencode version. Turn the author's Plugin off in `/plugins`, and make sure that its rows go away.
 
 ### Registry
 

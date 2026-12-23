@@ -18,13 +18,16 @@ export type Internal = {
   readonly titleRoom: () => number;
 };
 
+// The input of `create` in an entry. The author does not see `internal`.
+export type EntryInput<Values extends OwnValues = OwnValues> = PublicInput & {
+  readonly settings: OwnReaders<Values>;
+  readonly internal: Internal;
+};
+
 // The `plugin` of an entry.
 export type EntryPlugin = {
   readonly id: string;
   readonly title: string;
   readonly settings?: OwnSettings;
-  // The author does not see `internal`.
-  readonly create: (
-    input: PublicInput & { readonly settings: OwnReaders<OwnValues>; readonly internal: Internal },
-  ) => SidebarPluginContent;
+  readonly create: (input: EntryInput) => SidebarPluginContent;
 };

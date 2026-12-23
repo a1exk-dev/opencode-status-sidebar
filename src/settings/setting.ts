@@ -42,8 +42,9 @@ export const toggleSetting = (common: Common<boolean>): Setting<boolean> => ({
 
 const alternatives = new Intl.ListFormat('en', { type: 'disjunction' });
 
-// The values are strings, numbers, or a mix of them.
-export const choiceSetting = <Value extends string | number>(
+// The values are strings, numbers, or a mix of them. `const` keeps the type of each value, for example `'c' | 'f'`, when an author
+// declares the setting inside the call of the register function.
+export const choiceSetting = <const Value extends string | number>(
   input: Common<Value> & Pick<Setting<Value>, 'values'>,
 ): Setting<Value> => ({
   ...input,
