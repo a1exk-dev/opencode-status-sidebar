@@ -110,6 +110,8 @@ export function fakeDialogs(): FakeDialogs {
         }
       }
       const hasOwner = getOwner() !== null;
+      // This is Solid and not React, so a function that is not a component can read a context.
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
       if (hasOwner && useContext(KeymapContext) === undefined) {
         throw new Error('Keymap.Provider is missing');
       }
