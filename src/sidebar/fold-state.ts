@@ -1,6 +1,8 @@
 import type { Host } from '../host.ts';
 import { toastFailedWrite } from '../toast.ts';
-import type { Folded } from './rows.ts';
+
+// The stored fold state of each Sidebar plugin id. A Sidebar plugin with no stored fold state is expanded.
+export type Folded = Readonly<Record<string, boolean>>;
 
 export type FoldState = {
   readonly folded: () => Folded;

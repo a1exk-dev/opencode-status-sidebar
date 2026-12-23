@@ -50,23 +50,26 @@ function createValues(session: SessionData): () => SpeedValues {
 }
 
 // TTFT, PP, and TG of the last turn, and a chart of TG for the last turns.
-export function speedPlugin(session: SessionData): SidebarPlugin {
-  // The Sidebar calls `render` and `summary` inside the error boundary of the Sidebar plugin. Each of them makes its own
-  // values, so an error in the values stays inside that boundary. No timer runs for a part that is hidden.
-  return {
-    id: 'speed',
-    title: 'Speed',
-    render: (): JSX.Element => {
-      const values = createValues(session);
-      return <Body values={values()} />;
-    },
-    summary: (): JSX.Element => {
-      const values = createValues(session);
-      // The fragment keeps the values and their timer when the text changes.
-      return <>{tgText(values().last)}</>;
-    },
-  };
-}
+export const speedPlugin: SidebarPlugin<{ readonly session: SessionData }> = {
+  id: 'speed',
+  title: 'Speed',
+  create: ({ session }) => {
+    session.ask('olderMessages');
+    // The Sidebar calls `render` and `summary` inside the error boundary of the Sidebar plugin. Each of them makes its own
+    // values, so an error in the values stays inside that boundary. No timer runs for a part that is hidden.
+    return {
+      render: (): JSX.Element => {
+        const values = createValues(session);
+        return <Body values={values()} />;
+      },
+      summary: (): JSX.Element => {
+        const values = createValues(session);
+        // The fragment keeps the values and their timer when the text changes.
+        return <>{tgText(values().last)}</>;
+      },
+    };
+  },
+};
 
 function Body(props: { readonly values: SpeedValues }): JSX.Element {
   const parts = useParts();

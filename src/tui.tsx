@@ -8,6 +8,7 @@ import type { Host, SlotClaim } from './host.ts';
 import { trackSubagents } from './known-subagents.ts';
 import type { SidebarMode } from './options.ts';
 import { parseOptions } from './options.ts';
+import { builtinPlugins } from './plugins/registry.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
 import { createSessionFamily } from './session-family.ts';
@@ -59,6 +60,7 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
             sessionID={input.sessionID}
             background={background}
             dialogs={dialogs}
+            plugins={() => builtinPlugins}
             fold={fold}
             provider={provider}
             git={git}

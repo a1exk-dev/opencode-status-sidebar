@@ -4,15 +4,14 @@ import { describe, expect, test } from 'vitest';
 import { Mark } from '../src/parts/mark.tsx';
 import type { TallyItem } from '../src/parts/tally.tsx';
 import { Tally } from '../src/parts/tally.tsx';
-import type { SidebarPlugin } from '../src/plugins/plugin.ts';
-import type { Draw } from './draw-sidebar.tsx';
+import type { Draw, StubPlugin } from './draw-sidebar.tsx';
 import { body, drawSidebar } from './draw-sidebar.tsx';
 import { theme } from './render.ts';
 
 const { faint, feedback } = theme.text;
 const accent = theme.hue.accent[500];
 
-const withTally = (items: () => ReadonlyArray<TallyItem>): SidebarPlugin => ({
+const withTally = (items: () => ReadonlyArray<TallyItem>): StubPlugin => ({
   id: 'todo',
   title: 'Todo',
   render: body('task row'),
@@ -62,7 +61,7 @@ describe('Tally', () => {
   });
 
   test('shows the same frame as a moving mark in a different Sidebar plugin', async () => {
-    const agents: SidebarPlugin = {
+    const agents: StubPlugin = {
       id: 'agents',
       title: 'Agents',
       render: (): JSX.Element => <Mark mark="in-progress" />,

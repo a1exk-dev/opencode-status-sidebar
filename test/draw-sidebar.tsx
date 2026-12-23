@@ -3,14 +3,23 @@ import type { MouseButton } from '@opentui/core/testing';
 import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import type { SidebarPlugin } from '../src/plugins/plugin.ts';
-import type { Folded } from '../src/sidebar/rows.ts';
+import type { SidebarPlugin, SidebarPluginContent } from '../src/plugins/plugin.ts';
+import type { Folded } from '../src/sidebar/fold-state.ts';
 import { Sidebar } from '../src/sidebar/sidebar.tsx';
 import { cellColor, theme } from './render.ts';
 
 export function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
 }
+
+// A Sidebar plugin that needs no session.
+export type StubPlugin = Pick<SidebarPlugin, 'id' | 'title'> & SidebarPluginContent;
+
+export const fromStub = ({ id, title, ...content }: StubPlugin): SidebarPlugin => ({
+  id,
+  title,
+  create: () => content,
+});
 
 // A body with one row of text.
 export function body(text: string): () => JSX.Element {
@@ -79,7 +88,7 @@ type DrawOptions = {
 
 // Draws the Sidebar with stub Sidebar plugins and with a path that fits 1 row.
 export async function drawSidebar(
-  plugins: ReadonlyArray<SidebarPlugin>,
+  plugins: ReadonlyArray<StubPlugin>,
   {
     folded = () => ({}),
     onToggle = () => undefined,
@@ -87,13 +96,14 @@ export async function drawSidebar(
     width = 30,
   }: DrawOptions = {},
 ): Promise<Draw> {
+  const drawn = plugins.map(fromStub);
   const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
       <Sidebar
         path="~"
         git={undefined}
-        plugins={plugins}
+        plugins={drawn}
         folded={folded}
         onToggle={onToggle}
         theme={theme}

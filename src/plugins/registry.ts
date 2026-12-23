@@ -8,15 +8,21 @@ import { skillsPlugin } from './skills/skills.tsx';
 import { speedPlugin } from './speed/speed.tsx';
 import { todoPlugin } from './todo/todo.tsx';
 
-// The Built-in Sidebar plugins in the order that the Sidebar draws them. They read the data of the current session.
-export const builtinPlugins = (
-  session: SessionData,
-  controls: WorkControls,
-): ReadonlyArray<SidebarPlugin> => [
-  contextPlugin(session),
-  speedPlugin(session),
-  todoPlugin(session),
-  skillsPlugin(session),
-  mcpPlugin(session),
-  agentsPlugin(session, controls),
+// What a Built-in Sidebar plugin can use. Each of them names only the members that it needs.
+export type BuiltinInput = {
+  // The data of the current session.
+  readonly session: SessionData;
+  readonly controls: WorkControls;
+};
+
+export type BuiltinPlugin = SidebarPlugin<BuiltinInput>;
+
+// The Built-in Sidebar plugins in the default sequence.
+export const builtinPlugins: ReadonlyArray<BuiltinPlugin> = [
+  contextPlugin,
+  speedPlugin,
+  todoPlugin,
+  skillsPlugin,
+  mcpPlugin,
+  agentsPlugin,
 ];

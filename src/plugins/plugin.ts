@@ -1,9 +1,7 @@
 import type { JSX } from '@opentui/solid';
 
-// One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin.
-export type SidebarPlugin = {
-  readonly id: string;
-  readonly title: string;
+// The content of a Sidebar plugin. The Sidebar calls each function inside the error boundary of the Sidebar plugin.
+export type SidebarPluginContent = {
   readonly render: () => JSX.Element;
   // `count` and `summary` give a string or an element. The Sidebar draws a string in the muted color and an element with
   // its own colors.
@@ -11,6 +9,14 @@ export type SidebarPlugin = {
   readonly count?: () => JSX.Element;
   // The content at the right of the title row when the Sidebar plugin is folded.
   readonly summary?: () => JSX.Element;
-  // The fold state when the store has no value for the Sidebar plugin. Not given means expanded.
-  readonly defaultFolded?: boolean;
+};
+
+// One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin. A module can read `id` and
+// `title` with no session.
+export type SidebarPlugin<Input = void> = {
+  readonly id: string;
+  readonly title: string;
+  // The Sidebar calls it 1 time when it adds the Sidebar plugin, inside the error boundary. The Solid owner ends when the
+  // Sidebar plugin goes away, and not at a fold. The Sidebar plugin asks for its session data here.
+  readonly create: (input: Input) => SidebarPluginContent;
 };

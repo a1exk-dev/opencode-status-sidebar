@@ -17,33 +17,36 @@ const createSkillList = (session: SessionData): (() => SkillList) =>
   createCountedList(session, readSkillList);
 
 // The skills that the session and its subagents used, and the source of each skill.
-export function skillsPlugin(session: SessionData): SidebarPlugin {
-  return {
-    id: 'skills',
-    title: 'Skills',
-    render: (): JSX.Element => {
-      const list = createSkillList(session);
-      return (
-        // Each session gets its own body, so its lists and its description start closed.
-        <Show when={session.sessionID()} keyed>
-          <Body used={list().used} available={list().available} />
-        </Show>
-      );
-    },
-    count: (): JSX.Element => {
-      const list = createSkillList(session);
-      const numbers = (): string => {
-        const { used, total } = list();
-        return total === undefined ? String(used.length) : `${used.length}/${total}`;
-      };
-      return <>{numbers()}</>;
-    },
-    summary: (): JSX.Element => {
-      const list = createSkillList(session);
-      return <Summary used={list().used} />;
-    },
-  };
-}
+export const skillsPlugin: SidebarPlugin<{ readonly session: SessionData }> = {
+  id: 'skills',
+  title: 'Skills',
+  create: ({ session }) => {
+    session.ask('olderMessages', 'skills', 'folders');
+    return {
+      render: (): JSX.Element => {
+        const list = createSkillList(session);
+        return (
+          // Each session gets its own body, so its lists and its description start closed.
+          <Show when={session.sessionID()} keyed>
+            <Body used={list().used} available={list().available} />
+          </Show>
+        );
+      },
+      count: (): JSX.Element => {
+        const list = createSkillList(session);
+        const numbers = (): string => {
+          const { used, total } = list();
+          return total === undefined ? String(used.length) : `${used.length}/${total}`;
+        };
+        return <>{numbers()}</>;
+      },
+      summary: (): JSX.Element => {
+        const list = createSkillList(session);
+        return <Summary used={list().used} />;
+      },
+    };
+  },
+};
 
 function Body(props: Pick<SkillList, 'used' | 'available'>): JSX.Element {
   const parts = useParts();

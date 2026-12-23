@@ -3,7 +3,7 @@ import type { JSX } from '@opentui/solid';
 import { createSignal } from 'solid-js';
 import { describe, expect, test } from 'vitest';
 import { LongList } from '../src/parts/long-list.tsx';
-import type { Folded } from '../src/sidebar/rows.ts';
+import type { Folded } from '../src/sidebar/fold-state.ts';
 import { drawSidebar } from './draw-sidebar.tsx';
 import { theme } from './render.ts';
 

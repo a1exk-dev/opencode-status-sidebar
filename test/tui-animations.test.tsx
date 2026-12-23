@@ -11,8 +11,12 @@ import { drawColors } from './render.ts';
 
 // A stub with only a moving mark keeps this test independent of the Built-in Sidebar plugins.
 vi.mock('../src/plugins/registry.ts', () => ({
-  builtinPlugins: () => [
-    { id: 'todo', title: 'Todo', render: (): JSX.Element => <Mark mark="in-progress" /> },
+  builtinPlugins: [
+    {
+      id: 'todo',
+      title: 'Todo',
+      create: () => ({ render: (): JSX.Element => <Mark mark="in-progress" /> }),
+    },
   ],
 }));
 

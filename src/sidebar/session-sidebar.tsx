@@ -11,7 +11,8 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
-import { builtinPlugins } from '../plugins/registry.ts';
+import type { SidebarPlugin } from '../plugins/plugin.ts';
+import type { BuiltinInput, BuiltinPlugin } from '../plugins/registry.ts';
 import { createSessionData } from '../session-data.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
 import { createWorkControls } from '../work-controls.ts';
@@ -27,6 +28,8 @@ export function SessionSidebar(props: {
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
+  // The Sidebar plugins from the top to the bottom. It notifies a Solid reader.
+  readonly plugins: () => ReadonlyArray<BuiltinPlugin>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -65,12 +68,12 @@ export function SessionSidebar(props: {
       ),
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
-  const plugins = builtinPlugins(
-    createSessionData(
+  const input: BuiltinInput = {
+    session: createSessionData(
       { data: props.host.data, ui: props.host.ui, background: props.background },
       { sessionID: () => props.sessionID, location },
     ),
-    createWorkControls(
+    controls: createWorkControls(
       {
         data: props.host.data,
         ui: props.host.ui,
@@ -79,12 +82,19 @@ export function SessionSidebar(props: {
       },
       location,
     ),
+  };
+  const plugins = createMemo(() =>
+    props.plugins().map(({ id, title, create }): SidebarPlugin => ({
+      id,
+      title,
+      create: () => create(input),
+    })),
   );
   return (
     <Sidebar
       path={path()}
       git={gitState()}
-      plugins={plugins}
+      plugins={plugins()}
       folded={props.fold.folded}
       onToggle={props.fold.toggle}
       theme={props.host.theme}

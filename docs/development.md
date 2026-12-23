@@ -135,7 +135,7 @@ The server part registers an RPC, and the TUI part calls it with `client.rpc`. T
 | `folders`    | The home, config, and cache folders of the opencode server                 | `Skills` and `MCP` find the sources with the folders of the TUI process |
 | `toolCounts` | The number of tools for each namespace of the tool list, with no tool name | `MCP` shows no tool count                                               |
 
-The TUI part calls the 3 methods for the location of the session on the screen. It calls them again after `config.updated` and `plugin.updated`. It also calls `toolCounts` again at these times:
+The Sidebar plugins ask for these answers, and the TUI part calls only the methods that a Sidebar plugin asks for. It uses the location of the session on the screen. It calls them again after `config.updated` and `plugin.updated`. It also calls `toolCounts` again at these times:
 
 - After `mcp.status.changed`.
 - 1 second after the last `mcp.status.changed`, because opencode adds the tools a short time after this event and sends no event for them.

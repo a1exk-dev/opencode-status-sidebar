@@ -4,8 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { ListRow } from '../src/parts/list-row.tsx';
 import type { State } from '../src/parts/mark.tsx';
 import { Mark } from '../src/parts/mark.tsx';
-import type { SidebarPlugin } from '../src/plugins/plugin.ts';
-import type { Folded } from '../src/sidebar/rows.ts';
+import type { Folded } from '../src/sidebar/fold-state.ts';
+import type { StubPlugin } from './draw-sidebar.tsx';
 import { drawSidebar } from './draw-sidebar.tsx';
 import { theme } from './render.ts';
 
@@ -32,7 +32,7 @@ const row = (): JSX.Element => (
   <ListRow mark="in-progress" name={{ text: 'name', color: theme.text.base }} />
 );
 
-const working: SidebarPlugin = { id: 'todo', title: 'Todo', render: row };
+const working: StubPlugin = { id: 'todo', title: 'Todo', render: row };
 
 const animationsOff = (): boolean => false;
 
@@ -51,12 +51,12 @@ describe('the moving mark', () => {
 
   test('shows the same frame in a folded title row and in a row that starts later', async () => {
     const [started, setStarted] = createSignal(false);
-    const agents: SidebarPlugin = {
+    const agents: StubPlugin = {
       id: 'agents',
       title: 'Agents',
       render: (): JSX.Element => <Show when={started()}>{row()}</Show>,
     };
-    const folded: SidebarPlugin = {
+    const folded: StubPlugin = {
       ...working,
       summary: (): JSX.Element => <Mark mark="in-progress" />,
     };
