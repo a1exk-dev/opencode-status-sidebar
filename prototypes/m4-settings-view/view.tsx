@@ -28,6 +28,7 @@ type Row = {
   right?: () => string;
   reset?: () => void;
   changed?: () => boolean;
+  resetNote?: () => string;
   help: () => string;
 };
 
@@ -79,7 +80,7 @@ export function SettingsView(props: { context: any; close: () => void }): JSX.El
   const Help = (p: { row: Row | undefined }): JSX.Element => (
     <box height={2} flexShrink={0}>
       <T fg={theme.text.muted}>{p.row?.help() ?? ''}</T>
-      <T fg={accent()}>{p.row?.changed?.() ? `${DOT} changed, ${p.row.setting ? resetText(p.row.setting) : 'reset: default'}` : ''}</T>
+      <T fg={accent()}>{p.row?.changed?.() ? `${DOT} changed, ${p.row.setting ? resetText(p.row.setting) : (p.row.resetNote?.() ?? 'reset: default')}` : ''}</T>
     </box>
   );
   const Switcher = (): JSX.Element => (
@@ -128,8 +129,8 @@ export function SettingsView(props: { context: any; close: () => void }): JSX.El
   const [asked, setAsked] = createSignal(false);
   const orderRow: Row = {
     key: 'order', label: 'Sequence', right: () => (isOrderChanged() ? 'changed' : 'default'),
-    enter: () => undefined, reset: resetOrder, changed: isOrderChanged,
-    help: () => 'k and j move a Sidebar plugin. r here resets the sequence.',
+    enter: () => setLevel('plugins'), reset: resetOrder, changed: isOrderChanged,
+    help: () => 'k and j in the list change it. r here resets it.',
   };
   const resetRow: Row = {
     key: 'resetAll', label: 'Reset all',
@@ -209,7 +210,7 @@ export function SettingsView(props: { context: any; close: () => void }): JSX.El
         const on = () => IDS.filter((id) => valueOf(enabledOf(id)) === true).length;
         return [
           { key: 'plugins', label: 'Sidebar plugins', right: () => `${on()}/${IDS.length} ›`, enter: () => setLevel('plugins'), help: () => 'On and off, the sequence, and the settings of each one.' },
-          settingRow(SIDEBAR), settingRow(MODE), resetRow,
+          orderRow, settingRow(SIDEBAR), settingRow(MODE), resetRow,
         ];
       }
       if (level() === 'plugins') {
@@ -217,8 +218,9 @@ export function SettingsView(props: { context: any; close: () => void }): JSX.El
           key: id, label: titleOf(id), plugin: id,
           right: () => `${textOf(valueOf(startOf(id)))} ›`,
           enter: () => setLevel(id),
-          reset: () => { reset(enabledOf(id)); resetOrder(); },
-          changed: () => isChanged(enabledOf(id)) || isOrderChanged() || [startOf(id), ...ownOf(id)].some(isChanged),
+          reset: () => reset(enabledOf(id)),
+          resetNote: () => (isChanged(enabledOf(id)) ? resetText(enabledOf(id)) : 'enter shows the changed settings'),
+          changed: () => isChanged(enabledOf(id)) || [startOf(id), ...ownOf(id)].some(isChanged),
           help: () => 'enter opens the settings of this Sidebar plugin.',
         }));
       }

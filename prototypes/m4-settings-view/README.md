@@ -20,3 +20,7 @@ To open the dialog, press `ctrl+x k`, type `/status-sidebar`, or click the gear 
 | `0` | Changes the position: center, or the top at 1/4 of the screen |
 
 `MCP` has 7 servers that fail, so a change of its row limit shows at once. `Toasts` changes only its value in the dialog.
+
+## Result
+
+The Operator selected layout A on 2026-12-23, in the vertical center. Each change applies at once. The issue holds the full decision.
