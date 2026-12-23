@@ -1,4 +1,5 @@
 import type { JSX } from '@opentui/solid';
+import type { Internal } from '../sdk/types.ts';
 import type { OwnReaders, OwnSettings, OwnValues } from '../settings/settings.ts';
 
 // The content of a Sidebar plugin. The Sidebar calls each function inside the error boundary of the Sidebar plugin.
@@ -14,7 +15,9 @@ export type SidebarPluginContent = {
 
 // One foldable widget in the Sidebar: a Built-in Sidebar plugin or an External Sidebar plugin. A module can read `id` and
 // `title` with no session.
-export type SidebarPlugin<Input = void> = {
+export type SidebarPlugin<Input = Internal> = {
+  // A new `token` with the same `id` is a new Sidebar plugin.
+  readonly token?: unknown;
   readonly id: string;
   readonly title: string;
   // The Sidebar calls it 1 time when it adds the Sidebar plugin, inside the error boundary. The Solid owner ends when the

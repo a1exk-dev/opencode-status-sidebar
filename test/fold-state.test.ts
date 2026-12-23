@@ -1,3 +1,4 @@
+import { createRoot } from 'solid-js';
 import { expect, test } from 'vitest';
 import { foldState } from '../src/sidebar/fold-state.ts';
 import { fakeStorage, fakeToast, settleWrites } from './fakes.ts';
@@ -9,7 +10,7 @@ test('shows an error toast when the host cannot save the fold state', async () =
     storage: fakeStorage(new Map(), 'rejects'),
     ui: { toast },
   };
-  foldState(host, new Map()).toggle('ses_1', 'todo', true);
+  createRoot(() => foldState(host, () => new Map())).toggle('ses_1', 'todo', true);
   await settleWrites();
   expect(toasts).toEqual([
     {

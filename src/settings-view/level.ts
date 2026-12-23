@@ -10,6 +10,8 @@ export type Level = {
   // It notifies a Solid reader. It gives a minimum of 1 row.
   readonly rows: () => ReadonlyArray<Row>;
   readonly keys: ReadonlyArray<KeyHint>;
+  // Tells if the level still has a subject. The view goes back when it gives false.
+  readonly exists?: () => boolean;
 };
 
 // Shows a level below the current one.

@@ -69,6 +69,7 @@ export function SessionSidebar(props: {
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
   const input: BuiltinInput = {
+    sessionID: () => props.sessionID,
     session: createSessionData(
       { data: props.host.data, ui: props.host.ui, background: props.background },
       { sessionID: () => props.sessionID, location },
@@ -84,10 +85,11 @@ export function SessionSidebar(props: {
     ),
   };
   const plugins = createMemo(() =>
-    props.settings.plugins().map(({ id, title, create }): SidebarPlugin => ({
-      id,
-      title,
-      create: () => create(input, props.settings.own),
+    props.settings.plugins().map((plugin): SidebarPlugin => ({
+      token: plugin,
+      id: plugin.id,
+      title: plugin.title,
+      create: (internal) => plugin.create(input, props.settings.own, internal),
     })),
   );
   return (

@@ -8,6 +8,8 @@ import { runGit } from './header/run-git.ts';
 import type { Host, SlotClaim } from './host.ts';
 import { trackSubagents } from './known-subagents.ts';
 import { agentsPlugin } from './plugins/agents/agents.tsx';
+import { externalPlugins } from './plugins/external.ts';
+import type { RegisteredSidebarPlugin } from './plugins/registry.ts';
 import { builtinPlugins } from './plugins/registry.ts';
 import { releaseAll } from './release-all.ts';
 import { PLUGIN_ID } from './rpc.ts';
@@ -16,6 +18,7 @@ import { addSettingsCommand } from './settings-view/settings-command.ts';
 import { readSettingsKey } from './settings-view/settings-key.ts';
 import { createSettingsView } from './settings-view/settings-view.tsx';
 import type { RawOptions } from './settings/options.ts';
+import type { Settings } from './settings/settings.ts';
 import { createSettings } from './settings/settings.ts';
 import type { SidebarMode } from './settings/shared-settings.ts';
 import { createOutputDialogs } from './shell-output/output-dialogs.tsx';
@@ -81,19 +84,13 @@ function runWhile(isOn: () => boolean, work: () => () => void): void {
 export function start(host: Host, provider: SidebarPluginProvider, git: RunGit): () => void {
   const toasts = createToastQueue(host.ui.toast);
   const options: RawOptions = host.options;
-  const settings = createSettings({
-    options,
-    plugins: builtinPlugins,
-    storage: host.storage,
-    toast: toasts,
-  });
   const settingsKey = readSettingsKey(options['settingsKey']);
-  const warnings = [...settings.warnings, settingsKey.warning].flatMap((message) => message ?? []);
-  for (const message of warnings) {
-    toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
-  }
   const versions = { opencode: host.app.version, statusSidebar: pkg.version };
-  const startSidebar = (fold: FoldState, openSettings: () => void): (() => void) => {
+  const startSidebar = (
+    settings: Settings<RegisteredSidebarPlugin>,
+    fold: FoldState,
+    openSettings: () => void,
+  ): (() => void) => {
     // It continues while the Sidebar is hidden, so it is not a part of the Sidebar.
     const background = collectBackgroundData(host);
     const dialogs = createOutputDialogs(host);
@@ -123,13 +120,30 @@ export function start(host: Host, provider: SidebarPluginProvider, git: RunGit):
     return releaseAll([background.stop, dialogs.close]);
   };
   return createRoot((stop) => {
+    const warn = (message: string): void => {
+      toasts.show({ variant: 'warning', title: TOAST_TITLE, message });
+    };
+    const external = externalPlugins(warn);
+    const plugins = createMemo(() => [...builtinPlugins, ...external()]);
+    const settings = createSettings({ options, plugins, storage: host.storage, toast: toasts });
+    if (settingsKey.warning !== undefined) warn(settingsKey.warning);
+    const warned = new Set<string>();
+    // The warnings of an External Sidebar plugin come when its entry arrives.
+    createRenderEffect(() => {
+      for (const message of settings.warnings()) {
+        if (!warned.has(message)) {
+          warned.add(message);
+          warn(message);
+        }
+      }
+    });
     // It continues while the Sidebar is off, so the clicks in memory stay.
     const fold = foldState(
       { data: host.data, storage: host.storage, ui: { toast: toasts } },
       settings.read.startStates,
     );
     const view = createSettingsView(host, settings.edit);
-    runWhile(settings.read.sidebar, () => startSidebar(fold, view.open));
+    runWhile(settings.read.sidebar, () => startSidebar(settings, fold, view.open));
     // Only the setting `toasts` controls the toasts. They also show with `sidebar` off.
     onCleanup(startWorkToasts(host, toasts, settings.read.own(agentsPlugin).toasts));
     onCleanup(toasts.stop);

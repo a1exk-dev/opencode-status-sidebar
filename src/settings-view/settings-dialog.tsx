@@ -1,5 +1,5 @@
 import type { JSX } from '@opentui/solid';
-import { For, Show } from 'solid-js';
+import { createEffect, For, Show, untrack } from 'solid-js';
 import type { Host } from '../host.ts';
 import { useReleaseClick } from '../parts/release-click.ts';
 import { Rule } from '../parts/rule.tsx';
@@ -25,6 +25,11 @@ export function SettingsDialog(props: {
   readonly onClose: () => void;
 }): JSX.Element {
   const levels = createOpenLevels((open) => topLevel(props.edit, open));
+  createEffect(() => {
+    if (levels.current()?.level.exists?.() === false) {
+      untrack(levels.back);
+    }
+  });
   const close = useReleaseClick(() => {
     props.onClose();
   });

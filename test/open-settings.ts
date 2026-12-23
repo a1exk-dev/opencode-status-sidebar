@@ -29,7 +29,8 @@ export const mcp = {
 
 type AnyPlugin = typeof todo | typeof mcp | RegisteredSidebarPlugin;
 
-type OpenedSettings = Settings<AnyPlugin> & {
+type OpenedSettings = Omit<Settings<AnyPlugin>, 'warnings'> & {
+  readonly warnings: ReadonlyArray<string>;
   // The content of the store.
   readonly saved: () => object;
   readonly toasts: ReadonlyArray<ToastOptions>;
@@ -52,11 +53,11 @@ export function openSettings({
   const { toast, toasts } = fakeToast();
   const settings = createSettings({
     options,
-    plugins,
+    plugins: () => plugins,
     storage: fakeStorage(stored, write),
     toast,
   });
-  return { ...settings, saved: () => ({ ...stored.get('settings') }), toasts };
+  return { ...settings, warnings: settings.warnings(), saved: () => ({ ...stored.get('settings') }), toasts };
 }
 
 // Gives the own setting with the label.

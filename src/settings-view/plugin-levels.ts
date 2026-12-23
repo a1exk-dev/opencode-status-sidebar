@@ -10,10 +10,14 @@ export type PluginsEditor = Pick<SettingsEditor, 'plugins' | 'sequence'>;
 type PluginEditor = SettingsEditor['plugins'][number];
 
 // The settings of 1 Sidebar plugin. Its on and off is only in the level `Plugins`.
-const pluginLevel = ({ title, startState, own }: PluginEditor): Level => {
+const pluginLevel = (
+  { title, startState, own }: PluginEditor,
+  exists: () => boolean,
+): Level => {
   const rows = [startState, ...own].map((editor) => settingRow(editor.label, editor));
   return {
     title,
+    exists,
     rows: () => rows,
     keys: [HINTS.select, HINTS.change, HINTS.reset, HINTS.back],
   };
@@ -23,15 +27,19 @@ const pluginRow = (
   plugin: PluginEditor,
   sequence: Pick<SettingsEditor['sequence'], 'move'>,
   open: OpenLevel,
+  exists: () => boolean,
 ): Row => {
   const { id, title, enabled, startState, own } = plugin;
   return {
     id,
     label: title,
-    help: () => 'enter opens the settings of this Sidebar plugin.',
+    help: () =>
+      id.includes('.')
+        ? `${id}. enter opens its settings.`
+        : 'enter opens the settings of this Sidebar plugin.',
     value: () => levelValue(valueText(startState.value())),
     enter: () => {
-      open(pluginLevel(plugin));
+      open(pluginLevel(plugin, exists));
     },
     toggle: {
       isOn: () => enabled.value() === true,
@@ -54,12 +62,17 @@ const pluginRow = (
 // The Sidebar plugins in their sequence.
 export function pluginsLevel(edit: PluginsEditor, open: OpenLevel): Level {
   // A change of the sequence must not make a new row.
-  const rows = new Map(
-    edit.plugins.map((plugin) => [plugin.id, pluginRow(plugin, edit.sequence, open)]),
-  );
+  const rows = new WeakMap<PluginEditor, Row>();
+  const rowOf = (plugin: PluginEditor): Row => {
+    const row =
+      rows.get(plugin) ??
+      pluginRow(plugin, edit.sequence, open, () => edit.plugins.includes(plugin));
+    rows.set(plugin, row);
+    return row;
+  };
   return {
     title: 'Plugins',
-    rows: () => edit.plugins.flatMap(({ id }) => rows.get(id) ?? []),
+    rows: () => edit.plugins.map(rowOf),
     keys: [HINTS.select, HINTS.settings, HINTS.toggle, HINTS.move, HINTS.back],
   };
 }

@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "module": "nodenext", "moduleResolution": "nodenext", "target": "esnext", "lib": ["esnext", "dom"],
+    "jsx": "preserve", "jsxImportSource": "@opentui/solid", "strict": true, "skipLibCheck": true, "noEmit": true, "types": []
+  },
+  "include": ["src"]
+}

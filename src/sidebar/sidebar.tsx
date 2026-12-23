@@ -60,15 +60,18 @@ export function Sidebar(props: SidebarProps): JSX.Element {
           {(id, index): JSX.Element => {
             // The sessions of opencode change many times. An equal fold state draws nothing again.
             const folded = createMemo(() => props.folded(id));
+            const token = createMemo(() => pluginOf(id)?.token ?? pluginOf(id)?.id);
             return (
               <>
                 <Show when={index() > 0}>
                   <Rule glyph="─" color={props.theme.border.base} />
                 </Show>
-                <Show when={pluginOf(id)}>
-                  {(plugin: () => SidebarPlugin): JSX.Element => (
+                <Show when={token()} keyed>
+                  {/* Solid calls the function only when it has a parameter. */}
+                  {(_token: unknown): JSX.Element => (
                     <PluginRow
-                      plugin={plugin()}
+                      plugin={untrack(() => pluginOf(id))!}
+                      parts={parts}
                       folded={folded()}
                       theme={props.theme}
                       provider={props.provider}
@@ -94,7 +97,7 @@ type FoldProps = {
   readonly theme: SidebarTheme;
 };
 
-type PluginRowProps = FoldProps & { readonly plugin: SidebarPlugin };
+type PluginRowProps = FoldProps & { readonly plugin: SidebarPlugin; readonly parts: Parts };
 
 // One Sidebar plugin inside its own provider and its own error boundary. The boundary holds the title row too, because the
 // title row calls `count` and `summary`.
@@ -115,14 +118,31 @@ function PluginRow(
 
 // Creates the content 1 time. A fold and a change of the sequence do not create it again.
 function CreatedPlugin(props: PluginRowProps): JSX.Element {
-  const content = untrack(() => props.plugin.create());
-  return <PluginBlock {...props} title={props.plugin.title} result={{ content }} />;
+  // The title row exists only after `create`, so `create` gets a function that reads the room later.
+  const [room, setRoom] = createSignal<() => number>(() => Number.POSITIVE_INFINITY);
+  const content = untrack(() =>
+    props.plugin.create({ parts: props.parts, titleRoom: () => room()() }),
+  );
+  return (
+    <PluginBlock
+      {...props}
+      title={props.plugin.title}
+      result={{ content }}
+      onRoom={(next) => {
+        setRoom(() => next);
+      }}
+    />
+  );
 }
 
 // The content of a Sidebar plugin, or its error after it throws. The Sidebar then calls no function of the Sidebar plugin.
 type PluginResult = { readonly content: SidebarPluginContent } | { readonly error: unknown };
 
-type PluginBlockProps = FoldProps & { readonly title: string; readonly result: PluginResult };
+type PluginBlockProps = FoldProps & {
+  readonly title: string;
+  readonly result: PluginResult;
+  readonly onRoom?: (room: () => number) => void;
+};
 
 // The title row and the body of one Sidebar plugin.
 function PluginBlock(props: PluginBlockProps): JSX.Element {
@@ -162,6 +182,7 @@ function TitleRow(props: PluginBlockProps): JSX.Element {
     const used = columnsOf(marker() + title(), renderer.widthMethod);
     return measured.width() - used - TITLE_GAP;
   });
+  props.onRoom?.(room);
   // `children` calls the function one time for each change, and also resolves a component that returns a string.
   const right = children((): JSX.Element => {
     if ('error' in props.result) {

@@ -18,35 +18,36 @@ export type Sequence = Pick<SavedValue<Ids>, 'read' | 'warning'> & {
 
 const isList = (value: Json | undefined): value is ReadonlyArray<Json> => Array.isArray(value);
 
-// Gives the sequence from only one place, and does not mix the places. `defaults` are the known ids.
+// Gives the sequence from only one place, and does not mix the places. `known` gives the known ids. The saved list also keeps the
+// ids of the absent Sidebar plugins.
 export function createSequence(
-  defaults: Ids,
+  known: () => Ids,
   { option, store }: { readonly option: Json | undefined; readonly store: SettingsStore },
 ): Sequence {
-  // Gives each known id 1 time. An id that the list does not name goes to the end.
-  const complete = (list: ReadonlyArray<Json>): Ids => {
-    const named = list.flatMap((item) => defaults.find((id) => id === item) ?? []);
-    return [...new Set([...named, ...defaults])];
-  };
+  const complete = (list: Ids): Ids => [...new Set([...list, ...known()])];
   const { read, change, editor, warning } = createSavedValue<Ids>({
     name: 'order',
     option,
     store,
-    correct: (value) => (isList(value) ? complete(value) : undefined),
-    defaultValue: defaults,
+    correct: (value) =>
+      isList(value) ? value.filter((item): item is string => typeof item === 'string') : undefined,
+    defaultValue: [],
     expected: 'a list of Sidebar plugin ids',
   });
+  const shown = (): Ids => {
+    const ids = known();
+    return complete(read()).filter((id) => ids.includes(id));
+  };
   return {
-    read,
+    read: shown,
     editor: {
       ...editor,
       move: (id, direction) => {
-        change((ids) => {
-          const from = ids.indexOf(id);
-          const to = from + direction;
-          return to < 0 || to >= ids.length
-            ? undefined
-            : ids.toSpliced(from, 1).toSpliced(to, 0, id);
+        change((list) => {
+          const next = shown()[shown().indexOf(id) + direction];
+          if (next === undefined) return undefined;
+          const rest = complete(list).filter((item) => item !== id);
+          return rest.toSpliced(rest.indexOf(next) + (direction === 1 ? 1 : 0), 0, id);
         });
       },
     },

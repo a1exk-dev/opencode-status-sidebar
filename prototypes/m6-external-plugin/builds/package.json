@@ -1,0 +1,15 @@
+{
+  "name": "proto-builds",
+  "version": "0.0.1",
+  "type": "module",
+  "files": ["dist"],
+  "exports": { "./tui": "./dist/tui.js" },
+  "devDependencies": {
+    "@a1exk-dev/opencode-status-sidebar": "file:../sdk-builds.tgz",
+    "@opencode/plugin": "2.6.4",
+    "@opentui/core": "0.9.19",
+    "@opentui/solid": "0.9.19",
+    "solid-js": "1.9.17",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,5 +1,6 @@
 import type { SessionData } from '../session-data.ts';
 import type { OwnSettings, OwnValues, SettingsReader } from '../settings/settings.ts';
+import type { Internal } from '../sdk/types.ts';
 import type { WorkControls } from '../work-controls.ts';
 import { agentsPlugin } from './agents/agents.tsx';
 import { contextPlugin } from './context/context.tsx';
@@ -11,6 +12,7 @@ import { todoPlugin } from './todo/todo.tsx';
 
 // What a Built-in Sidebar plugin can use. Each of them names only the members that it needs.
 export type BuiltinInput = {
+  readonly sessionID: () => string;
   // The data of the current session.
   readonly session: SessionData;
   readonly controls: WorkControls;
@@ -24,6 +26,7 @@ export type RegisteredSidebarPlugin = {
   readonly create: (
     input: BuiltinInput,
     own: SettingsReader<RegisteredSidebarPlugin>['own'],
+    internal: Internal,
   ) => SidebarPluginContent;
 };
 
