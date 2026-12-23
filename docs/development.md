@@ -184,7 +184,7 @@ An author adds an External Sidebar plugin with 1 call of `registerSidebarPlugin`
 - **Errors:** an error in `create` leaves the providers as a value. The function then throws the error again, and the body shows it.
 - **Incorrect External Sidebar plugin:** the function does not throw. This Plugin checks the entry and shows the warning toast.
 
-The opencode docs do not promise that the keymap layer ends with the Plugin. Examine this in a real opencode before each release on a new opencode version. Turn the author's Plugin off in `/plugins`, and make sure that its rows go away.
+The opencode docs do not promise that the keymap layer ends with the Plugin. Thus do the [check of an External Sidebar plugin](#check-an-external-sidebar-plugin) before each release on a new opencode version.
 
 ### Check for this Plugin
 
@@ -296,9 +296,68 @@ OPENCODE_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-
 
 `OPENCODE_CONFIG_CONTENT` has the form of `opencode.json`, so the command starts the 2 parts. `--standalone` starts a new server, which reads this variable. A background server that already runs does not read it.
 
-Open a session, and send a prompt that makes no todo list. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
+Open a session, and send a prompt that makes no todo list. Do not start the session with a `!command`, because `Todo` then shows `no tasks yet`. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
 
 To start only the TUI part, as for a user who has the Plugin only in `cli.json`, use `OPENCODE_CLI_CONFIG_CONTENT` with the same value. `Todo` then shows `no tasks yet`.
+
+### Check an External Sidebar plugin
+
+Do this check after the check of the tarball, before each release on a new opencode version. It examines the full path from the 2 tarballs to the Sidebar. Do it in the new opencode version and in the minimum version, opencode 2.5.1.
+
+Prepare the check:
+
+1. Make the tarball of this Plugin with `bun run build` and `npm pack`.
+2. Clone the [template repo](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). In its `package.json`, set the version of `@a1exk-dev/opencode-status-sidebar` to `file:` and the absolute path of the tarball.
+3. In the clone, run `bun install --no-cache`, `bun run check`, and `npm pack`.
+4. Get the opencode binary of the minimum version from npm. This command does not change your opencode installation:
+
+   ```sh
+   npm pack @opencode/cli-linux-x64@2.5.1
+   tar xzf opencode-cli-linux-x64-2.5.1.tgz
+   package/bin/opencode --version
+   ```
+
+5. Make an empty folder that opencode uses as `HOME`, so that your config and your saved settings do not change the result. Write its `.config/opencode/opencode.json`. The model provider is a closed port, so opencode keeps your prompts and no model runs:
+
+   ```json
+   {
+     "plugins": ["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"],
+     "autoupdate": false,
+     "model": "closed/none",
+     "enabled_providers": ["closed"],
+     "provider": {
+       "closed": {
+         "npm": "@ai-sdk/openai-compatible",
+         "options": { "baseURL": "http://127.0.0.1:9/v1", "apiKey": "x" },
+         "models": { "none": { "name": "none" } }
+       }
+     }
+   }
+   ```
+
+6. Write its `.config/opencode/cli.json`:
+
+   ```json
+   { "plugins": ["file:/absolute/path/to/example-opencode-prompts-0.0.0.tgz"] }
+   ```
+
+7. Start opencode in an empty folder. In the clone, opencode also loads the source:
+
+   ```sh
+   env -i PATH="$PATH" TERM="$TERM" LANG="$LANG" HOME=/absolute/path/to/home-folder opencode --standalone
+   ```
+
+Then examine each case:
+
+| Case              | What you do                                                                                                                                                                                         | Correct result                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drawing           | Send 5 prompts.                                                                                                                                                                                     | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                               |
+| Settings          | Type `/status-sidebar`, and open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                       |
+| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                             | The rows go away and return 1 time.                                                                                                                              |
+| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder, and start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                         |
+| Failed `setup`    | In the clone, make `setup` async. After the register call, wait 15 seconds and throw an error. Make the tarball again and start opencode. Then turn the Plugin on in `/plugins`.                    | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                      |
+| Failed hot reload | In the copy of the case `Hot reload`, change `title` and throw an error after the register call.                                                                                                    | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                |
+| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode, and wait 30 seconds.                                                                                                                         | 1 [warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
 
 ### Check the template repo
 

@@ -71,6 +71,7 @@ All code for an author comes from `@a1exk-dev/opencode-status-sidebar/sdk`. Ther
 `registerSidebarPlugin(context, plugin)` adds one External Sidebar plugin. `context` is the Plugin Context that `setup` of your Plugin gets. Your Plugin can start before or after opencode-status-sidebar.
 
 - **End:** the External Sidebar plugin goes away when opencode ends your Plugin. This occurs at a hot reload, after a failed `setup`, and when the user turns your Plugin off. You write no cleanup for it.
+- **Error in `setup` at a hot reload:** opencode removes the new version and keeps the previous version. The Sidebar thus continues to show the previous External Sidebar plugin until you correct the error. `/plugins` shows the error.
 - **Earlier end:** the function gives back a remove function. Call it to remove the External Sidebar plugin earlier. A second call does nothing.
 - **Errors:** the function does not throw for an incorrect External Sidebar plugin. The user sees [a warning toast](#warnings-for-an-incorrect-external-sidebar-plugin).
 
