@@ -323,10 +323,13 @@ describe('the session on the screen', () => {
     screen.destroy();
   });
 
-  test('gives no toast with sidebar: false', () => {
-    const opened = openToasts({ options: { sidebar: false } });
+  test.each<[string, FakeHostInput]>([
+    ['sidebar: false', { options: { sidebar: false } }],
+    ['Agents & shells off', { options: { plugins: { agents: { enabled: false } } } }],
+  ])('gives the toasts with %s', (_case, input) => {
+    const opened = openToasts(input);
     sendAll(opened);
-    expect(opened.toasts).toEqual([]);
+    expect(opened.titles()).toEqual(ALL);
   });
 
   test('gives no toast after the Plugin stops, and no event handler stays', () => {
