@@ -149,6 +149,8 @@ The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not
 
 ## External Sidebar plugins
 
+The [author guide](external-sidebar-plugins.md) is the reference for authors. This section tells how the code in this repo works.
+
 A different Plugin adds an External Sidebar plugin with an entry in a shared registry. opencode starts the Plugins in a fixed sequence, so the entry can arrive before or after the start of this Plugin.
 
 | File                               | Contents                                                                                |
@@ -174,17 +176,6 @@ A different Plugin adds an External Sidebar plugin with an entry in a shared reg
 
 An author adds an External Sidebar plugin with 1 call of `registerSidebarPlugin`. The build of the author copies this function and the shared parts.
 
-```tsx
-const remove = registerSidebarPlugin(context, {
-  id: 'acme.weather',
-  title: 'Weather',
-  settings: { rowLimit: rowLimitSetting() },
-  create: ({ sessionID, settings }) => ({
-    render: () => <text>{settings.rowLimit()}</text>,
-  }),
-});
-```
-
 - **Entry:** the function adds 1 entry with the contract version of its own copy, and it calls each listener of the registry. 2 calls add 2 External Sidebar plugins.
 - **Remove function:** the function gives back `remove`, which removes the entry, stops the wait for the check for this Plugin, and calls each listener. A second call does nothing.
 - **End of the author's Plugin:** opencode ends each keymap layer of a Plugin when it ends the Plugin. The function thus adds a keymap layer with no commands, and the end of the layer calls `remove`. The author writes no cleanup.
@@ -196,11 +187,7 @@ The opencode docs do not promise that the keymap layer ends with the Plugin. Exa
 
 ### Check for this Plugin
 
-Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show this warning toast:
-
-```text
-Weather and Builds need opencode-status-sidebar. Install it, or turn it on in /plugins.
-```
+Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show [a warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 
 The check does these steps:
 
@@ -251,6 +238,7 @@ Obey these rules when you change the contract:
 1. Increase `CONTRACT_VERSION` only when an old author's Plugin or an old version of this Plugin can fail with the change.
 2. Do not increase it for a change of the props of the shared parts. The build of each author copies the shared parts.
 3. Keep each version that this Plugin can draw in `SUPPORTED_VERSIONS`. For all other versions, this Plugin does not draw the entry and shows a toast that tells which Plugin to update.
+4. For a new version and for the end of an old one, change the [table of the contract versions](external-sidebar-plugins.md#contract-versions). Add one item with a link to the table to `CHANGELOG.md`.
 
 ## Build
 

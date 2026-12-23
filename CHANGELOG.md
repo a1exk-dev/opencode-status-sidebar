@@ -87,6 +87,7 @@
 - Add External Sidebar plugins to the settings view, with the id in the help text. An open settings view follows at once when an External Sidebar plugin arrives or goes away ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
 - Add a warning toast for an External Sidebar plugin with an incorrect field, an unsupported contract version, or the id of a different one. All other Sidebar plugins continue to draw ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
 - Add the subpath `@a1exk-dev/opencode-status-sidebar/sdk` with its types for authors of External Sidebar plugins. It has the register function, the shared parts, the theme colors, and the settings functions ([#198](https://github.com/a1exk-dev/opencode-status-sidebar/pull/198)) (Aliaksandr Katkou)
+- Add contract version 1 for External Sidebar plugins. The [table of the contract versions](docs/external-sidebar-plugins.md#contract-versions) gives the time of support ([#198](https://github.com/a1exk-dev/opencode-status-sidebar/pull/198)) (Aliaksandr Katkou)
 
 ### Removed
 
