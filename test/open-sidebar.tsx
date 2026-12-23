@@ -191,7 +191,10 @@ export async function openSidebar(
     show: (value) => {
       setShown(value);
     },
-    release,
+    release: () => {
+      release();
+      dialogs.removeLayers();
+    },
     destroy: () => t.renderer.destroy(),
   };
 }

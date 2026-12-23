@@ -1,10 +1,11 @@
+import { runWithOwner } from 'solid-js';
 import type { Host } from '../host.ts';
 import { PLUGIN_ID } from '../rpc.ts';
 import type { SettingsKey } from './settings-key.ts';
 import type { SettingsView } from './settings-view.tsx';
 
-// Adds 1 command that opens the settings view: the slash command, the palette entry, and the key. The command goes away with
-// the current Solid owner.
+// Adds 1 command that opens the settings view: the slash command, the palette entry, and the key. opencode removes the command
+// when the Plugin stops.
 export function addSettingsCommand(
   keymap: Pick<Host['keymap'], 'layer' | 'mode'>,
   view: SettingsView,
@@ -17,7 +18,7 @@ export function addSettingsCommand(
       view.open();
     }
   };
-  keymap.layer(() => ({
+  const layer: Parameters<typeof keymap.layer>[0] = () => ({
     // The key then also works in the session of a subagent and while the settings view is open.
     mode: 'global',
     commands: [
@@ -39,5 +40,10 @@ export function addSettingsCommand(
         },
       },
     ],
-  }));
+  });
+  // `layer` reads a Solid context of opencode from the current owner. The root of the Plugin does not have this context. With no
+  // owner, opencode uses its own one.
+  runWithOwner(null, () => {
+    keymap.layer(layer);
+  });
 }

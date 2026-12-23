@@ -2,7 +2,7 @@ import type { BoxRenderable } from '@opentui/core';
 import { KeyEvent } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { useRenderer, useTerminalDimensions } from '@opentui/solid';
-import { createSignal, getOwner, onCleanup, Show } from 'solid-js';
+import { createContext, createSignal, getOwner, onCleanup, Show, useContext } from 'solid-js';
 import type { Host, KeymapCommand } from '../src/host.ts';
 
 type Dialog = Host['ui']['dialog'];
@@ -28,11 +28,17 @@ const keyEvent = (): KeyEvent =>
     source: 'raw',
   });
 
+// The host draws each dialog below its keymap provider.
+const KeymapContext = createContext<true>();
+
 const WIDTHS = { medium: 60, large: 88, xlarge: 116 } as const;
 
 export type FakeDialogs = {
   readonly dialog: Dialog;
+  // Like the host, it removes a layer with its Solid owner. With no owner, the host is the owner, and `removeLayers` removes it.
   readonly layer: Host['keymap']['layer'];
+  // Removes the layers of the Plugin, as the host does when the Plugin stops.
+  readonly removeLayers: () => void;
   // Draws the open dialog above the screen.
   readonly View: () => JSX.Element;
   readonly isOpen: () => boolean;
@@ -94,14 +100,21 @@ export function fakeDialogs(): FakeDialogs {
       },
       clear,
     },
+    removeLayers: () => {
+      layers.clear();
+    },
     layer: (factory) => {
       for (const { id, bind } of factory().commands ?? []) {
         if (id === undefined && !bind) {
           throw new Error('An inline command must have a binding.');
         }
       }
+      const hasOwner = getOwner() !== null;
+      if (hasOwner && useContext(KeymapContext) === undefined) {
+        throw new Error('Keymap.Provider is missing');
+      }
       layers.add(factory);
-      if (getOwner() !== null) {
+      if (hasOwner) {
         onCleanup(() => layers.delete(factory));
       }
     },
@@ -172,7 +185,7 @@ export function fakeDialogs(): FakeDialogs {
                   event.stopPropagation();
                 }}
               >
-                {dialog.render()}
+                <KeymapContext.Provider value={true}>{dialog.render()}</KeymapContext.Provider>
               </box>
             </box>
           )}
