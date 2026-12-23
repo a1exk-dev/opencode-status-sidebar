@@ -54,11 +54,11 @@ To give options, also add the Plugin to `plugins` in `~/.config/opencode/cli.jso
 | `order`       | A list of Sidebar plugin ids      | Gives [the sequence of the Sidebar plugins](#the-sequence-of-the-sidebar-plugins).                                                                                                                                                                                                                                               |
 | `settingsKey` | A key, or `false`                 | Changes [the key that opens the settings view](#the-key-of-the-settings-view). The default is `"<leader>k"`. `false` sets the key to off.                                                                                                                                                                                        |
 
-`"replace"` also hides the sidebar rows of other Plugins. To keep these rows, use `"append"`.
+`"replace"` also hides the rows that other Plugins add to the opencode sidebar. To keep these rows, use `"append"`. The Sidebar draws [External Sidebar plugins](#external-sidebar-plugins) with the two values.
 
 #### The sequence of the Sidebar plugins
 
-The option `order` is a list of Sidebar plugin ids, from the top to the bottom. The ids are `context`, `speed`, `todo`, `skills`, `mcp`, and `agents`. This is also the default sequence. The id `agents` is for `Agents & shells`.
+The option `order` is a list of Sidebar plugin ids, from the top to the bottom. The ids of the Built-in Sidebar plugins are `context`, `speed`, `todo`, `skills`, `mcp`, and `agents`. This is also the default sequence. The id `agents` is for `Agents & shells`.
 
 - A Sidebar plugin that `order` does not name goes to the end.
 - A Sidebar plugin that is off keeps its position.
@@ -76,7 +76,7 @@ Each group can have these options:
   - With `"last"`, all sessions share one saved fold state, which stays after a restart of opencode. With no saved fold state, the Sidebar plugin is expanded.
   - With `"folded"` or `"expanded"`, the Sidebar plugin starts from this value in each main session. A click on the title row then applies to that main session and to its subagents. The Plugin keeps the click only until opencode stops. An edit of the options in `cli.json` starts the Plugin again and removes these clicks.
   - A change to `"folded"` or `"expanded"` applies at once in all sessions and removes the earlier clicks on that Sidebar plugin. A change back to `"last"` shows the saved fold state again.
-- `rowLimit`: a whole number from 1 to 20, or `"all"`. The default is 4. Only `skills`, `mcp`, and `agents` have this option. It sets the row limit: the number of items that a closed long list shows before `↓ more`. With `"all"`, the lists show each item and no `↓ more`.
+- `rowLimit`: a whole number from 1 to 20, or `"all"`. The default is 4. Of the Built-in Sidebar plugins, only `skills`, `mcp`, and `agents` have this option. It sets the row limit: the number of items that a closed long list shows before `↓ more`. With `"all"`, the lists show each item and no `↓ more`.
 - `toasts`: `true` (default) or `false`. Only the group `agents` has this option. `false` turns off [the toasts of the subagents and shells](#the-toasts-of-the-subagents-and-shells).
 
 Each of these lists uses the row limit separately:
@@ -572,6 +572,86 @@ This example for `cli.json` turns off the toasts of the subagents and shells:
   ]
 }
 ```
+
+### External Sidebar plugins
+
+An External Sidebar plugin is a Sidebar plugin that a different Plugin adds to the Sidebar. It has the same title row, settings, and moves as a Built-in Sidebar plugin.
+
+To write your own External Sidebar plugin, read the [author guide](docs/external-sidebar-plugins.md).
+
+#### Add an External Sidebar plugin
+
+1. [Install opencode-status-sidebar](#install).
+2. Add the package of the External Sidebar plugin to `plugins` in `~/.config/opencode/cli.json`. This example adds the package `@acme/opencode-weather`:
+
+   ```json
+   { "plugins": ["@acme/opencode-weather"] }
+   ```
+
+3. Start opencode. The new External Sidebar plugin shows at the end of the Sidebar.
+
+#### Options and sequence of an External Sidebar plugin
+
+You can change the settings and the position in the [settings view](#settings-view). When you select an External Sidebar plugin there, the help text shows its id, for example `acme.weather`.
+
+In `cli.json`, use this id in `order` and in `plugins` of the options of opencode-status-sidebar. The id is one key, also with its dots:
+
+```json
+{
+  "plugins": [
+    "@acme/opencode-weather",
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar",
+      "options": {
+        "order": ["acme.weather", "context"],
+        "plugins": {
+          "acme.weather": { "startState": "folded", "rowLimit": 8 }
+        }
+      }
+    }
+  ]
+}
+```
+
+- Each External Sidebar plugin has the options `enabled` and `startState` of [each Sidebar plugin](#options-of-one-sidebar-plugin). Its author can add more options, for example `rowLimit`.
+- The settings, the position, and the fold state stay while the External Sidebar plugin is absent.
+- Some Plugins also have their own options. Put these options into the entry of that Plugin, as its author tells you.
+
+#### Turn off an External Sidebar plugin
+
+- To hide only its rows, turn it off in the [settings view](#keys-and-mouse-in-the-settings-view), or set its option `enabled` to `false`. Its Plugin continues to run.
+- To turn off its Plugin, use the `/plugins` dialog. As an alternative, add an entry with `-` and the id of the Plugin after the package entry in `cli.json`. The `/plugins` dialog shows this id:
+
+  ```json
+  { "plugins": ["@acme/opencode-weather", "-acme.weather-plugin"] }
+  ```
+
+- To remove its Plugin, delete the package entry from `cli.json`.
+
+#### Stay on a major version
+
+A new major version of opencode-status-sidebar can end the support for old External Sidebar plugins. A toast then tells you that the External Sidebar plugin is too old. Until its author updates it, you can stay on major version 1. The old External Sidebar plugin then continues to draw.
+
+Write the package name with `@1` in `~/.config/opencode/opencode.json`:
+
+```json
+{ "plugins": ["@a1exk-dev/opencode-status-sidebar@1"] }
+```
+
+When `~/.config/opencode/cli.json` also has the package, write the same name there. This example has options:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@a1exk-dev/opencode-status-sidebar@1",
+      "options": { "order": ["acme.weather"] }
+    }
+  ]
+}
+```
+
+With `@1`, opencode installs each newer version 1 automatically, and never version 2.
 
 ### Turn off the Plugin
 

@@ -31,19 +31,20 @@ bun run check
 
 ## Scripts
 
-| Script                   | What it does                                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file. |
-| `bun run build`          | Writes `dist/` from `src/`. See [Build](#build).                                               |
-| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.         |
-| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                        |
-| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                        |
-| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                         |
-| `bun run test`           | Runs the vitest tests on Node.                                                                 |
-| `bun run spelling`       | Runs cspell on the Markdown and source files.                                                  |
-| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                       |
+| Script                   | What it does                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `bun run check`          | Runs `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`. Changes no file.                  |
+| `bun run build`          | Writes `dist/` from `src/`. See [Build](#build).                                                                |
+| `bun run fix`            | Runs oxfmt and `oxlint --fix`. These tools correct the problems that they can correct.                          |
+| `bun run lint`           | Runs oxlint with `@cloudflare/oxlint-config`, type-aware. Reports only.                                         |
+| `bun run format`         | Runs oxfmt in check mode. Reports only.                                                                         |
+| `bun run typecheck`      | Runs `tsc --noEmit` with TypeScript 7.                                                                          |
+| `bun run test`           | Runs the vitest tests on Node.                                                                                  |
+| `bun run spelling`       | Runs cspell on the Markdown and source files.                                                                   |
+| `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                                        |
+| `bun run check:template` | Runs the checks of the template repo with this Plugin. See [Check the template repo](#check-the-template-repo). |
 
-`bun run check` runs each script, also after a script fails. You see all problems in one run.
+`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template`.
 
 ## Container
 
@@ -113,12 +114,12 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 
 ## Layout
 
-| Path       | Contents                                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context. `src/server.ts` is the entry of the server part. |
-| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js` and `./server` to `dist/server.js`. Git ignores it.                                         |
-| `test/`    | The vitest tests.                                                                                                                                                                                       |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                          |
+| Path       | Contents                                                                                                                                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context of this Plugin. `src/server.ts` is the entry of the server part. |
+| `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it.         |
+| `test/`    | The vitest tests.                                                                                                                                                                                                      |
+| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                         |
 
 ### The 2 parts of the Plugin
 
@@ -149,6 +150,8 @@ The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not
 
 ## External Sidebar plugins
 
+The [author guide](external-sidebar-plugins.md) is the reference for authors. This section tells how the code in this repo works.
+
 A different Plugin adds an External Sidebar plugin with an entry in a shared registry. opencode starts the Plugins in a fixed sequence, so the entry can arrive before or after the start of this Plugin.
 
 | File                               | Contents                                                                                |
@@ -158,6 +161,46 @@ A different Plugin adds an External Sidebar plugin with an entry in a shared reg
 | `src/external/external-id.ts`      | The rule that tells the id of an External Sidebar plugin from the id of a Built-in one. |
 | `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.                             |
 | `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.                         |
+| `src/external/register.tsx`        | The register function for authors.                                                      |
+| `src/external/absent-check.ts`     | The check that warns the user when this Plugin is absent.                               |
+
+### Subpath `/sdk`
+
+`src/sdk.ts` exports all that an author imports from `@a1exk-dev/opencode-status-sidebar/sdk`: the register function, the shared parts, the settings functions, and their types. This Plugin does not import `src/sdk.ts`.
+
+- The names, the props, and the types are public. A change that breaks one of them is a breaking change. The exact look is not public.
+- `test/sdk.test.ts` has the list of the public names. When you add a name, add it to `src/sdk.ts` and to this list.
+- Do not export an internal part, for example the rule or the clock.
+- A public type must not import a module that needs the types of the host, for example `src/settings/settings.ts`. Else the `.d.ts` files of that module also go into the package.
+
+### Register function
+
+An author adds an External Sidebar plugin with 1 call of `registerSidebarPlugin`. The build of the author copies this function and the shared parts.
+
+- **Entry:** the function adds 1 entry with the contract version of its own copy, and it calls each listener of the registry. 2 calls add 2 External Sidebar plugins.
+- **Remove function:** the function gives back `remove`, which removes the entry, stops the wait for the check for this Plugin, and calls each listener. A second call does nothing.
+- **End of the author's Plugin:** opencode ends each keymap layer of a Plugin when it ends the Plugin. The function thus adds a keymap layer with no commands, and the end of the layer calls `remove`. The author writes no cleanup.
+- **Providers:** `create`, `render`, `count`, and `summary` run inside `PluginContextProvider` with the Plugin Context of the author, and inside the providers of the shared parts. The function takes the values for the shared parts from the field `internal`. The author does not see this field.
+- **Errors:** an error in `create` leaves the providers as a value. The function then throws the error again, and the body shows it.
+- **Incorrect External Sidebar plugin:** the function does not throw. This Plugin checks the entry and shows the warning toast.
+
+The opencode docs do not promise that the keymap layer ends with the Plugin. Thus do the [check of an External Sidebar plugin](#check-an-external-sidebar-plugin) before each release on a new opencode version.
+
+### Check for this Plugin
+
+Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show [a warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+
+The check does these steps:
+
+1. When `checked` in the registry is `true`, it does nothing more.
+2. It sets `checked` to `true`.
+3. When `running` is `false`, it shows 1 toast that names all External Sidebar plugins in the registry.
+
+- **End of `checked`:** `checked` stays `true` until opencode ends. The author guide gives the [effect on the toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+- **No toast after a start of this Plugin:** this Plugin sets `checked` when it starts. No toast shows when `sidebar` is off, or when the user turns this Plugin off later.
+- **End of the wait:** `remove` and the end of the keymap layer stop the wait. A hot reload before the toast starts a new wait of 30 seconds.
+- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. The author guide gives the [effect of a slow installation](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+- **Version of opencode:** the register function does not examine it.
 
 ### Registry
 
@@ -196,10 +239,11 @@ Obey these rules when you change the contract:
 1. Increase `CONTRACT_VERSION` only when an old author's Plugin or an old version of this Plugin can fail with the change.
 2. Do not increase it for a change of the props of the shared parts. The build of each author copies the shared parts.
 3. Keep each version that this Plugin can draw in `SUPPORTED_VERSIONS`. For all other versions, this Plugin does not draw the entry and shows a toast that tells which Plugin to update.
+4. For a new version and for the end of an old one, change the [table of the contract versions](external-sidebar-plugins.md#contract-versions). Add one item with a link to the table to `CHANGELOG.md`.
 
 ## Build
 
-opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`.
+opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`. It also writes `dist/sdk.js` and the `.d.ts` files for authors.
 
 ```sh
 bun run build
@@ -212,6 +256,11 @@ The build does these steps:
 3. It puts the value of each JSON import into the result. For example, `import pkg from '../package.json' with { type: 'json' }` changes to `const pkg = {…};`. Thus `dist/tui.js` holds the opencode-status-sidebar version as text.
 4. It rewrites the imports of the result. The 6 host packages `solid-js`, `solid-js/store`, `@opentui/solid`, `@opentui/solid/components`, `@opentui/core`, and `@opencode/plugin/tui` change to `opentui:runtime-module:<encodeURIComponent(id)>`. For example, `@opentui/solid` changes to `opentui:runtime-module:%40opentui%2Fsolid`. A relative `.ts` or `.tsx` import changes to `.js`. This applies to static and dynamic imports. Other imports stay as they are. For example, `@opencode/plugin` and `@opencode/plugin/rpc` stay, because opencode gives these modules to the 2 parts.
 5. It writes the result to `dist/`, with the `.js` extension.
+6. It runs `tsc` with `tsconfig.sdk.json`, because the Solid transform writes no types. `tsc` writes `dist/sdk.d.ts` and the `.d.ts` file of each module that `src/sdk.ts` needs.
+
+`scripts/build.ts` does steps 1 to 5. `dist/sdk.js` and its modules have the same `opentui:runtime-module:*` imports as `dist/tui.js`. The build of an author copies this code into the `dist/tui.js` of the author, and it keeps these imports.
+
+The imports in the `.d.ts` files end with `.ts` or `.tsx`. TypeScript finds the `.d.ts` files for them.
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
@@ -247,9 +296,108 @@ OPENCODE_CONFIG_CONTENT='{"plugins":["file:/absolute/path/to/a1exk-dev-opencode-
 
 `OPENCODE_CONFIG_CONTENT` has the form of `opencode.json`, so the command starts the 2 parts. `--standalone` starts a new server, which reads this variable. A background server that already runs does not read it.
 
-Open a session, and send a prompt that makes no todo list. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
+Open a session, and send a prompt that makes no todo list. Do not start the session with a `!command`, because `Todo` then shows `no tasks yet`. The Plugin must draw in the sidebar. When the `todowrite` tool is off, `Todo` must show `todowrite is off`. This text proves that the server part runs.
 
 To start only the TUI part, as for a user who has the Plugin only in `cli.json`, use `OPENCODE_CLI_CONFIG_CONTENT` with the same value. `Todo` then shows `no tasks yet`.
+
+### Check an External Sidebar plugin
+
+Do this check after the check of the tarball, before each release on a new opencode version. It examines the full path from the 2 tarballs to the Sidebar. Do it in the new opencode version and in the minimum version, opencode 2.5.1.
+
+Prepare the check:
+
+1. Make the tarball of this Plugin:
+
+   ```sh
+   bun run build
+   npm pack
+   ```
+
+2. Clone the template repo `a1exk-dev/opencode-status-sidebar-plugin-template`. In its `package.json`, set the version of `@a1exk-dev/opencode-status-sidebar` to `file:` and the absolute path of the tarball.
+3. In the clone, make the tarball of `Prompts`:
+
+   ```sh
+   bun install --no-cache
+   bun run check
+   npm pack
+   ```
+
+4. Get the opencode binary of the minimum version from npm. This command does not change your opencode installation:
+
+   ```sh
+   npm pack @opencode/cli-linux-x64@2.5.1
+   tar xzf opencode-cli-linux-x64-2.5.1.tgz
+   package/bin/opencode --version
+   ```
+
+5. Make an empty folder that opencode uses as `HOME`, so that your config and your saved settings do not change the result. Write its `.config/opencode/opencode.json`. The model provider is a closed port, so opencode keeps your prompts and no model runs:
+
+   ```json
+   {
+     "plugins": ["file:/absolute/path/to/a1exk-dev-opencode-status-sidebar-<version>.tgz"],
+     "autoupdate": false,
+     "model": "closed/none",
+     "enabled_providers": ["closed"],
+     "provider": {
+       "closed": {
+         "npm": "@ai-sdk/openai-compatible",
+         "options": { "baseURL": "http://127.0.0.1:9/v1", "apiKey": "x" },
+         "models": { "none": { "name": "none" } }
+       }
+     }
+   }
+   ```
+
+6. Write its `.config/opencode/cli.json`:
+
+   ```json
+   { "plugins": ["file:/absolute/path/to/example-opencode-prompts-0.0.0.tgz"] }
+   ```
+
+7. Start opencode in an empty folder. In the clone, opencode also loads the source:
+
+   ```sh
+   env -i PATH="$PATH" TERM="$TERM" LANG="$LANG" HOME=/absolute/path/to/home-folder opencode --standalone
+   ```
+
+Then examine each case:
+
+| Case              | What you do                                                                                                                                                                                     | Correct result                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drawing           | Send 5 prompts.                                                                                                                                                                                 | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                               |
+| Settings          | Type `/status-sidebar`. Open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                       |
+| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                         | The rows go away and return 1 time.                                                                                                                              |
+| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder. Start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                         |
+| Failed `setup`    | In the clone, make `setup` async. Make `setup` throw an error 15 seconds after the register call. Make the tarball again. Start opencode. Then turn the Plugin on in `/plugins`.                | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                      |
+| Failed hot reload | In the copy of the case `Hot reload`, change `title`. Then add a line that throws an error after the register call.                                                                             | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                |
+| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode. Wait 30 seconds.                                                                                                                         | 1 [warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
+
+### Check the template repo
+
+An author starts from the template repo `a1exk-dev/opencode-status-sidebar-plugin-template`. `check:template` finds a change of `/sdk` that breaks the project of an author. The template repo is private, so you need access to it and an SSH key on GitHub.
+
+```sh
+bun run check:template
+```
+
+The script does these steps in a new temporary folder, and it deletes the folder at the end:
+
+1. It runs `bun run build` and `npm pack` in this repo.
+2. It clones the template repo.
+3. It puts the `.tgz` file in place of the version of this Plugin in `package.json` of the clone, and it runs `bun install`.
+4. It runs `bun run check` in the clone: the types, the unit tests, and the build.
+
+The script stops with a non-zero exit code when one of these steps fails.
+
+To examine a change of the template repo before you push it, give the path of your clone. The script also accepts a URL. It uses only the commits, not the changes that you did not commit:
+
+```sh
+bun run check:template /absolute/path/to/opencode-status-sidebar-plugin-template
+```
+
+The script does not draw. To see the sample `Prompts` in opencode, obey the README of the template repo.
+
+When you correct `build.ts` of the template repo, name the correction in `CHANGELOG.md`. The existing copies of the template repo do not get it.
 
 ## Render tests
 

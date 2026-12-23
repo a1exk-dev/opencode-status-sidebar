@@ -15,6 +15,6 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/empty-registry.ts'],
-    server: { deps: { inline: [/@opentui\/solid/, /solid-js/] } },
+    server: { deps: { inline: [/@opentui\/solid/, /solid-js/, /@opencode\/plugin/] } },
   },
 });

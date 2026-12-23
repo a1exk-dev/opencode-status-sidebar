@@ -19,11 +19,16 @@
   "type": "module",
   "exports": {
     "./server": "./dist/server.js",
-    "./tui": "./dist/tui.js"
+    "./tui": "./dist/tui.js",
+    "./sdk": {
+      "types": "./dist/sdk.d.ts",
+      "import": "./dist/sdk.js"
+    }
   },
   "scripts": {
-    "build": "node scripts/build.ts",
+    "build": "node scripts/build.ts && tsc --project tsconfig.sdk.json",
     "check": "bun run --sequential --no-exit-on-error lint format typecheck test spelling check:versions",
+    "check:template": "node scripts/check-template.ts",
     "check:versions": "node scripts/check-version-pins.ts",
     "fix": "oxfmt && oxlint --fix",
     "format": "oxfmt --check",
