@@ -122,6 +122,32 @@ describe('a reset', () => {
   });
 });
 
+describe('the reset of all settings', () => {
+  test('deletes each saved value, also an incorrect one and one of a newer version', async () => {
+    const { read, edit, saved } = openSettings({
+      options: { sidebarMode: 'append' },
+      saved: {
+        sidebar: 'no',
+        sidebarMode: 'replace',
+        order: ['mcp'],
+        'plugins.mcp.size': 3,
+        'plugins.limits.size': 9,
+      },
+    });
+    expect(edit.all.changedCount()).toBe(5);
+    edit.all.reset();
+    await settleWrites();
+    expect(saved()).toEqual({});
+    expect(edit.all.changedCount()).toBe(0);
+    expect(read.sidebarMode()).toBe('append');
+    expect(read.plugins()).toEqual([todo, mcp]);
+  });
+
+  test('has a count of 0 with no saved value, also with an option in cli.json', () => {
+    expect(openSettings({ options: { sidebar: false } }).edit.all.changedCount()).toBe(0);
+  });
+});
+
 test('a failed write gives an error toast and keeps the value', async () => {
   const { edit, toasts } = openSettings({ write: 'rejects' });
   expect(await step(edit.sidebar)).toBe(true);

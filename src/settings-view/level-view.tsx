@@ -46,10 +46,16 @@ export function LevelView(props: {
       level().rows().length,
       Math.max(MIN_LIST_ROWS, size().height - FIXED_ROWS - keyRows()),
     );
+  const select = (row: Row | undefined): void => {
+    if (row?.id !== selected()?.id) {
+      selected()?.cancel?.();
+    }
+    props.state.select(row?.id);
+  };
   const go = (by: 1 | -1): void => {
     const rows = level().rows();
     const index = rows.findIndex(({ id }) => id === selected()?.id);
-    props.state.select(rows.at((index + by) % rows.length)?.id);
+    select(rows.at((index + by) % rows.length));
   };
   const [list, setList] = createSignal<ScrollBoxRenderable>();
   const showSelected = (): void => {
@@ -74,9 +80,13 @@ export function LevelView(props: {
       command('left', 'Previous value', () => selected()?.step?.(-1)),
       command('right', 'Next value', () => selected()?.step?.(1)),
       command('x', 'Turn on or off', () => selected()?.toggle?.run()),
+      command('k', 'Move up', () => selected()?.move?.(-1)),
+      command('j', 'Move down', () => selected()?.move?.(1)),
       command('r', 'Reset', () => selected()?.change?.reset()),
       // After `false`, opencode closes the dialog.
-      command('escape', 'Back', () => (props.onBack() ? undefined : false)),
+      command('escape', 'Back', () =>
+        selected()?.cancel?.() || props.onBack() ? undefined : false,
+      ),
     ],
   }));
   const change = (): string => {
@@ -103,7 +113,7 @@ export function LevelView(props: {
               selected={row === selected()}
               theme={props.theme}
               onSelect={() => {
-                props.state.select(row.id);
+                select(row);
               }}
             />
           )}

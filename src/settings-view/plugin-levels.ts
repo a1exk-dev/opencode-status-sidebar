@@ -20,7 +20,11 @@ const pluginLevel = ({ title, startState, own }: PluginEditor): Level => {
   };
 };
 
-const pluginRow = (plugin: PluginEditor, open: OpenLevel): Row => {
+const pluginRow = (
+  plugin: PluginEditor,
+  sequence: Pick<SettingsEditor['sequence'], 'move'>,
+  open: OpenLevel,
+): Row => {
   const { id, title, enabled, startState, own } = plugin;
   return {
     id,
@@ -36,6 +40,9 @@ const pluginRow = (plugin: PluginEditor, open: OpenLevel): Row => {
         enabled.step(1);
       },
     },
+    move: (direction) => {
+      sequence.move(id, direction);
+    },
     // The mark is for all settings of the Sidebar plugin, but the reset is only for its on and off.
     change: {
       changed: () => [enabled, startState, ...own].some(({ changed }) => changed()),
@@ -46,9 +53,14 @@ const pluginRow = (plugin: PluginEditor, open: OpenLevel): Row => {
 };
 
 // The Sidebar plugins in their sequence.
-export function pluginsLevel(edit: Pick<SettingsEditor, 'plugins'>, open: OpenLevel): Level {
+export function pluginsLevel(
+  edit: Pick<SettingsEditor, 'plugins' | 'sequence'>,
+  open: OpenLevel,
+): Level {
   // A change of the sequence must not make a new row.
-  const rows = new Map(edit.plugins.map((plugin) => [plugin.id, pluginRow(plugin, open)]));
+  const rows = new Map(
+    edit.plugins.map((plugin) => [plugin.id, pluginRow(plugin, edit.sequence, open)]),
+  );
   return {
     title: 'Plugins',
     rows: () => edit.plugins.flatMap(({ id }) => rows.get(id) ?? []),
@@ -56,6 +68,7 @@ export function pluginsLevel(edit: Pick<SettingsEditor, 'plugins'>, open: OpenLe
       { key: '↑↓', action: 'select' },
       { key: 'enter', action: 'settings' },
       { key: 'x', action: 'on/off' },
+      { key: 'k/j', action: 'move' },
       { key: 'esc', action: 'back' },
     ],
   };

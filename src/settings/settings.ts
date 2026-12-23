@@ -6,6 +6,7 @@ import { createSequence } from './sequence.ts';
 import type { SettingCell, SettingEditor } from './setting-cell.ts';
 import { createSettingCell } from './setting-cell.ts';
 import type { Setting, SettingValue } from './setting.ts';
+import type { SavedSettingsEditor } from './settings-store.ts';
 import { createSettingsStore } from './settings-store.ts';
 import type { SidebarMode, StartState } from './shared-settings.ts';
 import { ENABLED, SIDEBAR, SIDEBAR_MODE, START_STATE } from './shared-settings.ts';
@@ -51,6 +52,7 @@ export type SettingsEditor = {
   readonly sidebar: SettingEditor;
   readonly sidebarMode: SettingEditor;
   readonly sequence: SequenceEditor;
+  readonly all: SavedSettingsEditor;
   // All Sidebar plugins in their sequence, also those that are off. A read notifies a Solid reader. Each item stays the same object
   // after a move.
   readonly plugins: ReadonlyArray<{
@@ -165,6 +167,7 @@ export function createSettings<SidebarPlugin extends DeclaredPlugin>({
       sidebar: sidebar.editor,
       sidebarMode: sidebarMode.editor,
       sequence: sequence.editor,
+      all: store.all,
       get plugins(): SettingsEditor['plugins'] {
         return rowsInSequence().map(({ editors }) => editors);
       },

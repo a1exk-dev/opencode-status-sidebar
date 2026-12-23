@@ -35,9 +35,11 @@ const AGENTS = [...PLUGINS, 'up', 'return'];
 const titleOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
   (await rows())[0]?.replace(/ +esc$/u, '');
 
-// The rows of the list, with 1 space for each gap.
+// The rows of the list, with 1 space for each gap and without the signs `▲` and `▼` of the selected row.
 const listOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> =>
-  (await rows()).filter((row) => row.startsWith('› ')).map((row) => row.replaceAll(/ +/gu, ' '));
+  (await rows())
+    .filter((row) => row.startsWith('› '))
+    .map((row) => row.replace('▲ ▼', '').replaceAll(/ +/gu, ' '));
 
 const keysOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> => {
   const all = await rows();
@@ -120,7 +122,9 @@ describe('the level Plugins', () => {
     expect(await screen.colorOf('MCP', EYE_ON)).toEqual(SUCCESS);
     expect(await screen.colorOf('Speed', EYE_OFF)).toEqual(dialogTheme.text.faint);
     expect(await helpOf(screen)).toEqual([HELP]);
-    expect(await keysOf(screen)).toEqual(['↑↓ select  enter settings  x on/off  esc back']);
+    expect(await keysOf(screen)).toEqual([
+      '↑↓ select  enter settings  x on/off  k/j move  esc back',
+    ]);
   });
 
   test('x turns the selected Sidebar plugin off and on, and the Sidebar changes at once', async () => {
@@ -186,6 +190,78 @@ describe('the level Plugins', () => {
   );
 });
 
+// The titles in the Sidebar, from the top to the bottom.
+const sequenceOf = async (screen: OpenedView): Promise<ReadonlyArray<string>> =>
+  (await screen.frame()).flatMap(
+    (row) =>
+      /^.{0,4}(?<title>Context|Speed|Todo|Skills|MCP|Agents)\b/u.exec(row)?.groups?.['title'] ?? [],
+  );
+
+const titlesOf = async (screen: OpenedView): Promise<ReadonlyArray<string>> =>
+  (await listOf(screen)).map((row) => /[A-Z]\w+/u.exec(row)?.[0] ?? '');
+
+describe('a move in the level Plugins', () => {
+  test('with k and j keeps the Sidebar plugin selected, and the Sidebar changes at once', async () => {
+    const screen = await opened([...PLUGINS, 'down']);
+    await screen.press('j');
+    await screen.press('j');
+    const down = ['Context', 'Todo', 'Skills', 'Speed', 'MCP', 'Agents'];
+    expect(await titlesOf(screen)).toEqual(down);
+    expect(await sequenceOf(screen)).toEqual(down);
+    expect(await screen.selectedRow()).toBe('Speed');
+    await screen.press('k');
+    const up = ['Context', 'Todo', 'Speed', 'Skills', 'MCP', 'Agents'];
+    expect(await titlesOf(screen)).toEqual(up);
+    expect(await sequenceOf(screen)).toEqual(up);
+    expect(await screen.selectedRow()).toBe('Speed');
+  });
+
+  test.each([
+    ['k', PLUGINS, 'Context'],
+    ['j', [...PLUGINS, 'up'], 'Agents & shells'],
+  ])('with %s does nothing at the end of the list', async (key, keys, title) => {
+    const screen = await opened(keys);
+    const before = await listOf(screen);
+    await screen.press(key);
+    expect(await listOf(screen)).toEqual(before);
+    expect(await screen.selectedRow()).toBe(title);
+  });
+
+  test('with a click on ▲ and ▼, which only the selected row has', async () => {
+    const screen = await opened([...PLUGINS, 'down'], {
+      settings: { 'plugins.speed.startState': 'folded' },
+    });
+    expect((await screen.rows()).join('\n').match(/[▲▼]/gu)).toEqual(['▲', '▼']);
+    expect((await screen.rows())[3]).toMatch(/ {2}▲ ▼ {2}• folded ›$/u);
+    expect(await screen.colorOf('Speed', '▲')).toEqual(ACCENT);
+    await screen.clickOn('Speed', '▼');
+    expect((await titlesOf(screen)).slice(0, 3)).toEqual(['Context', 'Todo', 'Speed']);
+    expect(await screen.selectedRow()).toBe('Speed');
+    await screen.clickOn('Speed', '▲');
+    await screen.clickOn('Speed', '▲');
+    expect((await titlesOf(screen)).slice(0, 3)).toEqual(['Speed', 'Context', 'Todo']);
+    await screen.clickOn('Speed', '▼', 2);
+    expect((await titlesOf(screen))[0]).toBe('Speed');
+    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins');
+  });
+
+  test('keeps the moved row visible on a screen with 18 rows', async () => {
+    const screen = await opened(PLUGINS, {}, { width: 50, height: 18 });
+    for (const key of ['j', 'j', 'j', 'j', 'j', 'k', 'k', 'k', 'k', 'k']) {
+      await screen.press(key);
+      expect(await titlesOf(screen)).toHaveLength(4);
+      expect(await titlesOf(screen)).toContain('Context');
+      expect(await screen.selectedRow()).toBe('Context');
+    }
+    expect((await titlesOf(screen))[0]).toBe('Context');
+  });
+
+  test('does nothing at the other levels', async () => {
+    const screen = await opened(['down', 'j', 'up', ...PLUGINS, 'return', 'j', 'escape']);
+    expect((await titlesOf(screen))[0]).toBe('Context');
+  });
+});
+
 describe('the level of 1 Sidebar plugin', () => {
   test.each([
     ['Context', PLUGINS, ['Start state ‹ last ›']],
@@ -241,7 +317,10 @@ test('all levels work on the home screen, with no session', async () => {
 
 test('on a screen with 50 columns, the keys need 2 lines, and esc stays in the title row', async () => {
   const screen = await opened(PLUGINS, {}, { width: 50, height: 18 });
-  expect(await keysOf(screen)).toEqual(['↑↓ select  enter settings  x on/off', 'esc back']);
+  expect(await keysOf(screen)).toEqual([
+    '↑↓ select  enter settings  x on/off',
+    'k/j move  esc back',
+  ]);
   await screen.press('up');
   expect(await screen.selectedRow()).toBe('Agents & shells');
   await screen.press('return');

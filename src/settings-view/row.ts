@@ -20,6 +20,12 @@ export type Row = {
   readonly step?: (direction: 1 | -1) => void;
   // The on and off of the Sidebar plugin of the row. `x` and a click on the eye run it. A row without it has no eye.
   readonly toggle?: { readonly isOn: () => boolean; readonly run: () => void };
+  // Moves the row 1 step up (-1) or down (1). `k`, `j`, and a click on `▲` or `▼` run it. A row without it does not show the 2
+  // signs.
+  readonly move?: (direction: 1 | -1) => void;
+  // Cancels the question of the row. It runs with `esc` and when the user selects a different row. It gives false with no
+  // question, and `esc` then goes 1 level back.
+  readonly cancel?: () => boolean;
   // A row without it has no mark, and `r` does nothing.
   readonly change?: {
     readonly changed: () => boolean;

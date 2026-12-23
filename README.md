@@ -149,28 +149,31 @@ The first 3 ways also work on the home screen and with `sidebar: false`. The gea
 
 #### The levels of the settings view
 
-| Level              | What it shows                                                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top                | `Sidebar plugins` with the number that is on, for example `5/6`. Then `Sidebar` and `Sidebar mode`, which are the options `sidebar` and `sidebarMode`.          |
-| `Plugins`          | The Sidebar plugins in their sequence. Each row has an eye and the start state. The eye has a line through it when the Sidebar plugin is off.                   |
-| One Sidebar plugin | `Start state`, then only the own settings of this Sidebar plugin. `Skills`, `MCP`, and `Agents & shells` have `Row limit`. `Agents & shells` also has `Toasts`. |
+| Level              | What it shows                                                                                                                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top                | `Sidebar plugins` with the number that is on, for example `5/6`. Then `Sequence`, which shows `default` or `changed`. Then `Sidebar` and `Sidebar mode`, which are the options `sidebar` and `sidebarMode`. The last row is [`Reset all`](#reset-the-settings). |
+| `Plugins`          | The Sidebar plugins in their sequence. Each row has an eye and the start state. The eye has a line through it when the Sidebar plugin is off. The selected row also has `▲` and `▼`.                                                                            |
+| One Sidebar plugin | `Start state`, then only the own settings of this Sidebar plugin. `Skills`, `MCP`, and `Agents & shells` have `Row limit`. `Agents & shells` also has `Toasts`.                                                                                                 |
 
-`enter` on `Sidebar plugins` opens the level `Plugins`. `enter` on a Sidebar plugin opens the level of that Sidebar plugin. The title row shows the open levels, for example `Status sidebar settings › Plugins › MCP`. [Options of one Sidebar plugin](#options-of-one-sidebar-plugin) tells what each of these settings does.
+`enter` on `Sidebar plugins` or on `Sequence` opens the level `Plugins`. `enter` on a Sidebar plugin opens the level of that Sidebar plugin. The title row shows the open levels, for example `Status sidebar settings › Plugins › MCP`. [Options of one Sidebar plugin](#options-of-one-sidebar-plugin) tells what each of these settings does.
 
 #### Keys and mouse in the settings view
 
-| Key              | What it does                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `↑` `↓`          | Selects a row. After the last row, the first row follows.                                        |
-| `enter`, `space` | Opens a level, or changes the selected setting to its next value.                                |
-| `←` `→`          | Changes to the previous or next value. After the last value, the first value follows.            |
-| `x`              | Turns the selected Sidebar plugin on or off, in the level `Plugins`.                             |
-| `r`              | Resets the selected setting. On a Sidebar plugin, it resets only on and off.                     |
-| `esc`            | Goes 1 level back with the previous row selected. At the top level, it closes the settings view. |
+| Key              | What it does                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `↑` `↓`          | Selects a row. After the last row, the first row follows.                                                           |
+| `enter`, `space` | Opens a level, or changes the selected setting to its next value.                                                   |
+| `←` `→`          | Changes to the previous or next value. After the last value, the first value follows.                               |
+| `x`              | Turns the selected Sidebar plugin on or off, in the level `Plugins`.                                                |
+| `k` `j`          | Moves the selected Sidebar plugin up or down, in the level `Plugins`. It stays selected.                            |
+| `r`              | Resets the selected setting. On `Sequence`, it resets the sequence. On a Sidebar plugin, it resets only on and off. |
+| `esc`            | Goes 1 level back with the previous row selected. At the top level, it closes the settings view.                    |
 
-The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value. A click on the eye turns the Sidebar plugin on or off. A click on `esc` in the title row closes the settings view at each level. The bottom of the settings view shows the keys of the current level.
+The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value. A click on the eye turns the Sidebar plugin on or off. A click on `▲` or `▼` moves the Sidebar plugin up or down. A click on `esc` in the title row closes the settings view at each level. The bottom of the settings view shows the keys of the current level.
 
-The mark `•` before a value shows a setting with a saved value. Select the setting to see the value that a reset gives, and its place:
+#### Reset the settings
+
+The mark `•` before a value shows a setting with a saved value. Select the setting to see the value that a reset gives, and its place. Then press `r` to reset only this setting:
 
 ```text
 • changed, reset: append (cli.json)
@@ -179,6 +182,15 @@ The mark `•` before a value shows a setting with a saved value. Select the set
 The place is `cli.json` or `default`. A reset deletes the saved value and does not change `cli.json`.
 
 In the level `Plugins`, a Sidebar plugin has the mark when 1 or more of its settings have a saved value. When its on and off has no saved value, the text tells that `enter` shows the changed settings.
+
+`Reset all` at the top level shows the number of the saved settings, for example `3 changed`. This number also contains the settings of a newer version of the Plugin, which have no row.
+
+CAUTION: Examine the number before you press `enter` for the second time. `Reset all` deletes all saved settings, and you cannot undo it.
+
+1. Select `Reset all` and press `enter`. The row shows a question, for example `enter: reset 3, esc: cancel`.
+2. Press `enter` again to delete the saved settings. To cancel, press `esc` or select a different row.
+
+`Reset all` does not change `cli.json` or the saved fold state. With no saved setting, `enter` does nothing.
 
 #### The key of the settings view
 

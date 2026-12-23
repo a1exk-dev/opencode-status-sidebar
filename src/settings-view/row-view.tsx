@@ -29,7 +29,7 @@ function ClickCell(props: {
   );
 }
 
-// One row of the list: the eye and the label at the left, and the mark and the value at the right.
+// One row of the list: the eye and the label at the left, and the signs of a move, the mark, and the value at the right.
 export function RowView(props: {
   readonly id: string;
   readonly row: Row;
@@ -91,6 +91,14 @@ export function RowView(props: {
           bold={props.selected}
         />
       </box>
+      <Show when={props.selected && props.row.move}>
+        {(move: () => NonNullable<Row['move']>): JSX.Element => (
+          <box flexDirection="row" flexShrink={0} paddingRight={1}>
+            <ClickCell text="▲ " color={accent()} onClick={() => move()(-1)} />
+            <ClickCell text="▼ " color={accent()} onClick={() => move()(1)} />
+          </box>
+        )}
+      </Show>
       <Show when={props.row.change?.changed()}>
         <ClickCell text={`${CHANGED} `} color={accent()} onClick={enter} />
       </Show>
