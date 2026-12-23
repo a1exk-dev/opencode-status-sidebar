@@ -17,3 +17,7 @@ The terminal must have more than 120 columns, because opencode hides the Sidebar
 | B | Right edge of the first row |
 | C | Directly after the Theme name |
 | D | Right edge of the first row, with the word `settings` |
+
+## Result
+
+The Operator selected variant A on 2026-12-23, with the Nerd Font cog (U+F013) in the color `muted`. The issue holds the full decision.
