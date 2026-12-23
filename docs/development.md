@@ -147,6 +147,55 @@ The 2 parts share only the RPC definition in `src/rpc.ts` and the folder rules i
 
 The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not change the id: opencode uses the id of the TUI part in the file names of the fold state and the saved settings.
 
+## External Sidebar plugins
+
+A different Plugin adds an External Sidebar plugin with an entry in a shared registry. opencode starts the Plugins in a fixed sequence, so the entry can arrive before or after the start of this Plugin.
+
+| File                               | Contents                                                                |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `src/external/registry.ts`         | The registry and its fixed outer form.                                  |
+| `src/external/contract.ts`         | The contract version, the supported versions, and the form of `plugin`. |
+| `src/external/check-entry.ts`      | The check of an entry, and the texts of its warning toasts.             |
+| `src/external/external-plugins.ts` | The list of the correct entries, which notifies a Solid reader.         |
+
+### Registry
+
+The registry is on `globalThis`, with the key `Symbol.for('a1exk-dev.opencode-status-sidebar')`. The first Plugin that needs the registry makes it.
+
+```ts
+type Entry = { readonly version: number; readonly plugin: unknown };
+
+type Registry = {
+  entries: ReadonlyArray<Entry>;
+  readonly listeners: Set<() => void>;
+  running: boolean;
+  checked: boolean;
+};
+```
+
+| Member      | Rule                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entries`   | The entries in the sequence of their arrival. To add or remove an entry, set a new list and then call each listener. The entries stay when `sidebar` is off and when this Plugin ends.                 |
+| `listeners` | This Plugin adds its listener when it starts and removes it when it ends.                                                                                                                              |
+| `running`   | It is `true` while this Plugin runs.                                                                                                                                                                   |
+| `checked`   | It is `true` after the check for this Plugin, so that only one author's Plugin warns about an absent Sidebar. This Plugin sets it to `true` when it starts, and it stays `true` when this Plugin ends. |
+
+Do not change the key, the form of the registry, or the 2 members of an entry. Each Plugin has its own copy of this code, possibly from a different version. A change of this outer form stops the External Sidebar plugins of these Plugins, and no toast can tell the user why.
+
+### Contract version
+
+The `version` of an entry is the contract version, a whole number. The contract is all that crosses between the 2 Plugins at run time:
+
+- The `plugin` of the entry.
+- The input and the result of `create`, with the settings.
+- The theme, the clock, and the width of the title row in the field `internal`.
+
+Obey these rules when you change the contract:
+
+1. Increase `CONTRACT_VERSION` only when an old author's Plugin or an old version of this Plugin can fail with the change.
+2. Do not increase it for a change of the props of the shared parts. The build of each author copies the shared parts.
+3. Keep each version that this Plugin can draw in `SUPPORTED_VERSIONS`. For all other versions, this Plugin does not draw the entry and shows a toast that tells which Plugin to update.
+
 ## Build
 
 opencode draws a Plugin from an npm install only when the package exports a built file. A source entry draws nothing. Thus `bun run build` writes `dist/tui.js` and `dist/server.js` from `src/`.
