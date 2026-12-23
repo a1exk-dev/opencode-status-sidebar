@@ -4,6 +4,7 @@ import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { loadCopy } from './author-copy.tsx';
 import { findClaim } from './fake-host.ts';
 import { openExternal, TODO, warning } from './open-external.ts';
+import { BODY_ERRORS, expectSummaryError, failingSummary } from './plugin-errors.tsx';
 import { addEntry, registry } from './registry-entries.ts';
 import { drawFrame } from './render.ts';
 
@@ -260,17 +261,8 @@ describe('the input of create', () => {
   });
 });
 
-const fail = (): never => {
-  throw new Error('no data');
-};
-const drawOslo = (): JSX.Element => <text>Oslo</text>;
-
 describe('an error of an External Sidebar plugin', () => {
-  test.each([
-    ['create', fail],
-    ['render', () => ({ render: fail })],
-    ['count', () => ({ render: drawOslo, count: fail })],
-  ])('in %s shows in its body', async (_case, create) => {
+  test.each(BODY_ERRORS)('in %s shows in its body', async (_case, create) => {
     addEntry(weather('', { create }));
     addEntry(builds());
     const { rows } = await openExternal();
@@ -284,12 +276,8 @@ describe('an error of an External Sidebar plugin', () => {
   });
 
   test('in summary shows in the title row and in the body', async () => {
-    addEntry(weather('', { create: () => ({ render: drawOslo, summary: fail }) }));
-    const { rows, clickOn } = await openExternal();
-    await clickOn('Weather');
-    expect(await rows()).toEqual([...TODO, `▶\uFE0E Weather:${'Error'.padStart(20)}`]);
-    await clickOn('Weather');
-    expect(await rows()).toEqual([...TODO, '▼ Weather:', '  Error: no data']);
+    addEntry(weather('', { create: failingSummary }));
+    await expectSummaryError();
   });
 });
 

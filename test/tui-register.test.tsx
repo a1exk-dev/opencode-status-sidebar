@@ -15,6 +15,7 @@ import { authorContext } from './author-context.ts';
 import type { Copy } from './author-copy.tsx';
 import { loadCopy } from './author-copy.tsx';
 import { openExternal, TODO, warning } from './open-external.ts';
+import { BODY_ERRORS, expectSummaryError, failingSummary } from './plugin-errors.tsx';
 import { registry } from './registry-entries.ts';
 import { dialogTheme, theme } from './render.ts';
 
@@ -86,7 +87,6 @@ describe('registerSidebarPlugin', () => {
   });
 });
 
-const drawOslo = (): JSX.Element => <text>Oslo</text>;
 const nameOfPlugin = (): string =>
   // This is Solid and not React, so a function that is not a component can read a context.
   // oxlint-disable-next-line react-hooks/rules-of-hooks
@@ -185,31 +185,16 @@ describe('the content of a registered External Sidebar plugin', () => {
   });
 });
 
-const fail = (): never => {
-  throw new Error('no data');
-};
-
 describe('an error of a registered External Sidebar plugin', () => {
-  test.each<[string, SidebarPlugin['create']]>([
-    ['create', fail],
-    ['render', () => ({ render: fail })],
-    ['count', () => ({ render: drawOslo, count: fail })],
-  ])('in %s shows in its body', async (_case, create) => {
+  test.each(BODY_ERRORS)('in %s shows in its body', async (_case, create) => {
     registerSidebarPlugin(authorContext().context, { ...weather(), create });
     const { rows } = await openExternal();
     expect(await rows()).toEqual([...TODO, '▼ Weather:', '  Error: no data']);
   });
 
   test('in summary shows in the title row and in the body', async () => {
-    registerSidebarPlugin(authorContext().context, {
-      ...weather(),
-      create: () => ({ render: drawOslo, summary: fail }),
-    });
-    const { rows, clickOn } = await openExternal();
-    await clickOn('Weather');
-    expect(await rows()).toEqual([...TODO, `▶\uFE0E Weather:${'Error'.padStart(20)}`]);
-    await clickOn('Weather');
-    expect(await rows()).toEqual([...TODO, '▼ Weather:', '  Error: no data']);
+    registerSidebarPlugin(authorContext().context, { ...weather(), create: failingSummary });
+    await expectSummaryError();
   });
 });
 
