@@ -6,6 +6,7 @@ import type { Host, KeymapCommand } from '../host.ts';
 import { Rule } from '../parts/rule.tsx';
 import type { SidebarTheme } from '../theme.ts';
 import { Cell } from './cell.tsx';
+import { KEYS } from './keys.ts';
 import type { LevelState } from './open-levels.ts';
 import { CHANGED, RowView } from './row-view.tsx';
 import type { Row } from './row.ts';
@@ -79,22 +80,22 @@ export function LevelView(props: {
     // Only this mode is active while a dialog is open.
     mode: 'modal',
     commands: [
-      command('up', 'Previous row', () => {
+      command(KEYS.up, 'Previous row', () => {
         go(-1);
       }),
-      command('down', 'Next row', () => {
+      command(KEYS.down, 'Next row', () => {
         go(1);
       }),
-      command('return', 'Open or change', () => selected()?.enter()),
-      command('space', 'Open or change', () => selected()?.enter()),
-      command('left', 'Previous value', () => selected()?.step?.(-1)),
-      command('right', 'Next value', () => selected()?.step?.(1)),
-      command('x', 'Turn on or off', () => selected()?.toggle?.run()),
-      command('k', 'Move up', () => selected()?.move?.(-1)),
-      command('j', 'Move down', () => selected()?.move?.(1)),
-      command('r', 'Reset', () => selected()?.change?.reset()),
+      command(KEYS.enter, 'Open or change', () => selected()?.enter()),
+      command(KEYS.space, 'Open or change', () => selected()?.enter()),
+      command(KEYS.left, 'Previous value', () => selected()?.step?.(-1)),
+      command(KEYS.right, 'Next value', () => selected()?.step?.(1)),
+      command(KEYS.toggle, 'Turn on or off', () => selected()?.toggle?.run()),
+      command(KEYS.moveUp, 'Move up', () => selected()?.move?.(-1)),
+      command(KEYS.moveDown, 'Move down', () => selected()?.move?.(1)),
+      command(KEYS.reset, 'Reset', () => selected()?.change?.reset()),
       // After `false`, opencode closes the dialog.
-      command('escape', 'Back', () =>
+      command(KEYS.back, 'Back', () =>
         selected()?.cancel?.() || props.onBack() ? undefined : false,
       ),
     ],

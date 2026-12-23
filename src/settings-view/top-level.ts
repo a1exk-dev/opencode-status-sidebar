@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
 import type { SettingsEditor } from '../settings/settings.ts';
+import { HINTS } from './keys.ts';
 import type { Level, OpenLevel } from './level.ts';
 import { pluginsLevel } from './plugin-levels.ts';
 import type { Row } from './row.ts';
@@ -82,11 +83,6 @@ export function topLevel(edit: SettingsEditor, open: OpenLevel): Level {
   return {
     title: 'Status sidebar settings',
     rows: () => rows,
-    keys: [
-      { key: '↑↓', action: 'select' },
-      { key: 'enter/←→', action: 'open/change' },
-      { key: 'r', action: 'reset' },
-      { key: 'esc', action: 'close' },
-    ],
+    keys: [HINTS.select, HINTS.openOrChange, HINTS.reset, HINTS.close],
   };
 }

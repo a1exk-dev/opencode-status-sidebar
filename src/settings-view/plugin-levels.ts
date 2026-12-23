@@ -1,4 +1,5 @@
 import type { SettingsEditor } from '../settings/settings.ts';
+import { HINTS } from './keys.ts';
 import type { Level, OpenLevel } from './level.ts';
 import type { Row } from './row.ts';
 import { opensLevel, resetNote, settingRow, valueText } from './row.ts';
@@ -11,12 +12,7 @@ const pluginLevel = ({ title, startState, own }: PluginEditor): Level => {
   return {
     title,
     rows: () => rows,
-    keys: [
-      { key: '↑↓', action: 'select' },
-      { key: 'enter/←→', action: 'change' },
-      { key: 'r', action: 'reset' },
-      { key: 'esc', action: 'back' },
-    ],
+    keys: [HINTS.select, HINTS.change, HINTS.reset, HINTS.back],
   };
 };
 
@@ -64,12 +60,6 @@ export function pluginsLevel(
   return {
     title: 'Plugins',
     rows: () => edit.plugins.flatMap(({ id }) => rows.get(id) ?? []),
-    keys: [
-      { key: '↑↓', action: 'select' },
-      { key: 'enter', action: 'settings' },
-      { key: 'x', action: 'on/off' },
-      { key: 'k/j', action: 'move' },
-      { key: 'esc', action: 'back' },
-    ],
+    keys: [HINTS.select, HINTS.settings, HINTS.toggle, HINTS.move, HINTS.back],
   };
 }
