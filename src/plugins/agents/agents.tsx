@@ -4,6 +4,7 @@ import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
 import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
+import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
@@ -53,12 +54,23 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 
 // The running subagents, the background shells, and the ended subagents of the session.
 export const agentsPlugin: BuiltinSidebarPlugin<
-  { readonly session: SessionData; readonly controls: WorkControls },
-  { readonly rowLimit: RowLimit }
+  {
+    readonly session: SessionData;
+    readonly controls: WorkControls;
+  },
+  { readonly rowLimit: RowLimit; readonly toasts: boolean }
 > = {
   id: 'agents',
   title: 'Agents & shells',
-  settings: { rowLimit: ROW_LIMIT },
+  settings: {
+    rowLimit: ROW_LIMIT,
+    // The TUI entry reads it, because the toasts also show while this Sidebar plugin is off.
+    toasts: toggleSetting({
+      label: 'Toasts',
+      help: 'Shows a toast for each subagent and shell.',
+      default: true,
+    }),
+  },
   create: ({ session, controls, settings }) => {
     session.ask('olderMessages');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own list, so an
