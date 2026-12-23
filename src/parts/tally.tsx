@@ -2,7 +2,8 @@ import type { JSX } from '@opentui/solid';
 import { useRenderer } from '@opentui/solid';
 import { createMemo } from 'solid-js';
 import { useParts } from './context.ts';
-import type { Label } from './label.ts';
+import type { Label, LabelText } from './label.ts';
+import { labelOf } from './label.ts';
 import { gapThatFits, Labels, labelsFit, SHORT_GAP } from './labels.tsx';
 import type { ItemMark } from './mark.tsx';
 import { glyphOf } from './mark.tsx';
@@ -11,10 +12,11 @@ import { useTitleRoom } from './title-room.ts';
 // A mark, and the count of the items in its state. An item with a count of 0 does not show.
 export type MarkItem = { readonly mark: ItemMark; readonly count?: number };
 
-// One item of a tally: a mark with or without a count, or a text with no mark.
-export type TallyItem = MarkItem | Label;
+// One item of a tally: a mark with or without a count, or a text with no mark. A string is in the
+// muted color.
+export type TallyItem = MarkItem | LabelText;
 
-const hasMark = (item: TallyItem): item is MarkItem => 'mark' in item;
+const hasMark = (item: TallyItem): item is MarkItem => typeof item !== 'string' && 'mark' in item;
 
 const moves = (item: TallyItem): boolean => hasMark(item) && item.mark === 'in-progress';
 
@@ -39,7 +41,7 @@ export function Tally(props: {
   const room = useTitleRoom();
   const label = (item: TallyItem, gap: string): Label => {
     if (!hasMark(item)) {
-      return item;
+      return labelOf(item, parts.theme.text.muted);
     }
     const { glyph, color } = glyphOf(item.mark, parts);
     return { text: item.count === undefined ? glyph : glyph + gap + String(item.count), color };

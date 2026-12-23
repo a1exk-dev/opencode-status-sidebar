@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { EYE_OFF, EYE_ON } from './glyphs.ts';
 import type { OpenedView } from './open-settings-view.tsx';
-import { helpOf, openSettingsView } from './open-settings-view.tsx';
+import { helpOf, levelsOf, listOf, openSettingsView } from './open-settings-view.tsx';
 import { dialogTheme } from './render.ts';
 
 const SUCCESS = dialogTheme.text.feedback.success.base;
@@ -31,16 +31,6 @@ const PLUGINS = ['return'];
 const TO_MCP = [...PLUGINS, 'down', 'down', 'down', 'down'];
 const MCP = [...TO_MCP, 'return'];
 const AGENTS = [...PLUGINS, 'up', 'return'];
-
-// The names of the open levels.
-const levelsOf = async ({ rows }: OpenedView): Promise<string | undefined> =>
-  (await rows())[0]?.replace(/ +esc$/u, '');
-
-// The rows of the list, with 1 space for each gap and without the signs `▲` and `▼` of the selected row.
-const listOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> =>
-  (await rows())
-    .filter((row) => row.startsWith('› '))
-    .map((row) => row.replace('▲ ▼', '').replaceAll(/ +/gu, ' '));
 
 const keysOf = async ({ rows }: OpenedView): Promise<ReadonlyArray<string>> => {
   const all = await rows();

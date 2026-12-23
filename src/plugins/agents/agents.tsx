@@ -3,12 +3,12 @@ import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
-import { ROW_LIMIT, rowCount } from '../../settings/row-limit.ts';
+import { rowLimitSetting } from '../../settings/row-limit.ts';
 import { toggleSetting } from '../../settings/setting.ts';
 import type { WorkControls } from '../../work-controls.ts';
 import { createCountedSessions } from '../counted-sessions.ts';
 import { knownMessages } from '../known-messages.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
 import { countedSubagents, revertedSubagents } from './counted-subagents.ts';
 import { WorkTally } from './title-row.tsx';
@@ -53,17 +53,17 @@ function createWorkList(session: SessionData, controls: WorkControls): () => Wor
 }
 
 // The running subagents, the background shells, and the ended subagents of the session.
-export const agentsPlugin: BuiltinSidebarPlugin<
+export const agentsPlugin: SidebarPlugin<
+  { readonly rowLimit: RowLimit; readonly toasts: boolean },
   {
     readonly session: SessionData;
     readonly controls: WorkControls;
-  },
-  { readonly rowLimit: RowLimit; readonly toasts: boolean }
+  }
 > = {
   id: 'agents',
   title: 'Agents & shells',
   settings: {
-    rowLimit: ROW_LIMIT,
+    rowLimit: rowLimitSetting(),
     // The TUI entry reads it, because the toasts also show while this Sidebar plugin is off.
     toasts: toggleSetting({
       label: 'Toasts',
@@ -83,7 +83,7 @@ export const agentsPlugin: BuiltinSidebarPlugin<
           <Show when={session.sessionID()} keyed>
             <Body
               list={list()}
-              rowLimit={rowCount(settings.rowLimit())}
+              rowLimit={settings.rowLimit()}
               onOpenSession={controls.openSession}
               onOpenOutput={controls.openOutput}
             />

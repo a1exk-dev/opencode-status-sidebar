@@ -3,19 +3,21 @@ import type { MouseButton } from '@opentui/core/testing';
 import { ManualClock } from '@opentui/core/testing';
 import type { JSX } from '@opentui/solid';
 import { testRender } from '@opentui/solid';
-import type { SidebarPlugin, SidebarPluginContent } from '../src/plugins/plugin.ts';
+import type { SidebarPluginContent } from '../src/plugins/plugin.ts';
 import type { Folded } from '../src/sidebar/fold-state.ts';
+import type { ReadyPlugin } from '../src/sidebar/sidebar.tsx';
 import { Sidebar } from '../src/sidebar/sidebar.tsx';
-import { cellColor, theme } from './render.ts';
+import type { SidebarTheme } from '../src/theme.ts';
+import { cellColor, theme as hostTheme } from './render.ts';
 
 export function Pass(props: { readonly children: JSX.Element }): JSX.Element {
   return props.children;
 }
 
 // A Sidebar plugin that needs no session.
-export type StubPlugin = Pick<SidebarPlugin, 'id' | 'title'> & SidebarPluginContent;
+export type StubPlugin = Pick<ReadyPlugin, 'id' | 'title'> & SidebarPluginContent;
 
-export const fromStub = ({ id, title, ...content }: StubPlugin): SidebarPlugin => ({
+export const fromStub = ({ id, title, ...content }: StubPlugin): ReadyPlugin => ({
   id,
   title,
   create: () => content,
@@ -73,6 +75,9 @@ export type Draw = {
   readonly fg: (row: number, column: number) => RGBA | undefined;
   // A left click, or a click with a different button.
   readonly click: (x: number, y: number, button?: MouseButton) => Promise<void>;
+  // The left button goes down, and it stays down until `release`.
+  readonly press: (x: number, y: number) => Promise<void>;
+  readonly release: (x: number, y: number) => Promise<void>;
   // Moves the time of the renderer and gives the number of frames that the renderer draws in that time.
   readonly advance: (ms: number) => Promise<number>;
   readonly destroy: () => void;
@@ -84,6 +89,7 @@ type DrawOptions = {
   // Tells if the animations of opencode are on.
   readonly animations?: () => boolean;
   readonly width?: number;
+  readonly theme?: () => SidebarTheme;
 };
 
 // Draws the Sidebar with stub Sidebar plugins, which can be a list that changes, and with a path that fits 1 row.
@@ -94,10 +100,18 @@ export async function drawSidebar(
     onToggle = () => undefined,
     animations = () => true,
     width = 30,
+    theme = () => hostTheme,
   }: DrawOptions = {},
 ): Promise<Draw> {
-  const drawn = (): ReadonlyArray<SidebarPlugin> =>
-    (typeof plugins === 'function' ? plugins() : plugins).map(fromStub);
+  // The same stub is the same Sidebar plugin after each change of the list.
+  const ready = new Map<StubPlugin, ReadyPlugin>();
+  const readyOf = (stub: StubPlugin): ReadyPlugin => {
+    const plugin = ready.get(stub) ?? fromStub(stub);
+    ready.set(stub, plugin);
+    return plugin;
+  };
+  const drawn = (): ReadonlyArray<ReadyPlugin> =>
+    (typeof plugins === 'function' ? plugins() : plugins).map(readyOf);
   const clock = new ManualClock();
   const t = await testRender(
     (): JSX.Element => (
@@ -107,7 +121,7 @@ export async function drawSidebar(
         plugins={drawn()}
         folded={(id) => folded()[id] ?? false}
         onToggle={onToggle}
-        theme={theme}
+        theme={theme()}
         animations={animations}
         provider={Pass}
       />
@@ -134,6 +148,12 @@ export async function drawSidebar(
     frame,
     fg: (row, column) => cellColor(t.captureSpans().lines, row + HEADER_ROWS, column),
     click,
+    press: async (x, y) => {
+      await t.mockMouse.pressDown(x, y + HEADER_ROWS);
+    },
+    release: async (x, y) => {
+      await t.mockMouse.release(x, y + HEADER_ROWS);
+    },
     advance: createAdvance(t.renderer, clock),
     destroy: () => t.renderer.destroy(),
   };

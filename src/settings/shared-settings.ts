@@ -19,16 +19,17 @@ export const SIDEBAR_MODE = choiceSetting<SidebarMode>({
   default: 'replace',
 });
 
-// Each Sidebar plugin has the settings below. No Sidebar plugin declares them.
-export const ENABLED = toggleSetting({
-  label: 'On',
-  help: 'Shows this Sidebar plugin.',
-  default: true,
-});
-
-export const START_STATE = choiceSetting<StartState>({
-  label: 'Start state',
-  help: 'The first fold state. last keeps your last click.',
-  values: ['last', 'folded', 'expanded'],
-  default: 'last',
-});
+// Each Sidebar plugin has these settings, by their names in `cli.json`. No Sidebar plugin declares them.
+export const PLUGIN_SETTINGS = {
+  enabled: toggleSetting({
+    label: 'On',
+    help: 'Shows this Sidebar plugin.',
+    default: true,
+  }),
+  startState: choiceSetting<StartState>({
+    label: 'Start state',
+    help: 'The first fold state. last keeps your last click.',
+    values: ['last', 'folded', 'expanded'],
+    default: 'last',
+  }),
+};

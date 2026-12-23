@@ -1,5 +1,5 @@
 import type { JSX } from '@opentui/solid';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import { ListRow } from '../../parts/list-row.tsx';
 import { toggleSign } from '../../parts/sign-row.tsx';
 import type { ShownServer } from './server-list.ts';
@@ -15,16 +15,13 @@ export function ServerRow(props: {
   // It is undefined for a server that does not open.
   readonly open: boolean | undefined;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const sign = (): string => (props.open === undefined ? NO_SIGN : toggleSign(props.open));
   return (
     <ListRow
-      mark={props.server.calls.progress ?? stateMark(props.server.state, parts.theme)}
-      name={{ text: props.server.name, color: parts.theme.text.base }}
-      detail={[
-        stateText(props.server, parts.theme),
-        { text: sign(), color: parts.theme.text.muted },
-      ]}
+      mark={props.server.calls.progress ?? stateMark(props.server.state, theme)}
+      name={props.server.name}
+      detail={[stateText(props.server, theme), sign()]}
     />
   );
 }

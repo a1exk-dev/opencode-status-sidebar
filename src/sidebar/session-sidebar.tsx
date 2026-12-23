@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
-import { createMemo } from 'solid-js';
+import { createMemo, mapArray } from 'solid-js';
 import { animationsOn } from '../animations.ts';
 import type { BackgroundData } from '../background-data.ts';
 import { createGitState } from '../header/git-state.ts';
@@ -11,14 +11,13 @@ import { onRefreshEvent } from '../header/refresh-events.ts';
 import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
-import type { SidebarPlugin } from '../plugins/plugin.ts';
-import type { BuiltinInput, RegisteredSidebarPlugin } from '../plugins/registry.ts';
+import type { BuiltinInput, ListedSidebarPlugin } from '../plugins/listed-plugin.ts';
 import { createSessionData } from '../session-data.ts';
 import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
 import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
-import type { SidebarPluginProvider } from './sidebar.tsx';
+import type { ReadyPlugin, SidebarPluginProvider } from './sidebar.tsx';
 import { Sidebar } from './sidebar.tsx';
 
 // The Sidebar for the current session tab.
@@ -29,7 +28,7 @@ export function SessionSidebar(props: {
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
-  readonly settings: Pick<SettingsReader<RegisteredSidebarPlugin>, 'plugins' | 'own'>;
+  readonly settings: Pick<SettingsReader<ListedSidebarPlugin>, 'plugins' | 'own'>;
   readonly fold: FoldState;
   readonly provider: SidebarPluginProvider;
   readonly git: RunGit;
@@ -69,6 +68,7 @@ export function SessionSidebar(props: {
     onEvent: (refresh) => onRefreshEvent(props.host.data, refresh),
   });
   const input: BuiltinInput = {
+    sessionID: () => props.sessionID,
     session: createSessionData(
       { data: props.host.data, ui: props.host.ui, background: props.background },
       { sessionID: () => props.sessionID, location },
@@ -83,12 +83,16 @@ export function SessionSidebar(props: {
       location,
     ),
   };
-  const plugins = createMemo(() =>
-    props.settings.plugins().map(({ id, title, create }): SidebarPlugin => ({
-      id,
-      title,
-      create: () => create(input, props.settings.own),
-    })),
+  // Each Sidebar plugin keeps its object while the settings give the same one, so the Sidebar does not create it again.
+  const plugins = createMemo(
+    mapArray(
+      () => props.settings.plugins(),
+      ({ id, title, create }): ReadyPlugin => ({
+        id,
+        title,
+        create: (internal) => create(input, props.settings.own, internal),
+      }),
+    ),
   );
   return (
     <Sidebar

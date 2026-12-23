@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { agentsPlugin } from '../src/plugins/agents/agents.tsx';
-import { builtinPlugins } from '../src/plugins/registry.ts';
+import { builtinPlugins } from '../src/plugins/builtin-plugins.ts';
 import type { Write } from './fakes.ts';
 import { openSettings, ownEditor, step } from './open-settings.ts';
 

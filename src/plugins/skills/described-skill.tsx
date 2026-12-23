@@ -1,6 +1,6 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
 
@@ -13,7 +13,7 @@ export function DescribedSkill(props: {
   // The row of the skill.
   readonly children: JSX.Element;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const onToggle = useToggleClick(() => {
     if (props.description !== undefined) {
       props.onToggle();
@@ -25,7 +25,7 @@ export function DescribedSkill(props: {
       <Show when={props.open && props.description}>
         {(description: () => string): JSX.Element => (
           <box width="100%" paddingLeft={MARK_COLUMNS}>
-            <text wrapMode="word" fg={parts.theme.text.muted}>
+            <text wrapMode="word" fg={theme.text.muted}>
               {description()}
             </text>
           </box>

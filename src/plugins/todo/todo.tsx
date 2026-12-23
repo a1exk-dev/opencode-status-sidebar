@@ -1,14 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { JSX } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import type { ItemMark } from '../../parts/mark.tsx';
 import { MoreRow } from '../../parts/more-row.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import { useToggleClick } from '../../parts/toggle-click.ts';
 import type { SessionData } from '../../session-data.ts';
+import type { NoValues } from '../../settings/setting.ts';
 import { countedMessages, knownMessages } from '../known-messages.ts';
-import type { BuiltinSidebarPlugin } from '../plugin.ts';
+import type { SidebarPlugin } from '../plugin.ts';
 import { CurrentItems } from './current-items.tsx';
 import { OpenList } from './open-list.tsx';
 import { Strip } from './strip.tsx';
@@ -61,10 +62,9 @@ const markOf = (session: SessionData, status: Status): ItemMark => {
 const TALLY: ReadonlyArray<Status> = ['in_progress', 'completed', 'pending', 'cancelled'];
 
 // The progress of the todo list of the agent, and the item in progress.
-export const todoPlugin: BuiltinSidebarPlugin<{ readonly session: SessionData }> = {
+export const todoPlugin: SidebarPlugin<NoValues, { readonly session: SessionData }> = {
   id: 'todo',
   title: 'Todo',
-  settings: {},
   create: ({ session }) => {
     session.ask('olderMessages', 'todoTool');
     // The Sidebar calls each function inside the error boundary of the Sidebar plugin. Each of them makes its own items, so an
@@ -116,7 +116,7 @@ function Body(props: {
   // The text of a body with no items.
   readonly emptyText: string;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   // The list starts closed. The Plugin does not store this state, and a new list from the agent does not change it.
   const [open, setOpen] = createSignal(false);
   const onToggle = useToggleClick(() => setOpen(!open()));
@@ -135,7 +135,7 @@ function Body(props: {
           <MoreRow open={open()} />
         </box>
       ) : (
-        <text fg={parts.theme.text.muted}>{props.emptyText}</text>
+        <text fg={theme.text.muted}>{props.emptyText}</text>
       )}
     </>
   );

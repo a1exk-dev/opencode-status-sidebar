@@ -13,6 +13,9 @@
 - Change the cut names in all Sidebar plugins to have no space before `…`, for example `the dry run…` ([#151](https://github.com/a1exk-dev/opencode-status-sidebar/pull/151)) (Aliaksandr Katkou)
 - Change the warning toast for an incorrect option to tell that the Plugin ignores the value in `cli.json`. The text no longer names the default, because a saved value can apply. Each warning stays for 2 seconds before the next toast of the Plugin ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
 - Change the toasts of the subagents and shells to show also with `sidebar: false`. A user with `sidebar: false` will start to see these toasts after the update. To turn them off, set `plugins.agents.toasts` to `false` ([#174](https://github.com/a1exk-dev/opencode-status-sidebar/pull/174)) (Aliaksandr Katkou)
+- Change the click on a subagent in `Agents & shells` to open its session when the mouse button goes up, and not when it goes down. All clicks that open an item now have the same behavior ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
+- Change the move of a Sidebar plugin to keep the ids of absent Sidebar plugins in the saved sequence. A Sidebar plugin thus returns to its position ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
+- Change the interface of the shared parts, for example `ListRow` and `LongList`, before the author kit exports them. A text can be a string without a color, `idOf` keeps the row of an item, and `limit` accepts `"all"` ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
 
 ### Added
 
@@ -79,6 +82,10 @@
 - Add the slash command `/status-sidebar`, the palette entry `Status sidebar settings`, and the key `<leader>k`, which open the settings view ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 - Add the option `settingsKey` in `cli.json`, which changes the key of the settings view. `false` sets the key to off, and an incorrect key gives a warning toast ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 - Add a gear at the right edge of the last row of the versions footer. A left click on the gear opens the settings view. The versions footer uses 1 row only when the 2 versions and the gear fit ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
+- Add External Sidebar plugins: a different Plugin can put its own Sidebar plugin into a shared registry. The Sidebar draws it after the Built-in Sidebar plugins, with the same title row and fold state. An External Sidebar plugin shows or goes away at once ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
+- Add the settings of External Sidebar plugins to `cli.json`. `order` and `plugins` accept the id of an External Sidebar plugin, for example `acme.weather`. The settings stay while the External Sidebar plugin is absent ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
+- Add External Sidebar plugins to the settings view, with the id in the help text. An open settings view follows at once when an External Sidebar plugin arrives or goes away ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
+- Add a warning toast for an External Sidebar plugin with an incorrect field, an unsupported contract version, or the id of a different one. All other Sidebar plugins continue to draw ([#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
 
 ### Removed
 

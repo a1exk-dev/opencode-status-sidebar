@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { RawOptions } from '../src/settings/options.ts';
+import { choiceSetting } from '../src/settings/setting.ts';
 import { settleWrites } from './fakes.ts';
-import { mcp, openSettings, step, todo } from './open-settings.ts';
+import { mcp, openSettings, ownEditor, step, todo } from './open-settings.ts';
 
 const DEFAULT = 'default';
 const FILE = 'cli.json';
@@ -106,6 +107,29 @@ describe('a step', () => {
     edit.plugins[1]?.own[1]?.step(1);
     await settleWrites();
     expect(saved()).toEqual({ 'plugins.mcp.size': 3 });
+  });
+});
+
+describe('a choice of numbers', () => {
+  const days = choiceSetting({ label: 'Days', help: 'The days.', values: [1, 3, 7], default: 3 });
+  const plugins = [{ id: 'acme.weather', title: 'Weather', settings: { days } }];
+
+  test('has the values of its declaration, and saves a number', async () => {
+    const settings = openSettings({
+      plugins,
+      options: { plugins: { 'acme.weather': { days: 7 } } },
+    });
+    const editor = ownEditor(settings, 'acme.weather', 'Days');
+    expect(editor.value()).toBe(7);
+    expect(await step(editor, -1)).toBe(3);
+    expect(settings.saved()).toEqual({ 'plugins.acme.weather.days': 3 });
+  });
+
+  test('gives a warning with the numbers for a string', () => {
+    const options = { plugins: { 'acme.weather': { days: '7' } } };
+    expect(openSettings({ plugins, options }).warnings).toEqual([
+      '"plugins.acme.weather.days" must be 1, 3, or 7. The Plugin ignores this value in cli.json.',
+    ]);
   });
 });
 

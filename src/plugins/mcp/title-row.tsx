@@ -1,6 +1,6 @@
 import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import { Tally } from '../../parts/tally.tsx';
 import type { ServerList } from './server-list.ts';
 import { tallyItems } from './tally-items.ts';
@@ -17,6 +17,6 @@ export function ServerNumbers(props: { readonly list: ServerList }): JSX.Element
 
 // The right side of the folded title row.
 export function ServerTally(props: { readonly list: ServerList }): JSX.Element {
-  const parts = useParts();
-  return <Tally items={tallyItems(props.list.shown, parts.theme)} />;
+  const theme = useTheme();
+  return <Tally items={tallyItems(props.list.shown, theme)} />;
 }
