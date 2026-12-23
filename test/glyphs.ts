@@ -1,4 +1,4 @@
-// The Nerd Font glyphs that the Sidebar plugins draw. The tests do not take them from `src/`, so an incorrect glyph fails a test.
+// The Nerd Font glyphs that the Sidebar draws. The tests do not take them from `src/`, so an incorrect glyph fails a test.
 
 // The sources of the skills.
 export const USER = '\u{F0013}';
@@ -27,3 +27,6 @@ export const FAILED = '\u{F0159}';
 export const STILL = '\u{F0AA3}';
 export const FIRST = '\u{F0A9E}';
 export const SECOND = '\u{F0A9F}';
+
+// The gear in the versions footer.
+export const GEAR = '\u{F013}';

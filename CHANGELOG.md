@@ -74,6 +74,7 @@
 - Add the settings view, a dialog that changes `sidebar` and `sidebarMode` while opencode runs. It marks each changed setting, and `r` resets the selected setting ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 - Add the slash command `/status-sidebar`, the palette entry `Status sidebar settings`, and the key `<leader>k`, which open the settings view ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 - Add the option `settingsKey` in `cli.json`, which changes the key of the settings view. `false` sets the key to off, and an incorrect key gives a warning toast ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
+- Add a gear at the right edge of the last row of the versions footer. A left click on the gear opens the settings view. The versions footer uses 1 row only when the 2 versions and the gear fit ([#175](https://github.com/a1exk-dev/opencode-status-sidebar/pull/175)) (Aliaksandr Katkou)
 
 ### Removed
 

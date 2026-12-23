@@ -1,6 +1,8 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { For } from 'solid-js';
+import { createMemo, createSignal, For, Show } from 'solid-js';
+import { useReleaseClick } from '../parts/release-click.ts';
+import type { SidebarTheme } from '../theme.ts';
 import { createWidth } from '../width.ts';
 
 export type Versions = {
@@ -12,24 +14,32 @@ export type Versions = {
 type FooterTone = 'base' | 'muted' | 'faint';
 
 // The members of the opencode theme that the versions footer reads.
-export type FooterTheme = { readonly text: Readonly<Record<FooterTone, RGBA>> };
+type FooterTheme = Pick<SidebarTheme, 'hue'> & {
+  readonly text: Readonly<Record<FooterTone, RGBA>>;
+};
 
 type FooterSegment = { readonly text: string; readonly tone: FooterTone };
 
-export type FooterLine = ReadonlyArray<FooterSegment>;
+type FooterLine = ReadonlyArray<FooterSegment>;
 
 // The Plugin has only one Theme. This Theme takes each color from the current opencode theme.
 const THEME_NAME = 'inherit';
+
+// The sign needs a Nerd Font.
+const GEAR = '\u{F013}';
+
+// The minimum space between the versions and the gear.
+const GEAR_GAP = 1;
 
 const SEPARATOR: FooterSegment = { text: ' │ ', tone: 'faint' };
 
 const lineWidth = (line: FooterLine): number =>
   line.reduce((sum, segment) => sum + segment.text.length, 0);
 
-// 1 row when the row fits the width, else 1 row for each version. The Theme name stays with the
+// 1 row when the row and the gear fit the width, else 1 row for each version. The Theme name stays with the
 // opencode-status-sidebar version. The label is `status-sidebar`, because the full name does not fit the 38 columns
 // of the opencode sidebar footer.
-export function versionLines(versions: Versions, width: number): Array<FooterLine> {
+function versionLines(versions: Versions, width: number): Array<FooterLine> {
   const opencode: FooterLine = [
     { text: 'opencode: ', tone: 'muted' },
     { text: versions.opencode, tone: 'base' },
@@ -39,27 +49,69 @@ export function versionLines(versions: Versions, width: number): Array<FooterLin
     { text: `${versions.statusSidebar}, ${THEME_NAME}`, tone: 'base' },
   ];
   const row: FooterLine = [...opencode, SEPARATOR, ...statusSidebar];
-  return lineWidth(row) <= width ? [row] : [opencode, statusSidebar];
+  return lineWidth(row) + GEAR_GAP + GEAR.length <= width ? [row] : [opencode, statusSidebar];
+}
+
+// A click on the gear opens the settings view.
+function Gear(props: { readonly theme: FooterTheme; readonly onClick: () => void }): JSX.Element {
+  const [hover, setHover] = createSignal(false);
+  const click = useReleaseClick(() => {
+    props.onClick();
+  });
+  return (
+    <box
+      flexShrink={0}
+      marginLeft={GEAR_GAP}
+      {...click}
+      onMouseOver={() => {
+        setHover(true);
+      }}
+      onMouseOut={() => {
+        click.onMouseOut();
+        setHover(false);
+      }}
+    >
+      <text
+        wrapMode="none"
+        selectable={false}
+        fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}
+      >
+        {GEAR}
+      </text>
+    </box>
+  );
 }
 
 // The footer reads each color from `theme` when it draws, so a change of the opencode theme changes the colors.
 export function VersionsFooter(props: {
   readonly versions: Versions;
   readonly theme: FooterTheme;
+  readonly onOpenSettings: () => void;
 }): JSX.Element {
   const measured = createWidth(Number.POSITIVE_INFINITY);
+  const lines = createMemo(() => versionLines(props.versions, measured.width()));
   return (
     <box width="100%" onSizeChange={measured.onSizeChange}>
-      <For each={versionLines(props.versions, measured.width())}>
-        {(line): JSX.Element => (
-          <box flexDirection="row">
-            <For each={line}>
-              {(segment): JSX.Element => (
-                <text wrapMode="none" fg={props.theme.text[segment.tone]}>
-                  {segment.text}
-                </text>
-              )}
-            </For>
+      <For each={lines()}>
+        {(line, index): JSX.Element => (
+          <box flexDirection="row" width="100%">
+            <box flexDirection="row" flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+              <For each={line}>
+                {(segment): JSX.Element => (
+                  <text flexShrink={0} wrapMode="none" fg={props.theme.text[segment.tone]}>
+                    {segment.text}
+                  </text>
+                )}
+              </For>
+            </box>
+            <Show when={index() === lines().length - 1}>
+              <Gear
+                theme={props.theme}
+                onClick={() => {
+                  props.onOpenSettings();
+                }}
+              />
+            </Show>
           </box>
         )}
       </For>
