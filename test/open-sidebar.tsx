@@ -58,21 +58,28 @@ export type Screen = {
 };
 
 type OpenOptions = {
+  // The slot to draw. The default is `sidebar.content`.
+  readonly slot?: 'sidebar.content' | 'sidebar.footer';
   readonly sessionID?: () => string;
   readonly width?: number;
   // The size of the terminal. The default has the width of the Sidebar.
   readonly terminal?: { readonly width: number; readonly height: number };
 };
 
-// Starts the Plugin and draws its claim on `sidebar.content` for the session. With `sidebar: false`, there is no claim to draw.
+// Starts the Plugin and draws its claim on `slot` for the session. With `sidebar: false`, there is no claim to draw.
 export async function openSidebar(
   { host, claims, draws, dialogs }: ReturnType<typeof fakeHost>,
   git: Parameters<typeof start>[2],
-  { sessionID = () => 'ses_1', width = 30, terminal = { width, height: 80 } }: OpenOptions = {},
+  {
+    slot = 'sidebar.content',
+    sessionID = () => 'ses_1',
+    width = 30,
+    terminal = { width, height: 80 },
+  }: OpenOptions = {},
 ): Promise<Screen> {
   const release = start(host, Pass, git);
   const [shown, setShown] = createSignal(true);
-  const content = claims.length === 0 ? undefined : findClaim(claims, 'sidebar.content');
+  const content = claims.length === 0 ? undefined : findClaim(claims, slot);
   const input = {
     get sessionID(): string {
       return sessionID();

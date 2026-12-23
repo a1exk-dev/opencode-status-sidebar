@@ -101,7 +101,7 @@ describe('the Plugin entry', () => {
       width: 60,
       height: 2,
     });
-    expect(frame.split('\n')[0]?.trimEnd()).toBe(
+    expect(frame.split('\n')[0]).toContain(
       `opencode: 2.5.1 │ status-sidebar: ${pkg.version}, inherit`,
     );
   });

@@ -9,7 +9,7 @@ The plugin is not released yet. The [milestones](https://github.com/a1exk-dev/op
 ## Requirements
 
 - opencode 2.5.1 or newer
-- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The icons of the subagents and of the shells also look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect. The eye in the settings view also looks incorrect.
+- A [Nerd Font](https://www.nerdfonts.com/) in the terminal. Without a Nerd Font, the icons of the Header and the source icons of `Skills` look incorrect. The icons of the subagents and of the shells also look incorrect. The gear that opens the settings view and the eye in the settings view also look incorrect. The state marks of the Sidebar plugins and of the MCP servers also look incorrect.
 
 ## Install
 
@@ -138,13 +138,14 @@ An incorrect option in `cli.json` gives a warning toast when the Plugin starts, 
 
 The settings view is a dialog in which you change the settings while opencode runs. It shows [the settings on 3 levels](#the-levels-of-the-settings-view). Each change applies at once, and the Plugin saves it at once. You see the change in the Sidebar behind the dialog.
 
-You can open the settings view in 3 ways:
+You can open the settings view in 4 ways:
 
 - Type `/status-sidebar` in the prompt.
 - Select `Status sidebar settings` in the command palette.
 - Press `<leader>k`. With the default leader key of opencode, this is `ctrl+x` and then `k`.
+- Click the gear at the right edge of the versions footer, at the bottom of the Sidebar.
 
-The 3 ways also work on the home screen and with `sidebar: false`. In the session of a subagent, only the key works, because opencode does not show the prompt and the command palette there.
+The first 3 ways also work on the home screen and with `sidebar: false`. The gear shows only with the Sidebar. In the session of a subagent, only the key works, because opencode does not show the prompt, the command palette, and the Sidebar there.
 
 #### The levels of the settings view
 
