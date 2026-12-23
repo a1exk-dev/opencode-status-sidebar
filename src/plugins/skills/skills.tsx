@@ -1,12 +1,12 @@
 import type { JSX } from '@opentui/solid';
 import { createMemo, createSignal, Show } from 'solid-js';
 import { ClosedList } from '../../parts/closed-list.tsx';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import { LongList } from '../../parts/long-list.tsx';
 import { Tally } from '../../parts/tally.tsx';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
-import { rowCount, rowLimitSetting } from '../../settings/row-limit.ts';
+import { rowLimitSetting } from '../../settings/row-limit.ts';
 import { createCountedList } from '../counted-sessions.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { DescribedSkill } from './described-skill.tsx';
@@ -34,11 +34,7 @@ export const skillsPlugin: SidebarPlugin<
         return (
           // Each session gets its own body, so its lists and its description start closed.
           <Show when={session.sessionID()} keyed>
-            <Body
-              used={list().used}
-              available={list().available}
-              rowLimit={rowCount(settings.rowLimit())}
-            />
+            <Body used={list().used} available={list().available} rowLimit={settings.rowLimit()} />
           </Show>
         );
       },
@@ -61,17 +57,17 @@ export const skillsPlugin: SidebarPlugin<
 function Body(
   props: Pick<SkillList, 'used' | 'available'> & {
     // The number of used skills that the closed list shows.
-    readonly rowLimit: number;
+    readonly rowLimit: RowLimit;
   },
 ): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   // The skill with the open description. Only 1 description is open, also with the 2 lists.
   const [openID, setOpenID] = createSignal<string>();
-  const described = (skill: ListedSkill, row: () => JSX.Element): JSX.Element => (
+  const described = (skill: () => ListedSkill, row: () => JSX.Element): JSX.Element => (
     <DescribedSkill
-      description={skill.description}
-      open={openID() === skill.id}
-      onToggle={() => setOpenID(openID() === skill.id ? undefined : skill.id)}
+      description={skill().description}
+      open={openID() === skill().id}
+      onToggle={() => setOpenID(openID() === skill().id ? undefined : skill().id)}
     >
       {row()}
     </DescribedSkill>
@@ -79,19 +75,22 @@ function Body(
   return (
     <>
       {props.used.length > 0 ? (
-        <LongList each={props.used} limit={props.rowLimit}>
-          {(skill): JSX.Element => described(skill, (): JSX.Element => <SkillRow skill={skill} />)}
+        <LongList each={props.used} idOf={({ id }) => id} limit={props.rowLimit}>
+          {(skill): JSX.Element =>
+            described(skill, (): JSX.Element => <SkillRow skill={skill()} />)
+          }
         </LongList>
       ) : (
-        <text fg={parts.theme.text.muted}>no skills used yet</text>
+        <text fg={theme.text.muted}>no skills used yet</text>
       )}
       <ClosedList
         text={`${props.available.length} more available`}
         each={props.available}
-        limit={Number.POSITIVE_INFINITY}
+        idOf={({ id }) => id}
+        limit="all"
       >
         {(skill): JSX.Element =>
-          described(skill, (): JSX.Element => <AvailableSkillRow skill={skill} />)
+          described(skill, (): JSX.Element => <AvailableSkillRow skill={skill()} />)
         }
       </ClosedList>
     </>
@@ -100,7 +99,7 @@ function Body(
 
 // The right side of the folded title row.
 function Summary(props: { readonly used: ReadonlyArray<ShownSkill> }): JSX.Element {
-  const parts = useParts();
-  const tally = createMemo(() => tallyItems(props.used, parts.theme));
+  const theme = useTheme();
+  const tally = createMemo(() => tallyItems(props.used, theme));
   return <Tally items={tally().items} short={tally().short} />;
 }

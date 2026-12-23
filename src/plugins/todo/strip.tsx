@@ -1,6 +1,6 @@
 import type { JSX } from '@opentui/solid';
 import { createMemo } from 'solid-js';
-import { useParts } from '../../parts/context.ts';
+import { useTheme } from '../../parts/context.ts';
 import type { Label } from '../../parts/label.ts';
 import { Labels } from '../../parts/labels.tsx';
 import type { Glyph } from '../../parts/mark.tsx';
@@ -18,12 +18,12 @@ const LINES: Readonly<Record<Status, (theme: SidebarTheme) => Glyph>> = {
 
 // The progress of the todo list in 1 row of the full width.
 export function Strip(props: { readonly statuses: ReadonlyArray<Status> }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const measured = createWidth(0);
   const strip = createMemo(() => stripParts(props.statuses, measured.width()));
   const labels = (): ReadonlyArray<Label> =>
     strip().parts.map(({ status, columns }) => {
-      const { glyph, color } = LINES[status](parts.theme);
+      const { glyph, color } = LINES[status](theme);
       return { text: glyph.repeat(columns), color };
     });
   return (

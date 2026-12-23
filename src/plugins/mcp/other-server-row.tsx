@@ -1,6 +1,6 @@
 import type { JSX } from '@opentui/solid';
-import { useParts } from '../../parts/context.ts';
-import type { Label } from '../../parts/label.ts';
+import { useTheme } from '../../parts/context.ts';
+import type { LabelText } from '../../parts/label.ts';
 import { ListRow } from '../../parts/list-row.tsx';
 import type { SidebarTheme } from '../../theme.ts';
 import type { OtherServer } from './server-list.ts';
@@ -10,34 +10,29 @@ import { STATE_TEXTS, stateMark } from './server-states.ts';
 function lastPartOf(
   { state, toolCount }: OtherServer,
   { text }: SidebarTheme,
-): ReadonlyArray<Label> {
+): ReadonlyArray<LabelText> {
   if (state === 'disabled') {
     return [{ text: STATE_TEXTS.disabled, color: text.faint }];
   }
-  return toolCount === undefined
-    ? []
-    : [{ text: toolCount === 1 ? '1 tool' : `${toolCount} tools`, color: text.muted }];
+  return toolCount === undefined ? [] : [toolCount === 1 ? '1 tool' : `${toolCount} tools`];
 }
 
 // The parts at the right, for example `project · 23 tools`. `·` shows only between 2 parts.
-function detailsOf(server: OtherServer, theme: SidebarTheme): ReadonlyArray<Label> {
+function detailsOf(server: OtherServer, theme: SidebarTheme): ReadonlyArray<LabelText> {
   const { source } = server;
-  const { text } = theme;
   const last = lastPartOf(server, theme);
-  return source === undefined
-    ? last
-    : [{ text: last.length > 0 ? `${source} ·` : source, color: text.muted }, ...last];
+  return source === undefined ? last : [last.length > 0 ? `${source} ·` : source, ...last];
 }
 
 // A server in the list below `not used`: the mark of its state, its name in the muted color, the source of its config, and
 // its tool count.
 export function OtherServerRow(props: { readonly server: OtherServer }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   return (
     <ListRow
-      mark={stateMark(props.server.state, parts.theme)}
-      name={{ text: props.server.name, color: parts.theme.text.muted }}
-      detail={detailsOf(props.server, parts.theme)}
+      mark={stateMark(props.server.state, theme)}
+      name={{ text: props.server.name, color: theme.text.muted }}
+      detail={detailsOf(props.server, theme)}
       detailGap=" "
     />
   );

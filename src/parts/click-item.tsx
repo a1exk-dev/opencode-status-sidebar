@@ -1,32 +1,22 @@
 import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
-import { useParts } from './context.ts';
+import { useTheme } from './context.ts';
 import { useHoverClick } from './hover-click.ts';
-import { useToggleClick } from './toggle-click.ts';
 
-// An item that opens something with a left click. `children` gets a function for the color of the name. It gives the accent color while
-// the pointer is on the item, and else the color `base`. An item that opens a dialog must use `release`: opencode closes a dialog when the button goes up outside its box.
+// An item that opens something with a left click. The action runs when the button goes up, because opencode closes a dialog when
+// the button goes up outside its box. `children` gets a function for the color of the name. It gives the accent color while the
+// pointer is on the item, and else the color `base`. The default of `base` is the base color of the theme.
 export function ClickItem(props: {
   readonly onClick: () => void;
-  // The default is `press`.
-  readonly opensOn?: 'press' | 'release';
-  readonly children: (nameColor: (base: RGBA) => RGBA) => JSX.Element;
+  readonly children: (nameColor: (base?: RGBA) => RGBA) => JSX.Element;
 }): JSX.Element {
-  const parts = useParts();
-  const run = (): void => {
+  const theme = useTheme();
+  const { hover, handlers } = useHoverClick(() => {
     props.onClick();
-  };
-  const press = useToggleClick(run);
-  const { hover, handlers } = useHoverClick(run);
+  });
   return (
-    <box
-      width="100%"
-      {...handlers}
-      onMouseDown={(event) => {
-        (props.opensOn === 'release' ? handlers.onMouseDown : press)(event);
-      }}
-    >
-      {props.children((base) => (hover() ? parts.theme.hue.accent[500] : base))}
+    <box width="100%" {...handlers}>
+      {props.children((base = theme.text.base) => (hover() ? theme.hue.accent[500] : base))}
     </box>
   );
 }

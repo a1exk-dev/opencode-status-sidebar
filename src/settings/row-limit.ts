@@ -13,7 +13,3 @@ export const rowLimitSetting = (): Setting<RowLimit> => ({
   default: 4,
   expected: `a whole number from 1 to ${MAX}, or "all"`,
 });
-
-// Gives the row limit as the `limit` of a long list.
-export const rowCount = (limit: RowLimit): number =>
-  limit === 'all' ? Number.POSITIVE_INFINITY : limit;

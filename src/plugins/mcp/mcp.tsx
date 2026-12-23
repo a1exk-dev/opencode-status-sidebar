@@ -2,7 +2,7 @@ import type { JSX } from '@opentui/solid';
 import { Show } from 'solid-js';
 import type { SessionData } from '../../session-data.ts';
 import type { RowLimit } from '../../settings/row-limit.ts';
-import { rowCount, rowLimitSetting } from '../../settings/row-limit.ts';
+import { rowLimitSetting } from '../../settings/row-limit.ts';
 import { createCountedList } from '../counted-sessions.ts';
 import type { SidebarPlugin } from '../plugin.ts';
 import { Body } from './body.tsx';
@@ -31,7 +31,7 @@ export const mcpPlugin: SidebarPlugin<
           <Show when={session.sessionID()} keyed>
             <Body
               list={list()}
-              rowLimit={rowCount(settings.rowLimit())}
+              rowLimit={settings.rowLimit()}
               onOpenOthers={session.askToolCounts}
             />
           </Show>

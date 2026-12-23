@@ -4,14 +4,14 @@ import { Show } from 'solid-js';
 import { durationText } from '../../duration.ts';
 import { ClickItem } from '../../parts/click-item.tsx';
 import { ClosedList } from '../../parts/closed-list.tsx';
-import { useParts } from '../../parts/context.ts';
-import type { Label } from '../../parts/label.ts';
+import { useTheme } from '../../parts/context.ts';
+import type { LabelText } from '../../parts/label.ts';
 import { ListRow } from '../../parts/list-row.tsx';
 import type { State } from '../../parts/mark.tsx';
 import { MARK_COLUMNS } from '../../parts/mark.tsx';
+import type { RowLimit } from '../../settings/row-limit.ts';
 import type { SubagentEnd } from '../../subagents.ts';
 import { agentNameText } from './agent-name.ts';
-import { keyedRows } from './keyed-rows.tsx';
 import type { EndedSubagent } from './work-list.ts';
 import { failedCount } from './work-list.ts';
 
@@ -25,33 +25,34 @@ const MARKS: Readonly<Record<SubagentEnd['outcome'], State>> = {
 export function EndedList(props: {
   readonly each: ReadonlyArray<EndedSubagent>;
   // The number of subagents that the open list shows before `↓ more`.
-  readonly limit: number;
+  readonly limit: RowLimit;
   readonly onOpenSession: (sessionID: string) => void;
 }): JSX.Element {
-  const parts = useParts();
-  const text = (): ReadonlyArray<Label> => {
-    const { muted, feedback } = parts.theme.text;
+  const theme = useTheme();
+  const text = (): ReadonlyArray<LabelText> => {
     const failed = failedCount(props.each);
     return [
-      { text: `${props.each.length} ended`, color: muted },
-      ...(failed === 0 ? [] : [{ text: ` · ${failed} failed`, color: feedback.error.base }]),
+      `${props.each.length} ended`,
+      ...(failed === 0
+        ? []
+        : [{ text: ` · ${failed} failed`, color: theme.text.feedback.error.base }]),
     ];
   };
-  const rows = keyedRows(
-    () => props.each,
-    ({ sessionID }) => sessionID,
-    (subagent): JSX.Element => (
-      <EndedRow
-        subagent={subagent()}
-        onOpen={() => {
-          props.onOpenSession(subagent().sessionID);
-        }}
-      />
-    ),
-  );
   return (
-    <ClosedList text={text()} each={rows.ids()} limit={props.limit}>
-      {rows.row}
+    <ClosedList
+      text={text()}
+      each={props.each}
+      idOf={({ sessionID }) => sessionID}
+      limit={props.limit}
+    >
+      {(subagent): JSX.Element => (
+        <EndedRow
+          subagent={subagent()}
+          onOpen={() => {
+            props.onOpenSession(subagent().sessionID);
+          }}
+        />
+      )}
     </ClosedList>
   );
 }
@@ -62,7 +63,7 @@ function EndedRow(props: {
   readonly subagent: EndedSubagent;
   readonly onOpen: () => void;
 }): JSX.Element {
-  const parts = useParts();
+  const theme = useTheme();
   const renderer = useRenderer();
   const detail = (): string => {
     const { duration } = props.subagent.end;
@@ -81,15 +82,15 @@ function EndedRow(props: {
             mark={MARKS[props.subagent.end.outcome]}
             name={{
               text: props.subagent.name,
-              color: nameColor(parts.theme.text.muted),
+              color: nameColor(theme.text.muted),
             }}
-            detail={{ text: detail(), color: parts.theme.text.muted }}
+            detail={detail()}
           />
           <Show when={props.subagent.end.reason}>
             {(reason: () => string): JSX.Element => (
               <ListRow
-                lead={{ text: ' '.repeat(MARK_COLUMNS), color: parts.theme.text.muted }}
-                name={{ text: reason(), color: parts.theme.text.feedback.error.base }}
+                lead={' '.repeat(MARK_COLUMNS)}
+                name={{ text: reason(), color: theme.text.feedback.error.base }}
               />
             )}
           </Show>
