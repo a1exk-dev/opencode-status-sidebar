@@ -44,7 +44,9 @@ const sequenceRow = (edit: PluginsEditor, open: OpenLevel): Row => {
 
 // The user cannot undo this reset, so the first `enter` only asks.
 const resetAllRow = ({ changedCount, reset }: SettingsEditor['all']): Row => {
-  const [isAsking, setIsAsking] = createSignal(false);
+  const [hasAsked, setHasAsked] = createSignal(false);
+  // The end of the write also ends the question, because `enter` can ask again before the end of the write.
+  const isAsking = (): boolean => hasAsked() && changedCount() > 0;
   return {
     id: 'resetAll',
     label: 'Reset all',
@@ -56,14 +58,14 @@ const resetAllRow = ({ changedCount, reset }: SettingsEditor['all']): Row => {
     enter: () => {
       if (isAsking()) {
         reset();
-        setIsAsking(false);
+        setHasAsked(false);
       } else if (changedCount() > 0) {
-        setIsAsking(true);
+        setHasAsked(true);
       }
     },
     cancel: () => {
       const wasAsking = isAsking();
-      setIsAsking(false);
+      setHasAsked(false);
       return wasAsking;
     },
   };

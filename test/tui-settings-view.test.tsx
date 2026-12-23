@@ -244,6 +244,16 @@ describe('Reset all', () => {
     expect(placements(screen)).toEqual(['replace', 'replace']);
   });
 
+  test('does not ask again with an enter before the end of the write', async () => {
+    const screen = await openedAtReset();
+    await screen.press('return');
+    screen.fake.dialogs.press('return');
+    await screen.press('return');
+    expect(await rowOf(screen, 'Reset all')).toBe('› Reset all 0 changed');
+    await screen.press('escape');
+    expect(await screen.dialog.frame()).toBeUndefined();
+  });
+
   test('2 clicks do the same as 2 enters', async () => {
     const screen = await openedAtReset();
     await screen.clickOn('Reset all');
