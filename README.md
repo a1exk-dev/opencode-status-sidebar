@@ -169,7 +169,7 @@ The first 3 ways also work on the home screen and with `sidebar: false`. The gea
 | `r`              | Resets the selected setting. On `Sequence`, it resets the sequence. On a Sidebar plugin, it resets only on and off. |
 | `esc`            | Goes 1 level back with the previous row selected. At the top level, it closes the settings view.                    |
 
-The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value. A click on the eye turns the Sidebar plugin on or off. A click on `▲` or `▼` moves the Sidebar plugin up or down. A click on `esc` in the title row closes the settings view at each level. The bottom of the settings view shows the keys of the current level.
+The pointer selects a row. A click on a row does the same as `enter`. A click on `‹` or `›` gives the previous or next value. A click on the eye turns the Sidebar plugin on or off. A click on `▲` or `▼` moves the Sidebar plugin 1 step. The pointer then selects the row that is now below it. To move a Sidebar plugin more than 1 step, press `k` or `j`. A click on `esc` in the title row closes the settings view at each level. When the rows do not fit on the screen, the mouse wheel scrolls the list. The selection then stays on a visible row. The bottom of the settings view shows the keys of the current level.
 
 #### Reset the settings
 
@@ -185,9 +185,10 @@ In the level `Plugins`, a Sidebar plugin has the mark when 1 or more of its sett
 
 `Reset all` at the top level shows the number of the saved settings, for example `3 changed`. This number also contains the settings of a newer version of the Plugin, which have no row.
 
+1. Select `Reset all` and press `enter`. The row shows a question, for example `enter: reset 3, esc: cancel`.
+
 CAUTION: Examine the number before you press `enter` for the second time. `Reset all` deletes all saved settings, and you cannot undo it.
 
-1. Select `Reset all` and press `enter`. The row shows a question, for example `enter: reset 3, esc: cancel`.
 2. Press `enter` again to delete the saved settings. To cancel, press `esc` or select a different row.
 
 `Reset all` does not change `cli.json` or the saved fold state. With no saved setting, `enter` does nothing.
@@ -196,7 +197,7 @@ CAUTION: Examine the number before you press `enter` for the second time. `Reset
 
 The same key closes an open settings view. When a different dialog is open, the key does nothing.
 
-The option `settingsKey` in `cli.json` changes the key. The settings view does not show this option. A correct key starts with `<leader>`, or it has `ctrl`, `alt`, or `super`. For each other value, for example `k` or `shift+k`, the Plugin shows a warning toast and uses `<leader>k`. The value `false` sets the key to off. This example changes the key:
+The option `settingsKey` in `cli.json` changes the key. The settings view does not show this option. A correct key starts with `<leader>`, or it has `ctrl`, `alt`, or `super`. For each other value, for example `k` or `shift+k`, the Plugin shows a warning toast and uses `<leader>k`. To set 2 or more keys, put a comma between them, for example `ctrl+g,<leader>j`. The value `false` sets the key to off. This example changes the key:
 
 ```json
 {
