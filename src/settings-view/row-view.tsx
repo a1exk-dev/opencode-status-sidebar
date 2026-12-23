@@ -93,9 +93,10 @@ export function RowView(props: {
       </box>
       <Show when={props.selected && props.row.move}>
         {(move: () => NonNullable<Row['move']>): JSX.Element => (
-          <box flexDirection="row" flexShrink={0} paddingRight={1}>
+          <box flexDirection="row" flexShrink={0}>
             <ClickCell text="▲ " color={accent()} onClick={() => move()(-1)} />
             <ClickCell text="▼ " color={accent()} onClick={() => move()(1)} />
+            <ClickCell text=" " color={accent()} onClick={enter} />
           </box>
         )}
       </Show>

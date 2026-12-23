@@ -245,6 +245,12 @@ describe('a move in the level Plugins', () => {
     expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins');
   });
 
+  test('a click on the space after ▼ does the same as enter', async () => {
+    const screen = await opened([...PLUGINS, 'down']);
+    await screen.clickOn('Speed', ' last ›');
+    expect(await titleOf(screen)).toBe('Status sidebar settings › Plugins › Speed');
+  });
+
   test('keeps the moved row visible on a screen with 18 rows', async () => {
     const screen = await opened(PLUGINS, {}, { width: 50, height: 18 });
     for (const key of ['j', 'j', 'j', 'j', 'j', 'k', 'k', 'k', 'k', 'k']) {
