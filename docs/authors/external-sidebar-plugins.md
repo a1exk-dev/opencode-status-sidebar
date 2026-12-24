@@ -6,6 +6,8 @@ This guide is the reference for the author of an External Sidebar plugin. An Ext
 
 A user finds the [installation](../users/installation.md#external-sidebar-plugins) and the [options](../users/settings.md#options-and-sequence-of-an-external-sidebar-plugin) in the user pages.
 
+To start a new Plugin, use the [template repo](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). Its README gives the steps from the template to a release.
+
 ## Requirements
 
 - **opencode:** the minimum version is 2.5.1. The register function does not examine the version of opencode, so tell your users the minimum version.
