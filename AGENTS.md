@@ -17,7 +17,7 @@ The five default triage roles, each label named as its role (`needs-triage`, `ne
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Before you explore the code or close a decision ticket, read `docs/agents/domain.md`.
 
 ## Before you write text that a human reads
 

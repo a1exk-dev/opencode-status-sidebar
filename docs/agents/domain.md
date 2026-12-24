@@ -49,3 +49,7 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+
+## Before you close a decision ticket
+
+Do the ADR test in `.agents/skills/domain-modeling/SKILL.md`. If the decision passes the test, offer the Operator an ADR. In the resolution comment, write `ADR: <path>` or `ADR: none, <the condition that fails>`, so that a skipped test is visible.
