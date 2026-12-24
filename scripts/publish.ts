@@ -5,18 +5,21 @@ import packageJson from '../package.json' with { type: 'json' };
 import { runJob } from './job.ts';
 import { readNpmState } from './npm-state.ts';
 import { planPublish } from './publish-plan.ts';
+import { publishVersion } from './publish-version.ts';
 import { readEnv } from './read-env.ts';
-import { waitForVersion } from './wait-for-version.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const PUBLISH_TIMEOUT_MS = 300_000;
-const WAIT_TIMEOUT_MS = 600_000;
+const SUCCESS_TIMEOUT_MS = 600_000;
+// npm can take some minutes to show a version that it accepted.
+const ERROR_TIMEOUT_MS = 180_000;
 const RETRY_MS = 10_000;
 
 const { name } = packageJson;
 
 async function readState(version: string) {
-  const url = `https://registry.npmjs.org/${name.replace('/', '%2f')}`;
+  // npm caches its answer for 5 minutes for each URL. The query makes each URL new.
+  const url = `https://registry.npmjs.org/${name.replace('/', '%2f')}?time=${Date.now()}`;
   try {
     const response = await fetch(url, {
       // The short form that `npm install` reads.
@@ -31,6 +34,19 @@ async function readState(version: string) {
   }
 }
 
+function runNpmPublish(target: string): void {
+  try {
+    // The log shows the output of npm at once, also the npm error.
+    execFileSync('npm', ['publish'], { stdio: 'inherit', timeout: PUBLISH_TIMEOUT_MS });
+  } catch (error) {
+    process.stdout.write(
+      `npm publish failed. The job waits up to ${ERROR_TIMEOUT_MS / 1000} seconds, because npm can already have ${target}.\n`,
+    );
+    throw error;
+  }
+  process.stdout.write(`Published ${target}. The job waits until npm shows this version.\n`);
+}
+
 async function publish(): Promise<void> {
   const version = readEnv('VERSION');
   const target = `${name}@${version}`;
@@ -39,12 +55,12 @@ async function publish(): Promise<void> {
     process.stdout.write(`npm already has ${target}. The job publishes nothing.\n`);
     return;
   }
-  execFileSync('npm', ['publish'], { stdio: 'inherit', timeout: PUBLISH_TIMEOUT_MS });
-  process.stdout.write(`Published ${target}. The job waits until npm shows this version.\n`);
-  await waitForVersion({
+  await publishVersion({
     target,
+    publish: () => runNpmPublish(target),
     readState: () => readState(version),
-    timeoutMs: WAIT_TIMEOUT_MS,
+    successTimeoutMs: SUCCESS_TIMEOUT_MS,
+    errorTimeoutMs: ERROR_TIMEOUT_MS,
     retryMs: RETRY_MS,
   });
   process.stdout.write(`npm shows ${target}.\n`);

@@ -9,7 +9,7 @@ export interface WaitOptions {
   retryMs: number;
 }
 
-// The publish is complete at this point, so an npm error does not end the wait before the time limit.
+// npm can already have the version, so an npm error does not end the wait before the time limit.
 export async function waitForVersion({
   target,
   readState,
