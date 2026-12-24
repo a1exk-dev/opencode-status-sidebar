@@ -96,7 +96,7 @@ The `ci` workflow runs the checks. Each push to a branch starts one run of the c
 | A pull request from a fork, not a draft                                       | Runs                                                            | Runs                                   |
 | A draft pull request                                                          | Does not run                                                    | Does not run                           |
 
-- `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`.
+- `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, `check:versions`, and `build`. `bun run check` does not build.
 - `image` builds the image and runs `docker compose run --rm dev`.
 - In the push run, the `pr` job finds an open pull request that is not a draft for the branch. `image` runs only when the `pr` job finds one, or on `main`.
 - A job that does not run never reports the name `check` or `image`. GitHub counts a skipped job as a passed check. Thus a skipped job shows the name `check (skipped)`, `image (skipped)`, or the expression of its name.
@@ -111,9 +111,45 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 
 | Workflow        | When it runs                                                              | What it does                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | The `source-branch` job passes only `release/X.Y.Z` and `hotfix/<name>` from this repo.                                                           |
+| `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | Passes only `release/X.Y.Z` and `hotfix/<name>` from this repo, with a correct version. See [Version check](#version-check).                      |
 | `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
 | `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
+| `release`       | A pull request into `main` merges                                         | Makes the tag and the GitHub Release. See [Release workflow](#release-workflow).                                                                  |
+
+### Version check
+
+The `source-branch` job finds the correct version from the branch name and the last `vX.Y.Z` tag. The job compares versions as numbers, so `0.10.0` is higher than `0.9.0`. The job ignores tags of a different form.
+
+| Branch          | Correct version                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `release/X.Y.Z` | `X.Y.Z`, which must be higher than the last tag. With no tag, each version is correct.     |
+| `hotfix/<name>` | The last tag plus 1 patch, for example `1.2.4` after `v1.2.3`. With no tag, the job fails. |
+
+These 2 values must agree with the correct version:
+
+- `version` in `package.json`.
+- The heading of the top entry in `CHANGELOG.md`, in the form `## [X.Y.Z] - YYYY-MM-DD`. An `Unreleased` section at the top fails the job.
+
+Each error names the expected value and the actual value. `scripts/release-check.ts` makes the comparison, and `scripts/changelog.ts` reads the top entry.
+
+### Release workflow
+
+`.github/workflows/release.yml` starts when a pull request into `main` merges. When a person closes the pull request without a merge, its job does not run. The workflow does not run the checks of the pull request again.
+
+The job `release` runs `scripts/release.ts`, which does these steps:
+
+1. It does the [version check](#version-check) again, with the same functions as `source-branch`. An error stops the job before it makes a tag.
+2. It makes the tag `vX.Y.Z` on the merge commit.
+3. It makes the GitHub Release `vX.Y.Z`. The text is the changelog entry without its heading and without the link definitions.
+4. It writes the version to the job output `version`, for later jobs.
+
+The job has only the permission `contents: write`.
+
+After a temporary failure, for example a network error, select "Re-run failed jobs". The second run makes only the part that is absent, and `scripts/release-parts.ts` finds that part. The version check ignores the tag of this release when that tag is on the merge commit.
+
+A second run fails when a newer version already has a tag, because the version of the release must be higher than the last tag. Thus correct a failed job `release` before you merge the next release.
+
+No test runs the workflow. The tests examine only the functions that make the decisions.
 
 ## Layout
 
@@ -267,7 +303,7 @@ The imports in the `.d.ts` files end with `.ts` or `.tsx`. TypeScript finds the 
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
-CI does not build. The release job that the release milestone (M7) adds will build before `npm publish`, because the opencode installer runs no scripts.
+The job `check` in [CI](#ci) runs `bun run build` on each push, and it fails when the build fails. CI does not keep the `dist/` that it builds. The release job that the release milestone (M7) adds will build again before `npm publish`, because the opencode installer runs no scripts.
 
 ### Local Plugin file
 
