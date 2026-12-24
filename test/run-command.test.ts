@@ -1,8 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { runCommand, stopCommands } from '../scripts/run-command.ts';
+
+// The container of this repo has no `ps`. Without `ps`, a command ends, but the processes below it continue.
+const withPs = test.skipIf(spawnSync('ps', ['-A']).error !== undefined);
 
 let folder = '';
 
@@ -48,15 +52,18 @@ test('names the step and the cause when a command fails', async () => {
   await expect(run).rejects.toThrow(/^The step failed: [\s\S]*cause/);
 });
 
-test('ends a command that ignores SIGTERM at the time limit, with the processes below it', async () => {
-  await expect(runStubborn(500)).rejects.toThrow(
-    'The step failed: sh gave no result in 0.5 seconds.',
-  );
-  expect(childPid()).not.toBe('');
-  await expect.poll(childRuns).toBe(false);
-});
+withPs(
+  'ends a command that ignores SIGTERM at the time limit, with the processes below it',
+  async () => {
+    await expect(runStubborn(500)).rejects.toThrow(
+      'The step failed: sh gave no result in 0.5 seconds.',
+    );
+    expect(childPid()).not.toBe('');
+    await expect.poll(childRuns).toBe(false);
+  },
+);
 
-test('stops each command that runs, with the processes below it', async () => {
+withPs('stops each command that runs, with the processes below it', async () => {
   const failure = expect(runStubborn(60_000)).rejects.toThrow('The step failed');
   await expect.poll(childRuns).toBe(true);
   stopCommands();
