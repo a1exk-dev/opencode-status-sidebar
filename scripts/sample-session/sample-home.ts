@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCommand } from '../run-command.ts';
+import { SUBMIT_BUTTON } from './session.ts';
 
 export interface SampleHomeOptions {
   // A folder that does not exist yet. It gets the HOME folder and the remote git repo.
@@ -15,7 +16,6 @@ export interface SampleHomeOptions {
 }
 
 export interface SampleHome {
-  readonly home: string;
   readonly project: string;
   // The full environment for opencode. It holds nothing from the environment of the user.
   readonly env: Readonly<Record<string, string>>;
@@ -34,8 +34,7 @@ const SIGN_IN_FORM = `export function SignInForm() {
     <form onSubmit={signIn}>
       <input name="email" />
       <input name="password" type="password" />
-      <button type="submit">Sign in</button>
-    </form>
+${SUBMIT_BUTTON}    </form>
   );
 }
 `;
@@ -164,5 +163,5 @@ export async function createSampleHome(options: SampleHomeOptions): Promise<Samp
   write(join(bin, 'bun'), FAKE_BUN);
   chmodSync(join(bin, 'bun'), 0o755);
   await writeProject(project, join(options.folder, 'remote.git'), env);
-  return { home, project, env };
+  return { project, env };
 }

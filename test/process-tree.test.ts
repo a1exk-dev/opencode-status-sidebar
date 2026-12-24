@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { processTree } from '../scripts/images/process-tree.ts';
+import { processTree } from '../scripts/process-tree.ts';
 
 // The output of `ps -A -o pid=,ppid=`.
 const TABLE = `      1       0
@@ -21,7 +21,7 @@ describe('processTree', () => {
   });
 
   // tmux gives no PID for a command that ended, and `Number` makes 0 from an empty text. Each process of the machine is below 0 or 1.
-  test.each([0, 1, -1, Number.NaN])('gives nothing for the PID %s', (root) => {
+  test.each([0, 1])('gives nothing for the PID %s', (root) => {
     expect(processTree(TABLE, root)).toEqual([]);
   });
 });

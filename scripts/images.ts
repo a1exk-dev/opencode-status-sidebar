@@ -1,17 +1,19 @@
 // Makes the images of the README: plays the sample session in a real opencode and draws the screen as 2 PNG files.
 // A person runs this script and commits the images. CI does not run it.
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCapture } from './images/capture.ts';
-import { findChromium, renderPng } from './images/chromium.ts';
+import { findHeadlessShell, renderPng } from './images/chromium.ts';
 import { drawCapture, FONT } from './images/draw-capture.ts';
 import { findInPath } from './images/find-in-path.ts';
 import { playSession } from './images/play-session.ts';
 import type { Captures } from './images/play-session.ts';
+import { replaceFiles } from './images/replace-files.ts';
 import { startTerminal } from './images/terminal.ts';
-import { runCommand } from './run-command.ts';
+import { packPlugin } from './pack-plugin.ts';
+import { runCommand, stopCommands } from './run-command.ts';
 import { startFakeModel } from './sample-session/fake-model.ts';
 import { createSampleHome } from './sample-session/sample-home.ts';
 import { passkeySession } from './sample-session/session.ts';
@@ -21,17 +23,14 @@ const TOOLS = ['opencode', 'tmux', 'git', 'bun', 'npm', 'ps', 'fc-list'];
 // With this size, the Sidebar shows no scrollbar.
 const SIZE = { columns: 122, rows: 52 };
 const FONT_TIMEOUT_MS = 10_000;
-const BUILD_TIMEOUT_MS = 120_000;
-const PACK_TIMEOUT_MS = 60_000;
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const images = join(root, 'docs/images');
+const images = fileURLToPath(new URL('../docs/images/', import.meta.url));
 
 const log = (text: string): void => {
   process.stdout.write(`${text}\n`);
 };
 
-async function checkTools(): Promise<{ opencode: string; chromium: string }> {
+async function checkTools(): Promise<{ opencode: string; headlessShell: string }> {
   const absent = TOOLS.filter((tool) => findInPath(tool) === undefined);
   const opencode = findInPath('opencode');
   if (absent.length > 0 || opencode === undefined) {
@@ -43,29 +42,15 @@ async function checkTools(): Promise<{ opencode: string; chromium: string }> {
   if (fonts.trim() === '') {
     throw new Error(`The font ${FONT} is not on this machine.`);
   }
-  return { opencode, chromium: findChromium() };
-}
-
-async function packPlugin(folder: string): Promise<string> {
-  await runCommand('The build failed', ['bun', 'run', 'build'], {
-    cwd: root,
-    timeoutMs: BUILD_TIMEOUT_MS,
-  });
-  await runCommand('npm pack failed', ['npm', 'pack', '--pack-destination', folder], {
-    cwd: root,
-    timeoutMs: PACK_TIMEOUT_MS,
-  });
-  const tarball = readdirSync(folder).find((name) => name.endsWith('.tgz'));
-  if (tarball === undefined) {
-    throw new Error('npm pack wrote no .tgz file.');
-  }
-  return join(folder, tarball);
+  return { opencode, headlessShell: findHeadlessShell() };
 }
 
 // The last function that a step adds runs first.
 const cleanups: Array<() => void> = [];
 
 function cleanUp(): void {
+  // After a signal, a command can still run and write in the temporary folder.
+  stopCommands();
   for (let step = cleanups.pop(); step !== undefined; step = cleanups.pop()) {
     try {
       step();
@@ -102,7 +87,7 @@ async function playInOpencode(opencode: string, folder: string): Promise<Capture
 }
 
 async function makeImages(): Promise<void> {
-  const { chromium, opencode } = await checkTools();
+  const { headlessShell, opencode } = await checkTools();
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'images-')));
   cleanups.push(() => {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -111,16 +96,18 @@ async function makeImages(): Promise<void> {
   const captures = await playInOpencode(opencode, folder);
   log('Drawing the images.');
   const render = (name: keyof Captures) =>
-    renderPng(chromium, drawCapture(parseCapture(captures[name]), SIZE), folder, name);
+    renderPng(headlessShell, drawCapture(parseCapture(captures[name]), SIZE), folder, name);
   const sidebar = await render('sidebar');
   const settings = await render('settings');
   // The 2 images show the same session, so the script writes both or none.
   mkdirSync(images, { recursive: true });
-  copyFileSync(sidebar, join(images, 'sidebar.png'));
-  copyFileSync(settings, join(images, 'settings.png'));
+  replaceFiles([
+    { from: sidebar, to: join(images, 'sidebar.png') },
+    { from: settings, to: join(images, 'settings.png') },
+  ]);
 }
 
-// tmux and opencode do not end with this process, so Ctrl+C must also clean up.
+// tmux, opencode, and a command that runs do not end with this process, so a signal must also clean up.
 for (const [signal, code] of [
   ['SIGHUP', 129],
   ['SIGINT', 130],

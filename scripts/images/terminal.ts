@@ -1,10 +1,11 @@
 // Runs one command in its own tmux server and controls it with keys and the mouse.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { killTree } from '../kill-tree.ts';
+import { withoutVariationSelectors } from './capture.ts';
 import type { TerminalSize } from './draw-capture.ts';
-import { processTree } from './process-tree.ts';
 
 export interface TerminalOptions {
   // The folder for the socket and the config of tmux.
@@ -12,7 +13,7 @@ export interface TerminalOptions {
   readonly size: TerminalSize;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
-  readonly command: ReadonlyArray<string>;
+  readonly command: readonly [string, ...ReadonlyArray<string>];
 }
 
 export interface WaitOptions {
@@ -47,15 +48,8 @@ const TMUX_CONFIG = `set -g status off
 set -g remain-on-exit on
 `;
 
-function kill(pid: number): void {
-  try {
-    process.kill(pid, 'SIGKILL');
-  } catch {
-    // The process ended after the script read the list.
-  }
-}
-
 export function startTerminal({ folder, size, cwd, env, command }: TerminalOptions): Terminal {
+  const name = basename(command[0]);
   const config = join(folder, 'tmux.conf');
   const socket = join(folder, 'tmux.sock');
   writeFileSync(config, TMUX_CONFIG);
@@ -79,14 +73,13 @@ export function startTerminal({ folder, size, cwd, env, command }: TerminalOptio
     cwd,
     'env',
     '-i',
-    ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
+    ...Object.entries(env).map(([key, value]) => `${key}=${value}`),
     ...command,
   );
 
-  // A variation selector takes no cell. Without it, the index of a character is its column.
+  // Without the variation selectors, the index of a character is its column.
   const rows = () =>
-    tmux('capture-pane', '-p', '-t', PANE)
-      .replaceAll(/[\uFE0E\uFE0F]/g, '')
+    withoutVariationSelectors(tmux('capture-pane', '-p', '-t', PANE))
       .replace(/\n$/, '')
       .split('\n');
   const type = (text: string): void => {
@@ -129,21 +122,17 @@ export function startTerminal({ folder, size, cwd, env, command }: TerminalOptio
           return;
         }
         if (ended()) {
-          throw new Error(`opencode ended before it showed ${what}. The screen:\n${screenText()}`);
+          throw new Error(`${name} ended before it showed ${what}. The screen:\n${screenText()}`);
         }
         await sleep(POLL_MS);
       }
       throw new Error(
-        `opencode did not show ${what} in ${timeoutMs / 1000} seconds. The screen:\n${screenText()}`,
+        `${name} did not show ${what} in ${timeoutMs / 1000} seconds. The screen:\n${screenText()}`,
       );
     },
     stop: () => {
       try {
-        const root = Number(tmux('display-message', '-p', '-t', PANE, '#{pane_pid}'));
-        const table = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' });
-        for (const pid of processTree(table, root)) {
-          kill(pid);
-        }
+        killTree(Number(tmux('display-message', '-p', '-t', PANE, '#{pane_pid}')));
       } finally {
         tmux('kill-server');
       }

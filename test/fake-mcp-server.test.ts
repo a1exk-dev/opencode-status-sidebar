@@ -3,7 +3,6 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { startSignInServer } from '../scripts/sample-session/sign-in-server.ts';
 
 const SERVER = fileURLToPath(
   new URL('../scripts/sample-session/fake-mcp-server.ts', import.meta.url),
@@ -54,12 +53,4 @@ test('the fake MCP server gives its tools, and each tool answers', async () => {
     await once(server, 'exit');
   }
   expect(server.exitCode).toBe(0);
-});
-
-test('the sign-in server asks for a sign-in', async () => {
-  const server = await startSignInServer();
-  const response = await fetch(server.url, { method: 'POST', body: '{}' });
-  await server.stop();
-  expect(response.status).toBe(401);
-  expect(response.headers.get('www-authenticate')).toBe('Bearer');
 });

@@ -40,7 +40,10 @@ const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF
 // An SGR sequence, a different escape sequence, or one character.
 // oxlint-disable-next-line eslint/no-control-regex -- Each escape sequence starts with the control character ESC.
 const TOKEN = /\u001B\[([0-9;:]*)m|\u001B[^m]*?[\\@-~]|([\s\S])/gu;
-const VARIATION_SELECTOR = /^[\uFE0E\uFE0F]$/;
+
+// A variation selector takes no cell in the terminal.
+export const withoutVariationSelectors = (text: string): string =>
+  text.replaceAll(/[\uFE0E\uFE0F]/g, '');
 
 const isNamedColor = (code: number): boolean =>
   (code >= 30 && code <= 37) ||
@@ -78,14 +81,15 @@ function applyCodes(style: CellStyle, codes: string): CellStyle {
 }
 
 export function parseCapture(capture: string): ReadonlyArray<Cell> {
+  const lines = withoutVariationSelectors(capture).replace(/\n$/, '').split('\n');
   const cells: Array<Cell> = [];
   let style: CellStyle = {};
-  for (const [y, line] of capture.replace(/\n$/, '').split('\n').entries()) {
+  for (const [y, line] of lines.entries()) {
     let x = 0;
     for (const [, codes, text] of line.matchAll(TOKEN)) {
       if (codes !== undefined) {
         style = applyCodes(style, codes);
-      } else if (text !== undefined && !VARIATION_SELECTOR.test(text)) {
+      } else if (text !== undefined) {
         cells.push({ x, y, text, style });
         x += WIDE.test(text) ? 2 : 1;
       }

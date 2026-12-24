@@ -6,20 +6,12 @@ import { join } from 'node:path';
 import { runCommand } from '../run-command.ts';
 import type { Page } from './draw-capture.ts';
 import { findInPath } from './find-in-path.ts';
+import { newestHeadlessShell } from './newest-headless-shell.ts';
+import { pngSize } from './png-size.ts';
 
 const TIMEOUT_MS = 60_000;
 const SCALE = 2;
-const HEADLESS_SHELL = /^chromium_headless_shell-(\d+)$/;
 const COMMAND = 'chrome-headless-shell';
-
-const revision = (folder: string): number => Number(HEADLESS_SHELL.exec(folder)?.[1]);
-
-export function newestHeadlessShell(folders: ReadonlyArray<string>): string | undefined {
-  return folders
-    .filter((folder) => HEADLESS_SHELL.test(folder))
-    .toSorted((a, b) => revision(b) - revision(a))
-    .at(0);
-}
 
 function playwrightCache(): string {
   const { PLAYWRIGHT_BROWSERS_PATH: path } = process.env;
@@ -43,7 +35,7 @@ function findPlaywrightShell(): string | undefined {
     .find((path) => existsSync(path));
 }
 
-export function findChromium(): string {
+export function findHeadlessShell(): string {
   const { CHROMIUM_PATH: selected } = process.env;
   if (selected !== undefined && selected !== '') {
     if (!existsSync(selected)) {
@@ -60,22 +52,9 @@ export function findChromium(): string {
   return found;
 }
 
-export interface PngSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-// A PNG file starts with 8 fixed bytes. The size is in the first chunk, IHDR.
-export function pngSize(file: Buffer): PngSize | undefined {
-  if (file.toString('latin1', 1, 4) !== 'PNG' || file.length < 24) {
-    return undefined;
-  }
-  return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
-}
-
 // Writes `<name>.png` to the folder and gives its path.
 export async function renderPng(
-  chromium: string,
+  headlessShell: string,
   { html, width, height }: Page,
   folder: string,
   name: string,
@@ -86,7 +65,7 @@ export async function renderPng(
   await runCommand(
     `The render of ${name}.png failed`,
     [
-      chromium,
+      headlessShell,
       // Many Linux systems and containers do not permit the sandbox. The page is a file of this script with no JavaScript.
       '--no-sandbox',
       '--hide-scrollbars',
@@ -102,7 +81,7 @@ export async function renderPng(
   const size = existsSync(png) ? pngSize(readFileSync(png)) : undefined;
   if (size?.width !== width * SCALE || size.height !== height * SCALE) {
     throw new Error(
-      `The render of ${name}.png failed: ${chromium} wrote no image with ${width * SCALE} x ${height * SCALE} pixels.`,
+      `The render of ${name}.png failed: ${headlessShell} wrote no image with ${width * SCALE} x ${height * SCALE} pixels.`,
     );
   }
   return png;

@@ -10,7 +10,7 @@ export function processTree(table: string, root: number): ReadonlyArray<number> 
       const [pid = 0, parent = 0] = row.trim().split(/\s+/).map(Number);
       return { pid, parent };
     });
-  if (!(root > 1) || !processes.some(({ pid }) => pid === root)) {
+  if (root <= 1 || !processes.some(({ pid }) => pid === root)) {
     return [];
   }
   const found = [root];

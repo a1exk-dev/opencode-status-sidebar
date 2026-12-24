@@ -1,11 +1,12 @@
 // Runs the checks of the template repo with the packed tarball of this Plugin. The template repo gets this Plugin from npm, so
 // its own CI finds a break of `/sdk` only after a release.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorAnnotation } from './annotation.ts';
+import { packPlugin } from './pack-plugin.ts';
 
 const PACKAGE = '@a1exk-dev/opencode-status-sidebar';
 const TEMPLATE = 'git@github.com:a1exk-dev/opencode-status-sidebar-plugin-template.git';
@@ -17,16 +18,6 @@ const run = (cwd: string, command: string, ...args: ReadonlyArray<string>): void
   process.stdout.write(`\n> ${command} ${args.join(' ')}\n`);
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
-
-function packInto(dir: string): string {
-  run(root, 'bun', 'run', 'build');
-  run(root, 'npm', 'pack', '--pack-destination', dir);
-  const tarball = readdirSync(dir).find((name) => name.endsWith('.tgz'));
-  if (tarball === undefined) {
-    throw new Error('npm pack wrote no .tgz file.');
-  }
-  return join(dir, tarball);
-}
 
 // `bun add` cannot do this, because it also looks for the old version on npm.
 function pointToTarball(project: string, tarball: string): void {
@@ -45,7 +36,8 @@ function pointToTarball(project: string, tarball: string): void {
 const template = process.argv[2] ?? TEMPLATE;
 const temp = mkdtempSync(join(tmpdir(), 'check-template-'));
 try {
-  const tarball = packInto(temp);
+  process.stdout.write('Building and packing this Plugin.\n');
+  const tarball = await packPlugin(temp);
   const project = join(temp, 'template');
   run(root, 'git', 'clone', '--quiet', template, project);
   pointToTarball(project, tarball);

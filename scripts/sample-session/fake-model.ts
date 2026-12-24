@@ -1,18 +1,17 @@
 // A model that plays a session: an HTTP server on this machine with the chat API of an OpenAI-compatible provider.
-import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { text as readText } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { listen } from './listen.ts';
 import type { Session, Step } from './session.ts';
-import { urlOf } from './url-of.ts';
 
 export interface FakeModel {
   // The base URL for the config of the provider in opencode.
   readonly url: string;
   // The number of full answers in a turn. The reply to the result of a subagent also counts.
   answeredSteps(turn: number): number;
-  stop(): Promise<void>;
+  readonly stop: () => Promise<void>;
 }
 
 interface ChatRequest {
@@ -186,16 +185,11 @@ export async function startFakeModel(session: Session): Promise<FakeModel> {
       response.end(String(error));
     });
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  const { url, stop } = await listen(server);
 
   return {
-    url: `${urlOf(server)}/v1`,
+    url: `${url}/v1`,
     answeredSteps: (turn) => answered[turn] ?? 0,
-    stop: async () => {
-      server.closeAllConnections();
-      server.close();
-      await once(server, 'close');
-    },
+    stop,
   };
 }

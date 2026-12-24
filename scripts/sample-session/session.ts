@@ -68,7 +68,8 @@ function subagent(agent: 'explore' | 'general', description: string): ToolCall {
   };
 }
 
-const SUBMIT_BUTTON = '      <button type="submit">Sign in</button>\n';
+// The sample project has this line, and the last turn finds it to add a second button.
+export const SUBMIT_BUTTON = '      <button type="submit">Sign in</button>\n';
 const PASSKEY_BUTTON = `      <button type="button" onClick={signInWithPasskey}>
         Sign in with a passkey
       </button>

@@ -4,7 +4,7 @@ import { TOAST_TITLE } from '../../src/toast.ts';
 import type { FakeModel } from '../sample-session/fake-model.ts';
 import { MODEL_NAME } from '../sample-session/sample-home.ts';
 import type { Session, Turn } from '../sample-session/session.ts';
-import type { Terminal } from './terminal.ts';
+import type { Terminal, WaitOptions } from './terminal.ts';
 
 export interface Captures {
   readonly sidebar: string;
@@ -24,6 +24,10 @@ const SETTINGS_SECONDS = 26;
 const TITLES = ['Context', 'Speed', 'Todo', 'Skills', 'MCP', 'Agents & shells'];
 const EXPANDED = ['Context', 'Todo', 'Agents & shells'];
 
+function waitForText(terminal: Terminal, text: string, options?: WaitOptions): Promise<void> {
+  return terminal.waitFor(`"${text}"`, (rows) => rows.some((row) => row.includes(text)), options);
+}
+
 async function playTurn(
   terminal: Terminal,
   model: FakeModel,
@@ -37,9 +41,7 @@ async function playTurn(
       .slice(rows.findLastIndex((row) => row.includes(prompt)) + 1)
       .some((row) => row.includes(text));
   terminal.type(prompt);
-  await terminal.waitFor(`the prompt "${prompt}"`, (rows) =>
-    rows.some((row) => row.includes(prompt)),
-  );
+  await waitForText(terminal, prompt);
   terminal.press('Enter');
   await terminal.waitFor(
     `the answer "${lastText}"`,
@@ -57,8 +59,7 @@ async function playTurn(
 async function setFold(terminal: Terminal, title: string, expanded: boolean): Promise<void> {
   const row = new RegExp(`[▼▶] ${title}:`);
   await terminal.click(row);
-  const wanted = `${expanded ? '▼' : '▶'} ${title}:`;
-  await terminal.waitFor(`"${wanted}"`, (rows) => rows.some((text) => text.includes(wanted)));
+  await waitForText(terminal, `${expanded ? '▼' : '▶'} ${title}:`);
 }
 
 async function waitForSeconds(terminal: Terminal, wanted: number): Promise<void> {
@@ -68,14 +69,12 @@ async function waitForSeconds(terminal: Terminal, wanted: number): Promise<void>
 }
 
 async function openSettings(terminal: Terminal): Promise<void> {
-  const waitForText = (text: string) =>
-    terminal.waitFor(`"${text}"`, (rows) => rows.some((row) => row.includes(text)));
   terminal.type('/status-sidebar');
-  await waitForText('Open the settings of');
+  await waitForText(terminal, 'Open the settings of');
   terminal.press('Enter');
-  await waitForText('Status sidebar settings');
+  await waitForText(terminal, 'Status sidebar settings');
   terminal.press('Enter');
-  await waitForText('Status sidebar settings › Plugins');
+  await waitForText(terminal, 'Status sidebar settings › Plugins');
   terminal.press('Down');
   terminal.press('Down');
   await terminal.waitFor('the selected row "Todo"', (rows) =>
@@ -88,11 +87,8 @@ export async function playSession(
   model: FakeModel,
   session: Session,
 ): Promise<Captures> {
-  await terminal.waitFor(
-    'its first screen',
-    (rows) => rows.some((row) => row.includes(MODEL_NAME)),
-    { timeoutMs: START_TIMEOUT_MS },
-  );
+  // opencode shows the name of the model on its first screen.
+  await waitForText(terminal, MODEL_NAME, { timeoutMs: START_TIMEOUT_MS });
   await sleep(START_MS);
   for (const [index, turn] of session.turns.entries()) {
     await playTurn(terminal, model, turn, index, session.resultReply);
