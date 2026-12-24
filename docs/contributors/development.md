@@ -114,6 +114,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 | `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | Passes only `release/X.Y.Z` and `hotfix/<name>` from this repo, with a correct version. See [Version check](#version-check).                      |
 | `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
 | `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
+| `release`       | A pull request into `main` merges                                         | Makes the tag and the GitHub Release. See [Release workflow](#release-workflow).                                                                  |
 
 ### Version check
 
@@ -130,6 +131,25 @@ These 2 values must agree with the correct version:
 - The heading of the top entry in `CHANGELOG.md`, in the form `## [X.Y.Z] - YYYY-MM-DD`. An `Unreleased` section at the top fails the job.
 
 Each error names the expected value and the actual value. `scripts/release-check.ts` makes the comparison, and `scripts/changelog.ts` reads the top entry.
+
+### Release workflow
+
+`.github/workflows/release.yml` starts when a pull request into `main` merges. When a person closes the pull request without a merge, its job does not run. The workflow does not run the checks of the pull request again.
+
+The job `release` runs `scripts/release.ts`, which does these steps:
+
+1. It does the [version check](#version-check) again, with the same functions as `source-branch`. An error stops the job before it makes a tag.
+2. It makes the tag `vX.Y.Z` on the merge commit.
+3. It makes the GitHub Release `vX.Y.Z`. The text is the changelog entry without its heading and without the link definitions.
+4. It writes the version to the job output `version`, for later jobs.
+
+The job has only the permission `contents: write`.
+
+After a temporary failure, for example a network error, select "Re-run failed jobs". The second run makes only the part that is absent, and `scripts/release-parts.ts` finds that part. The version check ignores the tag of this release when that tag is on the merge commit.
+
+A second run fails when a newer version already has a tag, because the version of the release must be higher than the last tag. Thus correct a failed job `release` before you merge the next release.
+
+No test runs the workflow. The tests examine only the functions that make the decisions.
 
 ## Layout
 
