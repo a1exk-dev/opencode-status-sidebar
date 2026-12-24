@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import packageJson from '../package.json' with { type: 'json' };
 import { errorAnnotation } from './annotation.ts';
 import { checkRelease } from './release-check.ts';
+import { readReleaseFiles } from './release-files.ts';
 import { findSourceBranchError } from './source-branch.ts';
 
 const headRef = process.env.HEAD_REF ?? '';
@@ -14,13 +12,7 @@ const branchError = findSourceBranchError({
 
 const result =
   branchError === undefined
-    ? checkRelease({
-        headRef,
-        packageVersion: packageJson.version,
-        changelog: readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'),
-        tags: execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'),
-        mergeCommitTags: [],
-      })
+    ? checkRelease({ headRef, ...readReleaseFiles(), mergeCommitTags: [] })
     : { errors: [branchError] };
 
 if ('errors' in result) {
