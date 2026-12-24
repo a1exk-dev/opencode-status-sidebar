@@ -1,6 +1,8 @@
 # Development
 
-This file tells you how to set up the project, run the checks, and find the code. For the plugin itself, read the [README](../README.md).
+[Back to the docs index](../../README.md#docs)
+
+This file tells you how to set up the project, run the checks, and find the code. For the plugin itself, read the [README](../../README.md).
 
 ## Set up the project
 
@@ -43,8 +45,9 @@ bun run check
 | `bun run spelling`       | Runs cspell on the Markdown and source files.                                                                   |
 | `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                                        |
 | `bun run check:template` | Runs the checks of the template repo with this Plugin. See [Check the template repo](#check-the-template-repo). |
+| `bun run images`         | Makes the images of the README. See [Images of the README](#images-of-the-readme).                              |
 
-`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template`.
+`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template` or `images`.
 
 ## Container
 
@@ -104,7 +107,7 @@ The `ci` workflow runs the checks. Each push to a branch starts one run of the c
   gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
   ```
 
-The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge-rules) gives the merge rules.
+The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#merge-rules) gives the merge rules.
 
 | Workflow        | When it runs                                                              | What it does                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +122,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../CONTRIBUTING.md#merge
 | `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context of this Plugin. `src/server.ts` is the entry of the server part. |
 | `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it.         |
 | `test/`    | The vitest tests.                                                                                                                                                                                                      |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                         |
+| `scripts/` | The scripts of the build, the checks, the workflows, and [the images of the README](#images-of-the-readme), for example `check-version-pins.ts` and `images.ts`.                                                       |
 
 ### The 2 parts of the Plugin
 
@@ -150,7 +153,7 @@ The 2 parts have the same id, so one `-<id>` entry turns off the 2 parts. Do not
 
 ## External Sidebar plugins
 
-The [author guide](external-sidebar-plugins.md) is the reference for authors. This section tells how the code in this repo works.
+The [author guide](../authors/external-sidebar-plugins.md) is the reference for authors. This section tells how the code in this repo works.
 
 A different Plugin adds an External Sidebar plugin with an entry in a shared registry. opencode starts the Plugins in a fixed sequence, so the entry can arrive before or after the start of this Plugin.
 
@@ -188,7 +191,7 @@ The opencode docs do not promise that the keymap layer ends with the Plugin. Thu
 
 ### Check for this Plugin
 
-Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show [a warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+Without this Plugin, an External Sidebar plugin shows no rows. The register function thus does a check 30 seconds after its call, and it can show [a warning toast](../authors/external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 
 The check does these steps:
 
@@ -196,10 +199,10 @@ The check does these steps:
 2. It sets `checked` to `true`.
 3. When `running` is `false`, it shows 1 toast that names all External Sidebar plugins in the registry.
 
-- **End of `checked`:** `checked` stays `true` until opencode ends. The author guide gives the [effect on the toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+- **End of `checked`:** `checked` stays `true` until opencode ends. The author guide gives the [effect on the toast](../authors/external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 - **No toast after a start of this Plugin:** this Plugin sets `checked` when it starts. No toast shows when `sidebar` is off, or when the user turns this Plugin off later.
 - **End of the wait:** `remove` and the end of the keymap layer stop the wait. A hot reload before the toast starts a new wait of 30 seconds.
-- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. The author guide gives the [effect of a slow installation](external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
+- **Cause of the 30 seconds:** opencode starts the Plugins of `cli.json` before its server installs the packages of `opencode.json`. The author guide gives the [effect of a slow installation](../authors/external-sidebar-plugins.md#warning-without-opencode-status-sidebar).
 - **Version of opencode:** the register function does not examine it.
 
 ### Registry
@@ -239,7 +242,7 @@ Obey these rules when you change the contract:
 1. Increase `CONTRACT_VERSION` only when an old author's Plugin or an old version of this Plugin can fail with the change.
 2. Do not increase it for a change of the props of the shared parts. The build of each author copies the shared parts.
 3. Keep each version that this Plugin can draw in `SUPPORTED_VERSIONS`. For all other versions, this Plugin does not draw the entry and shows a toast that tells which Plugin to update.
-4. For a new version and for the end of an old one, change the [table of the contract versions](external-sidebar-plugins.md#contract-versions). Add one item with a link to the table to `CHANGELOG.md`.
+4. For a new version and for the end of an old one, change the [table of the contract versions](../authors/external-sidebar-plugins.md#contract-versions). Add one item with a link to the table to `CHANGELOG.md`.
 
 ## Build
 
@@ -362,15 +365,15 @@ Prepare the check:
 
 Then examine each case:
 
-| Case              | What you do                                                                                                                                                                                     | Correct result                                                                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Drawing           | Send 5 prompts.                                                                                                                                                                                 | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                               |
-| Settings          | Type `/status-sidebar`. Open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                       |
-| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                         | The rows go away and return 1 time.                                                                                                                              |
-| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder. Start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                         |
-| Failed `setup`    | In the clone, make `setup` async. Make `setup` throw an error 15 seconds after the register call. Make the tarball again. Start opencode. Then turn the Plugin on in `/plugins`.                | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                      |
-| Failed hot reload | In the copy of the case `Hot reload`, change `title`. Then add a line that throws an error after the register call.                                                                             | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                |
-| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode. Wait 30 seconds.                                                                                                                         | 1 [warning toast](external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
+| Case              | What you do                                                                                                                                                                                     | Correct result                                                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drawing           | Send 5 prompts.                                                                                                                                                                                 | `Prompts` shows the 4 newest prompts and `↓ more`.                                                                                                                          |
+| Settings          | Type `/status-sidebar`. Open `Prompts` in the level `Plugins`. Set `Newest first` to off.                                                                                                       | The level shows `Start state`, `Row limit`, and `Newest first`. The oldest prompt goes to the top at once.                                                                  |
+| Off and on        | Turn `example.prompts-plugin` off and on in `/plugins`.                                                                                                                                         | The rows go away and return 1 time.                                                                                                                                         |
+| Hot reload        | Remove the tarball of `Prompts` from `cli.json`. Copy `dist/tui.js` of the clone to `.config/opencode/plugins/prompts/tui.js` in the `HOME` folder. Start opencode. Change `title` in the copy. | The new title shows 1 time, and the old title goes away.                                                                                                                    |
+| Failed `setup`    | In the clone, make `setup` async. Make `setup` throw an error 15 seconds after the register call. Make the tarball again. Start opencode. Then turn the Plugin on in `/plugins`.                | After the start, no rows show. After you turn the Plugin on, the rows show for 15 seconds and then go away.                                                                 |
+| Failed hot reload | In the copy of the case `Hot reload`, change `title`. Then add a line that throws an error after the register call.                                                                             | The new title does not show. opencode keeps the previous version, and `/plugins` shows the error.                                                                           |
+| Absent Plugin     | Remove `plugins` from `opencode.json`. Start opencode. Wait 30 seconds.                                                                                                                         | 1 [warning toast](../authors/external-sidebar-plugins.md#warning-without-opencode-status-sidebar) shows after 30 seconds. It does not show with the tarball of this Plugin. |
 
 ### Check the template repo
 
@@ -398,6 +401,55 @@ bun run check:template /absolute/path/to/opencode-status-sidebar-plugin-template
 The script does not draw. To see the sample `Prompts` in opencode, obey the README of the template repo.
 
 When you correct `build.ts` of the template repo, name the correction in `CHANGELOG.md`. The existing copies of the template repo do not get it.
+
+## Images of the README
+
+`bun run images` makes `docs/images/sidebar.png` and `docs/images/settings.png`. Run it after a change of the look, examine the 2 images, and commit them. A run takes approximately 1 minute.
+
+```sh
+bun run images
+```
+
+The script needs these tools on the machine:
+
+| Tool                                                    | How the script finds it                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| opencode, tmux, git, npm, bun, and `ps`                 | In the `PATH`                                                                                          |
+| JetBrainsMono Nerd Font                                 | With `fc-list` of fontconfig                                                                           |
+| `chrome-headless-shell`, the headless shell of Chromium | `CHROMIUM_PATH`, then the newest version of Playwright, then the `PATH`. A full Chromium does not work |
+
+To get the headless shell, run this command:
+
+```sh
+npx playwright install chromium-headless-shell
+```
+
+The script does these steps in a new temporary folder:
+
+1. It examines the tools and the font.
+2. It runs `bun run build` and `npm pack`.
+3. It starts opencode with the `.tgz` file in its own tmux server. opencode gets a new HOME folder and a sample project, and it does not read your config.
+4. It plays a session about passkey sign-in with a fake model and small MCP servers. It calls no real model.
+5. It draws the screen with Chromium and writes the 2 images.
+
+When a tool is absent or a step gives no result in time, the script stops with an error that names the cause. It then changes no image. At the end, it stops the processes that it started and deletes the temporary folder.
+
+2 runs show the same session. Small differences stay, because opencode measures real times and its spinners move.
+
+`scripts/images/` holds the control of opencode and the drawing. `scripts/sample-session/` holds the parts that a different check can use again:
+
+| Module               | What it gives                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `session.ts`         | The prompts of the user and the answers of the fake model                             |
+| `fake-model.ts`      | `startFakeModel(session)`, a model server on `127.0.0.1` that plays a session         |
+| `fake-mcp-server.ts` | An MCP server on stdin and stdout. Its argument gives the names of the tools          |
+| `sign-in-server.ts`  | `startSignInServer()`, a remote MCP server that asks for a sign-in                    |
+| `sample-home.ts`     | `createSampleHome(options)`, a HOME folder with the config, the skills, and a project |
+
+The fake model has 2 limits:
+
+- One server plays the session one time. Start a new server for each run.
+- A subagent ends only when a turn names it as `endingSubagent`. Each other subagent never ends.
 
 ## Render tests
 
