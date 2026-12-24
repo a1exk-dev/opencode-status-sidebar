@@ -1,6 +1,6 @@
 # Contributing
 
-This file tells you how to send a change to the code or the docs. To report a bug or to propose a feature, read [docs/bug-reporting.md](docs/bug-reporting.md).
+This file tells you how to send a change to the code or the docs. To report a bug or to propose a feature, read [docs/contributors/bug-reporting.md](docs/contributors/bug-reporting.md).
 
 ## Start with an issue
 
@@ -8,7 +8,7 @@ Open an issue before you start a large change. The owner can then tell you if th
 
 ## Set up the project
 
-[docs/development.md](docs/development.md) gives the 2 setup routes, the scripts, and the container.
+[docs/contributors/development.md](docs/contributors/development.md) gives the 2 setup routes, the scripts, and the container.
 
 ## Branches
 
@@ -43,7 +43,7 @@ Add one line for your change below the `Unreleased` heading of [CHANGELOG.md](CH
 2. Show the result of `bun run check` or `docker compose run --rm dev` below "How verified".
 3. Make the required checks pass. GitHub does not merge a pull request until each required check passes.
 
-[docs/development.md](docs/development.md#ci) tells when CI runs each check.
+[docs/contributors/development.md](docs/contributors/development.md#ci) tells when CI runs each check.
 
 ### Merge rules
 

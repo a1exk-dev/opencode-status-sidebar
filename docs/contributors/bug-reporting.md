@@ -1,5 +1,7 @@
 # Reporting bugs
 
+[Back to the docs index](../../README.md#docs)
+
 Bug reports are public GitHub issues on [a1exk-dev/opencode-status-sidebar](https://github.com/a1exk-dev/opencode-status-sidebar).
 
 ## Report a bug
