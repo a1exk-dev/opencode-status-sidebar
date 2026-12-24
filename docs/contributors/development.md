@@ -114,7 +114,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 | `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | Passes only `release/X.Y.Z` and `hotfix/<name>` from this repo, with a correct version. See [Version check](#version-check).                      |
 | `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
 | `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
-| `release`       | A pull request into `main` merges                                         | Makes the tag and the GitHub Release. See [Release workflow](#release-workflow).                                                                  |
+| `release`       | A pull request into `main` merges                                         | Makes the tag and the GitHub Release, and publishes to npm. See [Release workflow](#release-workflow).                                            |
 
 ### Version check
 
@@ -134,20 +134,33 @@ Each error names the expected value and the actual value. `scripts/release-check
 
 ### Release workflow
 
-`.github/workflows/release.yml` starts when a pull request into `main` merges. When a person closes the pull request without a merge, its job does not run. The workflow does not run the checks of the pull request again.
+`.github/workflows/release.yml` starts when a pull request into `main` merges. When a person closes the pull request without a merge, its jobs do not run. The workflow does not run the checks of the pull request again.
 
 The job `release` runs `scripts/release.ts`, which does these steps:
 
 1. It does the [version check](#version-check) again, with the same functions as `source-branch`. An error stops the job before it makes a tag.
 2. It makes the tag `vX.Y.Z` on the merge commit.
 3. It makes the GitHub Release `vX.Y.Z`. The text is the changelog entry without its heading and without the link definitions.
-4. It writes the version to the job output `version`, for later jobs.
+4. It writes the version to the job output `version`, for the job `publish`.
 
-The job has only the permission `contents: write`.
+The job `release` has only the permission `contents: write`.
 
-After a temporary failure, for example a network error, select "Re-run failed jobs". The second run makes only the part that is absent, and `scripts/release-parts.ts` finds that part. The version check ignores the tag of this release when that tag is on the merge commit.
+After a temporary failure, for example a network error, select "Re-run failed jobs". The second run of `release` makes only the part that is absent, and `scripts/release-parts.ts` finds that part. The version check ignores the tag of this release when that tag is on the merge commit.
 
-A second run fails when a newer version already has a tag, because the version of the release must be higher than the last tag. Thus correct a failed job `release` before you merge the next release.
+A second run of `release` fails when a newer version already has a tag, because the version of the release must be higher than the last tag. Thus correct a failed job `release` before you merge the next release.
+
+The job `publish` starts after `release` passes. It checks out the tag, runs `bun install --frozen-lockfile` and `bun run build`, and then runs `scripts/publish.ts`. The script asks npm for the package and selects one of these actions:
+
+| Answer of npm                         | What the script does                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The package does not have the version | Runs `npm publish`, and then waits up to 10 minutes for npm to show the version.                            |
+| The package has the version           | Passes and publishes nothing. Thus a second run of the job is safe.                                         |
+| The package is not on npm             | Fails, because the first publish is manual. npm accepts a trusted publisher only for a package that exists. |
+| A different npm or network error      | Fails and shows the error. During the wait, the script asks npm again until the time limit.                 |
+
+`scripts/npm-state.ts` reads the answer of npm, and `scripts/publish-plan.ts` selects the action and waits. When a package has only the npm placeholder `0.0.0-stage`, the script handles the package as not on npm.
+
+The job `publish` has only the permissions `id-token: write` and `contents: read`. The repo holds no npm token, because npm accepts the job as a trusted publisher. npm examines the file name `release.yml`, so do not change this name. `publishConfig` in `package.json` makes the package public and adds the provenance.
 
 No test runs the workflow. The tests examine only the functions that make the decisions.
 
@@ -303,7 +316,7 @@ The imports in the `.d.ts` files end with `.ts` or `.tsx`. TypeScript finds the 
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
-The job `check` in [CI](#ci) runs `bun run build` on each push, and it fails when the build fails. CI does not keep the `dist/` that it builds. The release job that the release milestone (M7) adds will build again before `npm publish`, because the opencode installer runs no scripts.
+The job `check` in [CI](#ci) runs `bun run build` on each push, and it fails when the build fails. CI does not keep the `dist/` that it builds. The job `publish` of the [release workflow](#release-workflow) builds again before `npm publish`, because the opencode installer runs no scripts.
 
 ### Local Plugin file
 
