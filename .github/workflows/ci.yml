@@ -46,6 +46,7 @@ jobs:
       - run: bun run test
       - run: bun run spelling
       - run: bun run check:versions
+      - run: bun run build
 
   # In the push run, finds an open pull request that is not a draft for the pushed branch.
   # A push to main always runs `image`, so main needs no search.
