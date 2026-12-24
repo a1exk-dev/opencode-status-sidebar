@@ -2,7 +2,7 @@
 
 [Back to the docs index](../../README.md#docs)
 
-This file tells you how to set up the project, run the checks, and find the code. For the plugin itself, read the [README](../../README.md).
+This file tells you how to set up the project, run the checks, and find the code. For the plugin itself, read the [README](../../README.md). The Operator is the owner of this repo, who controls the project and its agents.
 
 ## Set up the project
 
@@ -112,7 +112,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 | Workflow        | When it runs                                                              | What it does                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | Passes only `release/X.Y.Z` and `hotfix/<name>` from this repo, with a correct version. See [Version check](#version-check).                      |
-| `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
+| `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the Operator's pull requests from this repo that are not drafts.                                                   |
 | `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
 | `release`       | A pull request into `main` merges                                         | Makes the tag and the GitHub Release, and publishes to npm. See [Release workflow](#release-workflow).                                            |
 
@@ -158,7 +158,11 @@ The job `publish` starts after `release` passes. It checks out the tag, runs `bu
 | The package is not on npm             | Fails, because the first publish is manual. npm accepts a trusted publisher only for a package that exists. |
 | A different npm or network error      | Fails and shows the error. During the wait, the script asks npm again until the time limit.                 |
 
-`scripts/npm-state.ts` reads the answer of npm, and `scripts/publish-plan.ts` selects the action and waits. When a package has only the npm placeholder `0.0.0-stage`, the script handles the package as not on npm.
+`scripts/npm-state.ts` reads the answer of npm, and `scripts/publish-plan.ts` selects the action. `scripts/publish-version.ts` publishes and waits. npm caches its answer for 5 minutes for each URL, so `scripts/publish.ts` uses a new URL for each request.
+
+When `npm publish` fails, npm can already have the version, for example when the connection stops after the upload. The script then waits up to 3 minutes for npm to show the version. If npm shows the version, the job passes. Else the job fails, and the log shows the npm error.
+
+When a package has only the npm placeholder `0.0.0-stage`, the script handles the package as not on npm.
 
 The job `publish` has only the permissions `id-token: write` and `contents: read`. The repo holds no npm token, because npm accepts the job as a trusted publisher. npm examines the file name `release.yml`, so do not change this name. `publishConfig` in `package.json` makes the package public and adds the provenance.
 
@@ -547,14 +551,14 @@ The Operator can accept a small visual problem. Then open an issue for the probl
 
 Do these checks after the workflows of the merge into `main` end:
 
-| Check           | Who          | What you do                                                                                                                                                                             | Correct result                                                         |
-| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Tag             | The agent    | `git ls-remote --tags origin vX.Y.Z`                                                                                                                                                    | The tag is on the merge commit of the release pull request.            |
-| GitHub Release  | The agent    | `gh release view vX.Y.Z`                                                                                                                                                                | The text is the changelog entry of this version.                       |
-| npm version     | The agent    | `npm view @a1exk-dev/opencode-status-sidebar version`                                                                                                                                   | npm shows the new version.                                             |
-| Back-merge      | The agent    | `gh pr list --base develop --head main --state all --limit 1`                                                                                                                           | The pull request of this release from `main` into `develop` is merged. |
-| Install by name | The agent    | Do steps 3 to 5 of [the preparation](#prepare-the-checks) in the newest opencode version, with a new folder. Use `@a1exk-dev/opencode-status-sidebar` as the second argument of step 3. | The Sidebar draws, and the versions footer shows the new version.      |
-| npm page        | The Operator | Open `https://www.npmjs.com/package/@a1exk-dev/opencode-status-sidebar`. npm refuses automated page loads.                                                                              | The page shows the README, the images, and the new version.            |
+| Check           | Who          | What you do                                                                                                                                                                             | Correct result                                                                      |
+| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tag             | The agent    | `git ls-remote --tags origin vX.Y.Z`                                                                                                                                                    | The tag is on the merge commit of the release pull request.                         |
+| GitHub Release  | The agent    | `gh release view vX.Y.Z`                                                                                                                                                                | The text is the changelog entry of this version.                                    |
+| npm version     | The agent    | `npm view @a1exk-dev/opencode-status-sidebar version`                                                                                                                                   | npm shows the new version.                                                          |
+| Back-merge      | The agent    | `gh pr list --base develop --head main --state all --limit 1`                                                                                                                           | The pull request of this release from `main` into `develop` has the state `MERGED`. |
+| Install by name | The agent    | Do steps 3 to 5 of [the preparation](#prepare-the-checks) in the newest opencode version, with a new folder. Use `@a1exk-dev/opencode-status-sidebar` as the second argument of step 3. | The Sidebar draws, and the versions footer shows the new version.                   |
+| npm page        | The Operator | Open `https://www.npmjs.com/package/@a1exk-dev/opencode-status-sidebar`. npm refuses automated page loads.                                                                              | The page shows the README, the images, and the new version.                         |
 
 When a check after the publish fails, a hotfix release corrects the problem.
 

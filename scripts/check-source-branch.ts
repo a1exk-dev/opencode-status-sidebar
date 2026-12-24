@@ -1,6 +1,6 @@
-import { errorAnnotation } from './annotation.ts';
+import { failJob } from './job.ts';
 import { checkRelease } from './release-check.ts';
-import { readReleaseFiles } from './release-files.ts';
+import { readReleaseInput } from './release-input.ts';
 import { findSourceBranchError } from './source-branch.ts';
 
 const headRef = process.env.HEAD_REF ?? '';
@@ -12,14 +12,11 @@ const branchError = findSourceBranchError({
 
 const result =
   branchError === undefined
-    ? checkRelease({ headRef, ...readReleaseFiles(), mergeCommitTags: [] })
+    ? checkRelease({ headRef, ...readReleaseInput(), mergeCommitTags: [] })
     : { errors: [branchError] };
 
 if ('errors' in result) {
-  for (const error of result.errors) {
-    process.stdout.write(`${errorAnnotation(error)}\n`);
-  }
-  process.exitCode = 1;
+  failJob(result.errors);
 } else {
   process.stdout.write(`${headRef} can merge into main as version ${result.version}.\n`);
 }

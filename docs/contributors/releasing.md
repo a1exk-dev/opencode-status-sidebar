@@ -2,7 +2,7 @@
 
 [Back to the docs index](../../README.md#docs)
 
-This page tells a maintainer how to release a version, and what to do when a job of the release fails. The Operator is the person who controls the project and its agents.
+This page tells a maintainer how to release a version, and what to do when a job of the release fails. The Operator is the owner of this repo, who controls the project and its agents.
 
 A merge into `main` releases the version. It starts 2 workflows, and each of them can fail without the other:
 
@@ -14,9 +14,9 @@ A merge into `main` releases the version. It starts 2 workflows, and each of the
 
 The development guide gives the details of the [release workflow](development.md#release-workflow) and the [version check](development.md#version-check).
 
-2 releases need more work on npm:
+These 2 releases need more work on npm:
 
-- **1.0.0:** do also the steps of [the first publish](#the-first-publish).
+- **1.0.0:** also do the steps of [the first publish](#the-first-publish).
 - **The release after 1.0.0:** before step 6, [add the trusted publisher](#the-trusted-publisher).
 
 ## Release a version
@@ -52,19 +52,21 @@ There is no script that prepares a release. An agent can do steps 1 and 2 with t
 
 ## The first publish
 
-npm accepts a trusted publisher only for a package that exists. Thus the Operator publishes 1.0.0 by hand, and the job `publish` fails for 1.0.0. This failure is expected. Its error says that the package is not on npm.
+npm accepts a trusted publisher only for a package that exists. Thus the Operator publishes 1.0.0 by hand, and the first run of the job `publish` fails. This is the expected result. The error says that the package is not on npm.
 
 After the merge of 1.0.0 into `main`, the Operator does these steps:
 
 1. Make sure that the job `release` passed, because the next steps need its tag.
-2. Make `main` the default branch of the repo on GitHub. npm uses the default branch for the relative links and the images of the README.
+2. Set the default branch of the repo on GitHub to `main`. `CONTRIBUTING.md` and `AGENTS.md` already name `main`, but the setting on GitHub changes only in this step. npm uses the default branch for the relative links and the images of the README.
 3. Get the tag, in a clone with no changed files:
 
    ```sh
    git fetch origin --tags
    ```
 
-4. CAUTION: Publish only from the tag `v1.0.0`. You cannot publish the same version again with different contents.
+CAUTION: Publish only from the tag `v1.0.0`. You cannot publish the same version again with different contents.
+
+4. Build the tag and publish it:
 
    ```sh
    git checkout v1.0.0
@@ -82,11 +84,18 @@ After the merge of 1.0.0 into `main`, the Operator does these steps:
 
 6. Run the job `publish` again, as [Run a failed job again](#run-a-failed-job-again) tells you. The job finds the version on npm, publishes nothing, and passes.
 
-1.0.0 has no provenance, because npm makes the provenance only in a CI workflow. `--provenance=false` replaces the value `true` of `publishConfig` in `package.json`.
+If the build of `v1.0.0` fails, you cannot publish 1.0.0. Do these steps:
+
+1. Release the hotfix 1.0.1, as [Release a version](#release-a-version) tells you. Its job `publish` also fails, because the package is still not on npm.
+2. Do the steps of this section with the tag `v1.0.1` in place of `v1.0.0`.
+
+The trusted publisher then goes before the release after 1.0.1.
+
+The version of the first publish has no provenance, because npm makes the provenance only in a CI workflow. `--provenance=false` replaces the value `true` of `publishConfig` in `package.json`.
 
 ## The trusted publisher
 
-The trusted publisher lets the job `publish` publish to npm without a token. The Operator adds it one time, directly before the release after 1.0.0.
+The trusted publisher lets the job `publish` publish to npm without a token. The Operator adds it one time, directly before the release after the first publish.
 
 On npm, open the settings of the package `@a1exk-dev/opencode-status-sidebar`. In the section for trusted publishing, select GitHub Actions and fill in these fields:
 
@@ -123,7 +132,7 @@ gh run rerun <run-id> --failed
 
 For `back-merge`, use `back-merge.yml` in the first command.
 
-A second run of `release` or `publish` is safe, because each job skips the work that is already done. The second run uses the same merge commit, so it cannot use a later correction. GitHub permits a second run for 30 days after the first run.
+A second run of `release` or `publish` is safe, because each job skips the parts that exist. The second run uses the same merge commit, so it cannot use a later correction. GitHub permits a second run for 30 days after the first run.
 
 ### The job `release` fails
 
@@ -148,14 +157,16 @@ A hotfix branch is correct here only when the version is the last tag plus 1 pat
 
 At this point, the tag and the GitHub Release exist. Do not move or delete the tag.
 
-| Cause                                                           | What you do                                                                                                                                                                               |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The package is not on npm                                       | For 1.0.0, this failure is expected. Do the steps of [the first publish](#the-first-publish).                                                                                             |
-| npm refuses the login or the permission in `npm publish`        | Examine each field and each limit of [the trusted publisher](#the-trusted-publisher). When it is incorrect or expired, delete it and add a new one. Then run the job again.               |
-| npm did not show the version in 600 seconds                     | The publish itself is complete. Wait until `npm view @a1exk-dev/opencode-status-sidebar@X.Y.Z version` gives the version. Then run the job again. It publishes nothing and passes.        |
-| `npm publish` fails in a second run, because the version exists | npm caches its answer for up to 5 minutes, so the job did not see the version. Wait 5 minutes and run the job again.                                                                      |
-| A temporary npm or network error                                | Run the job again.                                                                                                                                                                        |
-| The build fails, or the contents of the tag are incorrect       | When a second run gives the same error, release a hotfix. The job always builds the tag, so a correction needs a new version. The incorrect version keeps its tag and its GitHub Release. |
+A failed `npm publish` does not always fail the job, because npm can already have the version. The job asks npm for the version for up to 3 minutes. If npm shows the version, the job passes. Else the job fails, and its log shows the npm error.
+
+| Cause                                                                                           | What you do                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The package is not on npm                                                                       | This is the expected result for 1.0.0. Do the steps of [the first publish](#the-first-publish).                                                                                                                                                                                                                  |
+| npm refuses the login or the permission in `npm publish`                                        | Examine each field and each limit of [the trusted publisher](#the-trusted-publisher). When a field is incorrect or the trusted publisher expired, delete the trusted publisher and add a new one. Then run the job again.                                                                                        |
+| npm did not show the version in 600 seconds                                                     | The publish itself is complete. Wait until `npm view @a1exk-dev/opencode-status-sidebar@X.Y.Z version` gives the version. Then run the job again. It publishes nothing and passes.                                                                                                                               |
+| `npm publish` fails because the version exists, and npm did not show the version in 180 seconds | An earlier run published the version. Wait until the `npm view` command of the row above gives the version. Then run the job again. It publishes nothing and passes.                                                                                                                                             |
+| A temporary npm or network error                                                                | Run the job again.                                                                                                                                                                                                                                                                                               |
+| The build fails, or the contents of the tag are incorrect                                       | When a second run gives the same error, release a hotfix. The job always builds the tag, so a correction needs a new version. The incorrect version keeps its tag and its GitHub Release. If the package is not on npm, also do the steps of [the first publish](#the-first-publish) with the tag of the hotfix. |
 
 ### The job `back-merge` fails
 
@@ -191,9 +202,9 @@ An agent can correct the conflict with the skill `semver`. The skill uses the br
    gh pr merge <number> --disable-auto
    ```
 
-5. CAUTION: Merge this pull request only with a merge commit. A squash merge loses the history of `main`, and you cannot undo it.
+CAUTION: Merge this pull request only with a merge commit. A squash merge loses the history of `main`, and you cannot undo it.
 
-   When the checks pass, merge the pull request:
+5. When the checks pass, merge the pull request:
 
    ```sh
    gh pr merge <number> --merge

@@ -1,6 +1,8 @@
 import { readTopEntry } from './changelog.ts';
+import { parseVersion, TAG_PREFIX, tagOf } from './version.ts';
+import type { Version } from './version.ts';
 
-export interface ReleaseFiles {
+export interface ReleaseInput {
   // The head branch of the pull request into main.
   headRef: string;
   packageVersion: string;
@@ -14,21 +16,12 @@ export interface ReleaseFiles {
 // `text` is the changelog entry without its heading and without the link definitions.
 export type ReleaseCheck = { version: string; text: string } | { errors: Array<string> };
 
-type Version = readonly [major: number, minor: number, patch: number];
-
-function parseVersion(text: string, prefix: string): Version | undefined {
-  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(text.slice(prefix.length));
-  return text.startsWith(prefix) && match !== null
-    ? [Number(match[1]), Number(match[2]), Number(match[3])]
-    : undefined;
-}
-
 const compare = (a: Version, b: Version) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 function findLastVersion(tags: ReadonlyArray<string>): Version | undefined {
   return tags
     .flatMap((tag) => {
-      const version = parseVersion(tag, 'v');
+      const version = parseVersion(tag, TAG_PREFIX);
       return version === undefined ? [] : [version];
     })
     .toSorted(compare)
@@ -54,7 +47,7 @@ function findCorrectVersion(
   const version = release.join('.');
   if (last !== undefined && compare(release, last) <= 0) {
     return {
-      error: `The version of ${headRef} must be higher than the last tag v${last.join('.')}, but it is ${version}.`,
+      error: `The version of ${headRef} must be higher than the last tag ${tagOf(last.join('.'))}, but it is ${version}.`,
     };
   }
   return { version };
@@ -67,9 +60,9 @@ export function checkRelease({
   changelog,
   tags,
   mergeCommitTags,
-}: ReleaseFiles): ReleaseCheck {
+}: ReleaseInput): ReleaseCheck {
   // In a second run of the release, the tag of this release is not the last tag before it.
-  const ownTag = `v${packageVersion}`;
+  const ownTag = tagOf(packageVersion);
   const earlierTags = mergeCommitTags.includes(ownTag)
     ? tags.filter((tag) => tag !== ownTag)
     : tags;
