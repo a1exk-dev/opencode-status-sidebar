@@ -111,9 +111,25 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 
 | Workflow        | When it runs                                                              | What it does                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | The `source-branch` job passes only `release/X.Y.Z` and `hotfix/<name>` from this repo.                                                           |
+| `source-branch` | A pull request into `main` opens, changes, reopens, or gets a push        | Passes only `release/X.Y.Z` and `hotfix/<name>` from this repo, with a correct version. See [Version check](#version-check).                      |
 | `auto-merge`    | A pull request into `develop` opens, reopens, or becomes ready for review | Turns on squash auto-merge for the owner's pull requests from this repo that are not drafts.                                                      |
 | `back-merge`    | A pull request into `main` merges                                         | Opens or reuses the pull request from `main` into `develop`, and turns on auto-merge with a merge commit. Fails with the fix steps on a conflict. |
+
+### Version check
+
+The `source-branch` job finds the correct version from the branch name and the last `vX.Y.Z` tag. The job compares versions as numbers, so `0.10.0` is higher than `0.9.0`. The job ignores tags of a different form.
+
+| Branch          | Correct version                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `release/X.Y.Z` | `X.Y.Z`, which must be higher than the last tag. With no tag, each version is correct.     |
+| `hotfix/<name>` | The last tag plus 1 patch, for example `1.2.4` after `v1.2.3`. With no tag, the job fails. |
+
+These 2 values must agree with the correct version:
+
+- `version` in `package.json`.
+- The heading of the top entry in `CHANGELOG.md`, in the form `## [X.Y.Z] - YYYY-MM-DD`. An `Unreleased` section at the top fails the job.
+
+Each error names the expected value and the actual value. `scripts/release-check.ts` makes the comparison, and `scripts/changelog.ts` reads the top entry.
 
 ## Layout
 
