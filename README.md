@@ -62,6 +62,7 @@ For authors:
 For contributors:
 
 - [Development](docs/contributors/development.md): the setup, the scripts, and the code
+- [Releasing](docs/contributors/releasing.md): the steps of a release, and the recovery after a failed job
 - [Reporting bugs](docs/contributors/bug-reporting.md): how to report a bug or propose a feature
 
 ## Contributing
