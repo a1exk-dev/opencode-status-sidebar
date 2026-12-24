@@ -25,19 +25,20 @@ The Header is at the top of the Sidebar. It shows the path of the session folder
 
 A count of 0 does not show, except for `↑` and `↓`. The git rows do not show when the folder has no git repo. The Header reads the git state on the machine of the TUI.
 
-Below the Sidebar plugins, the versions footer shows the version of opencode and the version of this Plugin. `inherit` is the Theme, which takes each color from the current opencode theme.
+Below the Sidebar plugins, the versions footer shows the version of opencode, the version of this Plugin, and the name of the Theme. A Theme is a set of colors for the parts that the Plugin draws. The Theme `inherit` takes each color from the current opencode theme.
 
 ## All Sidebar plugins
 
 These facts apply to each Built-in Sidebar plugin:
 
 - A left click on the title row folds or expands a Sidebar plugin.
-- A long list shows the first 4 items, or the number that [the row limit](settings.md#the-row-limit) gives. A left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+- In `Skills`, `MCP`, and `Agents & shells`, a long list shows the first 4 items, or the number that [the row limit](settings.md#the-row-limit) gives. A left click on `↓ more` opens the full list, and a left click on `↑ less` closes it.
+- The row limit does not apply to `Todo`. It also does not apply to the lists below `more available` in `Skills` and `not used` in `MCP`, which show all items after a click.
 - A left click on a row with `+` opens it, and a left click on a row with `−` closes it.
 - Each list, description, and server starts closed after a restart, after you fold the Sidebar plugin, and after you change the session tab.
 - In a list, a long name ends with `…`.
 - While the pointer is on a title row, a subagent, or a shell, its name has the accent color.
-- In a folded title row, a count of 0 does not show. In a narrow sidebar, the gaps get shorter.
+- In a folded title row, a count of 0 does not show. In a narrow Sidebar, the gaps get shorter.
 - When a Sidebar plugin has an error, its body shows the error text. The other Sidebar plugins continue to draw.
 
 These marks have the same meaning in `Todo`, `Skills`, `MCP`, and `Agents & shells`:
@@ -155,7 +156,7 @@ When only a subagent used the skill, `@` and the agent name replace the text of 
   󰉖  codebase-design         project
 ```
 
-When 2 or more subagents used the skill, the row shows the name of the agent that used it first. When your session also used the skill, the row shows the text of the source. A failed load does not change this text.
+When 2 or more subagents used the skill, the row shows the name of the agent that used it first. The main agent can continue a subagent with a different agent. The row then shows the agent of the newest call that started before the load. When your session also used the skill, the row shows the text of the source. A failed load does not change this text.
 
 ### The loads of a skill
 
@@ -181,7 +182,7 @@ When folded, the title row shows the icon and the number of the used skills for 
 ▶ Skills:      󰀓  2  󰉖  4  󰆧  1  󱐥  1
 ```
 
-The loads in progress and the failed loads are first, each with its mark. Such a skill does not count in its source. All MCP servers have 1 count. When the counts do not fit in a narrow sidebar, `󱨧` and the total replace the counts of the sources.
+The loads in progress and the failed loads are first, each with its mark. Such a skill does not count in its source. All MCP servers have 1 count. When the counts do not fit in a narrow Sidebar, `󱨧` and the total replace the counts of the sources.
 
 ## `MCP`
 
@@ -292,7 +293,7 @@ The servers with a call in progress are first. Such a server does not count in i
 
 The oldest subagent is first. `└` shows a subagent that the subagent above it started. When the subagent that started it does not run, the row has no `└`. The time is the elapsed time of the current run. When a subagent runs again, the time starts again. An agent name has a maximum of 10 columns.
 
-A left click on a subagent opens its session. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc`. The key `up` also goes back, but only when the first row of the opencode picker is selected. Else, `up` selects the row above.
+A left click on a subagent opens its session. opencode draws no sidebar in the session of a subagent. To go back to the session that started the subagent, press `esc`. The key `up` also goes back, but only while you select the first row of the opencode picker. On each other row, `up` selects the row above.
 
 ### The background shells
 
@@ -351,7 +352,7 @@ The dialog only reads. It cannot stop the shell.
 
 ### The ended subagents
 
-When a subagent ends, it moves to the list of the ended subagents. The last row of `Agents & shells` gives the number of the ended subagents and the number of the failed ones. A left click on this row opens the list:
+When a subagent ends, it moves to the list of the ended subagents. The last row of `Agents & shells` gives the number of the ended subagents and the number of the failed subagents. The number of the failed subagents does not show when no subagent failed. A left click on this row opens the list:
 
 ```text
   5 ended · 1 failed                −
@@ -402,7 +403,7 @@ The Plugin shows a toast when a subagent starts or finishes, and when a backgrou
 
 These events give no toast of the Plugin:
 
-- A subagent fails. opencode shows its own toast `Session failed`.
+- A subagent fails. opencode shows its own toast `Session failed`. For a usage limit of the free models or of OpenCode Go, and for no access to OpenCode Go, opencode also shows no toast. The reason then shows in [the list of the ended subagents](#the-ended-subagents).
 - You or the agent stops a subagent or a shell.
 - The subagent or the shell is not from the session on the screen or from its subagents.
 
@@ -415,7 +416,7 @@ The toasts have these rules:
 - **Shell that moved to the background:** the time in the toast is the time since the move. The row in the Sidebar shows the time since the start of the command.
 - **Length:** a name or a command has a maximum of 60 columns.
 
-The toasts also show while you see no Sidebar: in the session of a subagent, with `Agents & shells` off, and with `sidebar: false`. Only [the option `toasts`](settings.md#options-of-one-sidebar-plugin) turns them off.
+The toasts also show while you do not see `Agents & shells`: in the session of a subagent, while opencode hides the sidebar, with `Agents & shells` off, and with `sidebar: false`. Only [the option `toasts`](settings.md#options-of-one-sidebar-plugin) turns them off. When you turn them off, the toasts that wait go away.
 
 The option `toasts` does not change the other toasts of the Plugin: the warnings for incorrect options and for [External Sidebar plugins](../authors/external-sidebar-plugins.md#toasts), and the errors for settings and fold states that the Plugin did not save.
 

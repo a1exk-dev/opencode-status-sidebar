@@ -213,4 +213,4 @@ A change in `cli.json` thus has no effect while the setting has a saved value. T
 
 The saved values apply to all projects.
 
-An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. The Plugin ignores the names that it does not know.
+An incorrect option in `cli.json` gives a warning toast when the Plugin starts, also when a saved value wins. Each warning toast stays on the screen for a minimum of 2 seconds before the next toast of the Plugin. The Plugin ignores the names that it does not know.

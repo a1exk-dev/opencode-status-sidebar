@@ -122,7 +122,7 @@ The other workflows enforce Git Flow. [CONTRIBUTING.md](../../CONTRIBUTING.md#me
 | `src/`     | The plugin source. The tests and the build read this folder. `src/tui.tsx` is the entry of the TUI part, and only this entry reads the Plugin Context of this Plugin. `src/server.ts` is the entry of the server part. |
 | `dist/`    | The output of `bun run build`. The package ships this folder, and `exports` points `./tui` to `dist/tui.js`, `./server` to `dist/server.js`, and `./sdk` to `dist/sdk.js` and `dist/sdk.d.ts`. Git ignores it.         |
 | `test/`    | The vitest tests.                                                                                                                                                                                                      |
-| `scripts/` | The scripts of the checks and the workflows, for example `check-version-pins.ts` and `check-source-branch.ts`.                                                                                                         |
+| `scripts/` | The scripts of the build, the checks, the workflows, and [the images of the README](#images-of-the-readme), for example `check-version-pins.ts` and `images.ts`.                                                       |
 
 ### The 2 parts of the Plugin
 
@@ -445,6 +445,11 @@ When a tool is absent or a step gives no result in time, the script stops with a
 | `fake-mcp-server.ts` | An MCP server on stdin and stdout. Its argument gives the names of the tools          |
 | `sign-in-server.ts`  | `startSignInServer()`, a remote MCP server that asks for a sign-in                    |
 | `sample-home.ts`     | `createSampleHome(options)`, a HOME folder with the config, the skills, and a project |
+
+The fake model has 2 limits:
+
+- One server plays the session one time. Start a new server for each run.
+- A subagent ends only when a turn names it as `endingSubagent`. Each other subagent never ends.
 
 ## Render tests
 

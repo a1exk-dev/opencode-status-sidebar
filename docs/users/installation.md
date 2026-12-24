@@ -93,9 +93,9 @@ With `@1`, opencode installs each newer version 1 automatically, and never versi
 
 ## Turn off the Plugin
 
-To get the opencode sidebar back, turn off the Plugin in the `/plugins` dialog. The id of the Plugin is `a1exk-dev.opencode-status-sidebar`.
+The id of the Plugin is `a1exk-dev.opencode-status-sidebar`. To get the opencode sidebar back, turn off this id below `TUI` in the `/plugins` dialog. The dialog turns off only the TUI part, and the server part continues to run.
 
-As an alternative, add an entry with `-` and this id after the package entry in `opencode.json`. When `cli.json` also has the package, add the entry there too:
+To turn off the 2 parts, add an entry with `-` and this id after the package entry in `opencode.json`. When `cli.json` also has the package, add the entry there too:
 
 ```json
 { "plugins": ["@a1exk-dev/opencode-status-sidebar", "-a1exk-dev.opencode-status-sidebar"] }
