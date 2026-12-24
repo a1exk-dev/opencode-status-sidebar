@@ -96,7 +96,7 @@ The `ci` workflow runs the checks. Each push to a branch starts one run of the c
 | A pull request from a fork, not a draft                                       | Runs                                                            | Runs                                   |
 | A draft pull request                                                          | Does not run                                                    | Does not run                           |
 
-- `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, and `check:versions`.
+- `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, `check:versions`, and `build`. `bun run check` does not build.
 - `image` builds the image and runs `docker compose run --rm dev`.
 - In the push run, the `pr` job finds an open pull request that is not a draft for the branch. `image` runs only when the `pr` job finds one, or on `main`.
 - A job that does not run never reports the name `check` or `image`. GitHub counts a skipped job as a passed check. Thus a skipped job shows the name `check (skipped)`, `image (skipped)`, or the expression of its name.
@@ -267,7 +267,7 @@ The imports in the `.d.ts` files end with `.ts` or `.tsx`. TypeScript finds the 
 
 The build stops with a non-zero exit code when `src/tui.tsx` is not there. The build prints this error on stderr, and it writes no file in `dist/`. `scripts/inline-json.ts` holds the JSON step, and `test/inline-json.test.ts` tests it. `scripts/rewrite-imports.ts` holds the rewrite, and `test/rewrite-imports.test.ts` tests it. `scripts/build-sources.ts` finds the source files and gives the output path of each file, and `test/build-sources.test.ts` tests it.
 
-CI does not build. The release job that the release milestone (M7) adds will build before `npm publish`, because the opencode installer runs no scripts.
+The job `check` in [CI](#ci) runs `bun run build` on each push, and it fails when the build fails. CI does not keep the `dist/` that it builds. The release job that the release milestone (M7) adds will build again before `npm publish`, because the opencode installer runs no scripts.
 
 ### Local Plugin file
 
