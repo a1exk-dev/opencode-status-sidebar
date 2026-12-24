@@ -1,8 +1,10 @@
 # Author guide for External Sidebar plugins
 
+[Back to the docs index](../../README.md#docs)
+
 This guide is the reference for the author of an External Sidebar plugin. An External Sidebar plugin is a Sidebar plugin that your own Plugin adds to the Sidebar of opencode-status-sidebar.
 
-A user finds the installation and the options in the [README](../README.md#external-sidebar-plugins).
+A user finds the [installation](../users/installation.md#external-sidebar-plugins) and the [options](../users/settings.md#options-and-sequence-of-an-external-sidebar-plugin) in the user pages.
 
 ## Requirements
 
@@ -630,4 +632,4 @@ This is the time of support:
 - Each release of a major version supports all contract versions that this major version supported before.
 - A major release can end the support for old contract versions.
 
-After the end of the support, build your Plugin with the new version of `/sdk` and publish it. Until then, a user can [stay on the old major version](../README.md#stay-on-a-major-version).
+After the end of the support, build your Plugin with the new version of `/sdk` and publish it. Until then, a user can [stay on the old major version](../users/installation.md#stay-on-a-major-version).

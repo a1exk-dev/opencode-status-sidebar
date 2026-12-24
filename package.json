@@ -1,7 +1,7 @@
 {
   "name": "@a1exk-dev/opencode-status-sidebar",
-  "version": "0.0.0",
-  "description": "A sidebar of foldable Sidebar plugins for the opencode 2 TUI.",
+  "version": "1.0.0",
+  "description": "Sidebar for the opencode 2 TUI with foldable plugins for context, speed, todos, skills, MCP servers, agents, and shells.",
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -25,6 +25,10 @@
       "import": "./dist/sdk.js"
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "node scripts/build.ts && tsc --project tsconfig.sdk.json",
     "check": "bun run --sequential --no-exit-on-error lint format typecheck test spelling check:versions",
@@ -32,6 +36,7 @@
     "check:versions": "node scripts/check-version-pins.ts",
     "fix": "oxfmt && oxlint --fix",
     "format": "oxfmt --check",
+    "images": "node scripts/images.ts",
     "lint": "oxlint",
     "spelling": "cspell --no-progress \"**/*.{md,ts,tsx}\"",
     "test": "vitest run",
