@@ -12,7 +12,7 @@ Open an issue before you start a large change. The owner can then tell you if th
 
 ## Branches
 
-The project uses Git Flow. `develop` is the default branch.
+The project uses Git Flow. `main` is the default branch, and `develop` is the development branch.
 
 | Branch           | Start from | Merge into |
 | ---------------- | ---------- | ---------- |
@@ -22,6 +22,12 @@ The project uses Git Flow. `develop` is the default branch.
 | `hotfix/<name>`  | `main`     | `main`     |
 
 Open your pull requests into `develop`. Only `release/*` and `hotfix/*` branches merge into `main`.
+
+`gh pr create` uses the default branch when you give no base branch. Thus give `--base develop`:
+
+```sh
+gh pr create --base develop
+```
 
 ## Commits
 
