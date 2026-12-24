@@ -43,8 +43,9 @@ bun run check
 | `bun run spelling`       | Runs cspell on the Markdown and source files.                                                                   |
 | `bun run check:versions` | Fails when the version pins disagree. See [Version pins](#version-pins).                                        |
 | `bun run check:template` | Runs the checks of the template repo with this Plugin. See [Check the template repo](#check-the-template-repo). |
+| `bun run images`         | Makes the images of the README. See [Images of the README](#images-of-the-readme).                              |
 
-`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template`.
+`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template` or `images`.
 
 ## Container
 
@@ -398,6 +399,50 @@ bun run check:template /absolute/path/to/opencode-status-sidebar-plugin-template
 The script does not draw. To see the sample `Prompts` in opencode, obey the README of the template repo.
 
 When you correct `build.ts` of the template repo, name the correction in `CHANGELOG.md`. The existing copies of the template repo do not get it.
+
+## Images of the README
+
+`bun run images` makes `docs/images/sidebar.png` and `docs/images/settings.png`. Run it after a change of the look, examine the 2 images, and commit them. A run takes approximately 1 minute.
+
+```sh
+bun run images
+```
+
+The script needs these tools on the machine:
+
+| Tool                                                    | How the script finds it                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| opencode, tmux, git, npm, bun, and `ps`                 | In the `PATH`                                                                                          |
+| JetBrainsMono Nerd Font                                 | With `fc-list` of fontconfig                                                                           |
+| `chrome-headless-shell`, the headless shell of Chromium | `CHROMIUM_PATH`, then the newest version of Playwright, then the `PATH`. A full Chromium does not work |
+
+To get the headless shell, run this command:
+
+```sh
+npx playwright install chromium-headless-shell
+```
+
+The script does these steps in a new temporary folder:
+
+1. It examines the tools and the font.
+2. It runs `bun run build` and `npm pack`.
+3. It starts opencode with the `.tgz` file in its own tmux server. opencode gets a new HOME folder and a sample project, and it does not read your config.
+4. It plays a session about passkey sign-in with a fake model and small MCP servers. It calls no real model.
+5. It draws the screen with Chromium and writes the 2 images.
+
+When a tool is absent or a step gives no result in time, the script stops with an error that names the cause. It then changes no image. At the end, it stops the processes that it started and deletes the temporary folder.
+
+2 runs show the same session. Small differences stay, because opencode measures real times and its spinners move.
+
+`scripts/images/` holds the control of opencode and the drawing. `scripts/sample-session/` holds the parts that a different check can use again:
+
+| Module               | What it gives                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `session.ts`         | The prompts of the user and the answers of the fake model                             |
+| `fake-model.ts`      | `startFakeModel(session)`, a model server on `127.0.0.1` that plays a session         |
+| `fake-mcp-server.ts` | An MCP server on stdin and stdout. Its argument gives the names of the tools          |
+| `sign-in-server.ts`  | `startSignInServer()`, a remote MCP server that asks for a sign-in                    |
+| `sample-home.ts`     | `createSampleHome(options)`, a HOME folder with the config, the skills, and a project |
 
 ## Render tests
 
