@@ -4,7 +4,9 @@ This file tells you how to send a change to the code or the docs. To report a bu
 
 ## Start with an issue
 
-Open an issue before you start a large change. The owner can then tell you if the change fits the project.
+The Operator is the owner of this repo, who controls the project and its agents.
+
+Open an issue before you start a large change. The Operator can then tell you if the change fits the project.
 
 ## Set up the project
 
@@ -12,7 +14,7 @@ Open an issue before you start a large change. The owner can then tell you if th
 
 ## Branches
 
-The project uses Git Flow. `develop` is the default branch.
+The project uses Git Flow. `main` is the default branch, and `develop` is the development branch.
 
 | Branch           | Start from | Merge into |
 | ---------------- | ---------- | ---------- |
@@ -22,6 +24,12 @@ The project uses Git Flow. `develop` is the default branch.
 | `hotfix/<name>`  | `main`     | `main`     |
 
 Open your pull requests into `develop`. Only `release/*` and `hotfix/*` branches merge into `main`.
+
+`gh pr create` uses the default branch when you give no base branch. Thus give `--base develop`:
+
+```sh
+gh pr create --base develop
+```
 
 ## Commits
 
@@ -47,7 +55,7 @@ Add one line for your change below the `Unreleased` heading of [CHANGELOG.md](CH
 
 ### Merge rules
 
-GitHub protects `main` and `develop` with a ruleset for each branch. The rulesets apply to all persons, also to the owner.
+GitHub protects `main` and `develop` with a ruleset for each branch. The rulesets apply to all persons, also to the Operator.
 
 | Rule                         | `develop`            | `main`                            |
 | ---------------------------- | -------------------- | --------------------------------- |
@@ -58,16 +66,16 @@ GitHub protects `main` and `develop` with a ruleset for each branch. The ruleset
 | Deletion and force push      | Not permitted        | Not permitted                     |
 
 - A feature or bugfix pull request into `develop` merges as one squash commit. GitHub uses the pull request title as the commit title. Thus write the pull request title in the Conventional Commits form.
-- The `source-branch` check passes only for `release/X.Y.Z` and `hotfix/<name>` branches of this repo. Open these pull requests with `--base main`.
+- The `source-branch` check passes only for `release/X.Y.Z` and `hotfix/<name>` branches of this repo. The version in `package.json` and the top entry of `CHANGELOG.md` must also be correct, as the [version check](docs/contributors/development.md#version-check) tells. Open these pull requests with `--base main`.
 - When a pull request merges, GitHub deletes its head branch. The rulesets keep `main` and `develop`.
-- A pull request from a fork starts CI only after the owner approves the run.
+- A pull request from a fork starts CI only after the Operator approves the run.
 
 ### Auto-merge
 
-Only the owner merges pull requests.
+Only the Operator merges pull requests.
 
-- When the owner opens a pull request from this repo into `develop`, a workflow turns on squash auto-merge. The workflow also does this when the pull request becomes ready for review. GitHub then merges the pull request when the required checks pass. A draft pull request gets no auto-merge.
-- Pull requests into `main` get no auto-merge. The owner merges them with a merge commit.
+- When the Operator opens a pull request from this repo into `develop`, a workflow turns on squash auto-merge. The workflow also does this when the pull request becomes ready for review. GitHub then merges the pull request when the required checks pass. A draft pull request gets no auto-merge.
+- Pull requests into `main` get no auto-merge. The Operator merges them with a merge commit.
 - After a pull request merges into `main`, a workflow opens a pull request from `main` into `develop`, or reuses the open one. The workflow turns on auto-merge with a merge commit. When the pull request has a conflict, the workflow fails and gives the steps to fix the conflict.
 
 ## License

@@ -22,3 +22,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. Before you e
 ## Before you write text that a human reads
 
 - Before you write text that a human reads, use the Skill tool to load the human-communication Skill. This text includes chat messages, questions, reports, code comments, and documents for persons. If your platform has no Skill tool, read `.agents/skills/human-communication/SKILL.md`.
+
+## After a merge into `develop` or a `release/*` branch
+
+- Close each issue that the pull request completes, because GitHub obeys `Closes #<number>` only on the default branch `main`. In the closing comment, link the pull request: `gh issue close <number> --comment "Merged in <pull request URL>"`.
