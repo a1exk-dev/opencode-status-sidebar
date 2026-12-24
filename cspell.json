@@ -1,0 +1,38 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "ignorePaths": [
+    ".agents/",
+    ".claude/",
+    "node_modules/",
+    "coverage/",
+    "dist/",
+    "bun.lock",
+    "skills-lock.json"
+  ],
+  "ignoreRegExpList": ["/%[0-9A-F]{2}\\w*/g", "/\\w+…/g"],
+  "words": [
+    "actioned",
+    "Aliaksandr",
+    "catppuccin",
+    "codemode",
+    "COLORTERM",
+    "fontconfig",
+    "IHDR",
+    "Katkou",
+    "keymap",
+    "mattpocock",
+    "NOSYSTEM",
+    "numstat",
+    "opencode",
+    "opentui",
+    "Renderable",
+    "scrollbox",
+    "todowrite",
+    "truecolor",
+    "TTFT",
+    "wayfinder",
+    "wayfinding",
+    "xlarge"
+  ]
+}

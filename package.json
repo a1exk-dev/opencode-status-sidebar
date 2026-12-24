@@ -1,0 +1,81 @@
+{
+  "name": "@a1exk-dev/opencode-status-sidebar",
+  "version": "1.0.0",
+  "description": "Sidebar for the opencode 2 TUI with foldable plugins for context, speed, todos, skills, MCP servers, agents, and shells.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "sidebar",
+    "tui"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a1exk-dev/opencode-status-sidebar.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./server": "./dist/server.js",
+    "./tui": "./dist/tui.js",
+    "./sdk": {
+      "types": "./dist/sdk.d.ts",
+      "import": "./dist/sdk.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "node scripts/build.ts && tsc --project tsconfig.sdk.json",
+    "check": "bun run --sequential --no-exit-on-error lint format typecheck test spelling check:versions",
+    "check:template": "node scripts/check-template.ts",
+    "check:versions": "node scripts/check-version-pins.ts",
+    "fix": "oxfmt && oxlint --fix",
+    "format": "oxfmt --check",
+    "images": "node scripts/images.ts",
+    "lint": "oxlint",
+    "spelling": "cspell --no-progress \"**/*.{md,ts,tsx}\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "0.3.0",
+    "@opencode/plugin": "^2.6.4",
+    "@opencode/theme": "^2.6.4",
+    "@opentui/core": "^0.9.13",
+    "@opentui/solid": "^0.9.13",
+    "@types/node": "^26.6.12",
+    "cspell": "^10.7.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "solid-js": "^1.9.17",
+    "tsrs": "^7.1.0",
+    "typescript": "^7.1.2",
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "solid-js": ">=1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentui/core": {
+      "optional": true
+    },
+    "@opentui/solid": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=26.4"
+  },
+  "packageManager": "bun@1.4.4"
+}
