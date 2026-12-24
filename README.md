@@ -1,6 +1,6 @@
 # OpenCode Status Sidebar
 
-This Plugin replaces the sidebar of the opencode 2 TUI with foldable Sidebar plugins for the context window, the todo list, the subagents, and more.
+This Plugin replaces the sidebar of the opencode 2 TUI with foldable Sidebar plugins for the context window, the todo list, the subagents, and more. It comes with 6 Built-in Sidebar plugins, and you can add your own.
 
 <p>
   <a href="docs/images/sidebar.png"><img src="docs/images/sidebar.png" width="49%" alt="The Sidebar at the right of an opencode session"></a>
@@ -11,14 +11,23 @@ This Plugin replaces the sidebar of the opencode 2 TUI with foldable Sidebar plu
 
 A Sidebar plugin is one widget in the Sidebar. You can fold it, move it, or turn it off.
 
+### Built-in Sidebar plugins
+
+These Sidebar plugins come with the Plugin:
+
 - **`Context`** shows how full the context window is, and what fills it.
 - **`Speed`** shows the time to the first token and the tokens per second, with a chart of the last turns.
 - **`Todo`** shows the progress of the todo list of the agent, and the item in progress.
 - **`Skills`** shows the skills that the session and its subagents used, and the source of each skill.
 - **`MCP`** shows the state of the MCP servers, and the calls of each server and tool.
 - **`Agents & shells`** shows the running subagents, the background shells, and the ended subagents.
-- **The settings view** changes the Sidebar while opencode runs, with no edit of a file.
-- **External Sidebar plugins** are Sidebar plugins that you or other authors write. You can add them to the Sidebar.
+
+### Your own Sidebar plugins
+
+You can extend the Sidebar with External Sidebar plugins. These are Sidebar plugins that you or other authors write. They show in the Sidebar and in the settings view together with the Built-in Sidebar plugins.
+
+- **To write one,** read the [author guide](docs/authors/external-sidebar-plugins.md). It has an example and the shared parts for the same look.
+- **To add one from a different author,** read [External Sidebar plugins](docs/users/installation.md#external-sidebar-plugins) in the installation page.
 
 ## Requirements
 
@@ -45,7 +54,7 @@ For a remote server, also do the steps in [Remote server](docs/users/installatio
 
 ## Settings
 
-Type `/status-sidebar` in the prompt to open the settings view. You can also click the gear at the bottom of the Sidebar. The [settings page](docs/users/settings.md) gives the keys and all options for `cli.json`.
+Type `/status-sidebar` in the prompt to open the settings view. It changes the Sidebar while opencode runs, with no edit of a file. You can also click the gear at the bottom of the Sidebar to open it. The [settings page](docs/users/settings.md) gives the keys and all options for `cli.json`.
 
 ## Docs
 
