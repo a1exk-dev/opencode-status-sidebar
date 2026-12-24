@@ -2,40 +2,34 @@
 // The release workflow runs this script after a pull request merges into main.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { errorAnnotation } from './annotation.ts';
+import { failJob, runJob } from './job.ts';
+import { readEnv } from './read-env.ts';
 import { checkRelease } from './release-check.ts';
-import { readReleaseFiles } from './release-files.ts';
+import { readReleaseInput } from './release-input.ts';
 import { findAbsentParts } from './release-parts.ts';
+import { tagOf } from './version.ts';
 
-function readEnv(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === '') {
-    throw new Error(`The environment variable ${name} is absent.`);
-  }
-  return value;
-}
-
+// When a command fails, the message of its error also has its stderr.
 const run = (command: string, args: Array<string>, input?: string) =>
   execFileSync(command, args, { encoding: 'utf8', input });
 
-const mergeSha = readEnv('MERGE_SHA');
-const outputFile = readEnv('GITHUB_OUTPUT');
-const mergeCommitTags = run('git', ['tag', '--points-at', mergeSha]).split('\n');
+function release(): void {
+  const mergeSha = readEnv('MERGE_SHA');
+  const outputFile = readEnv('GITHUB_OUTPUT');
+  const mergeCommitTags = run('git', ['tag', '--points-at', mergeSha]).split('\n');
 
-const result = checkRelease({
-  headRef: readEnv('HEAD_REF'),
-  ...readReleaseFiles(),
-  mergeCommitTags,
-});
-
-if ('errors' in result) {
-  for (const error of result.errors) {
-    process.stdout.write(`${errorAnnotation(error)}\n`);
+  const result = checkRelease({
+    headRef: readEnv('HEAD_REF'),
+    ...readReleaseInput(),
+    mergeCommitTags,
+  });
+  if ('errors' in result) {
+    failJob(result.errors);
+    return;
   }
-  process.exitCode = 1;
-} else {
+
   const { version, text } = result;
-  const tag = `v${version}`;
+  const tag = tagOf(version);
   // `gh release view` has the same exit code for an absent release and a network error, so read the list.
   const releaseTags = run('gh', [
     'api',
@@ -63,3 +57,5 @@ if ('errors' in result) {
 
   appendFileSync(outputFile, `version=${version}\n`);
 }
+
+await runJob(release);

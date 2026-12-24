@@ -1,3 +1,5 @@
+import { tagOf } from './version.ts';
+
 export interface ReleaseState {
   mergeCommitTags: ReadonlyArray<string>;
   // The tag of each GitHub Release that is not a draft.
@@ -14,6 +16,6 @@ export function findAbsentParts(
   version: string,
   { mergeCommitTags, releaseTags }: ReleaseState,
 ): AbsentParts {
-  const tag = `v${version}`;
+  const tag = tagOf(version);
   return { tag: !mergeCommitTags.includes(tag), release: !releaseTags.includes(tag) };
 }

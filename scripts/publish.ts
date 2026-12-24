@@ -2,9 +2,11 @@
 // The release workflow runs this script on the tag of the release, after the build.
 import { execFileSync } from 'node:child_process';
 import packageJson from '../package.json' with { type: 'json' };
-import { errorAnnotation } from './annotation.ts';
+import { runJob } from './job.ts';
 import { readNpmState } from './npm-state.ts';
-import { planPublish, waitForVersion } from './publish-plan.ts';
+import { planPublish } from './publish-plan.ts';
+import { readEnv } from './read-env.ts';
+import { waitForVersion } from './wait-for-version.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const PUBLISH_TIMEOUT_MS = 300_000;
@@ -30,10 +32,7 @@ async function readState(version: string) {
 }
 
 async function publish(): Promise<void> {
-  const version = process.env.VERSION;
-  if (version === undefined || version === '') {
-    throw new Error('The environment variable VERSION is absent.');
-  }
+  const version = readEnv('VERSION');
   const target = `${name}@${version}`;
 
   if (planPublish(name, await readState(version)) === 'skip') {
@@ -51,10 +50,4 @@ async function publish(): Promise<void> {
   process.stdout.write(`npm shows ${target}.\n`);
 }
 
-try {
-  await publish();
-} catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  process.stdout.write(`${errorAnnotation(message)}\n`);
-  process.exitCode = 1;
-}
+await runJob(publish);
