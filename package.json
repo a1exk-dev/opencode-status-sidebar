@@ -1,6 +1,6 @@
 {
   "name": "@a1exk-dev/opencode-status-sidebar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sidebar for the opencode 2 TUI with foldable plugins for context, speed, todos, skills, MCP servers, agents, and shells.",
   "keywords": [
     "opencode",

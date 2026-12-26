@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## [1.0.1] - 2026-12-26
 
 ### Changed
 
-- Correct each color that is hard to read in the Sidebar and the dialogs, and use the full accent of the opencode theme. External Sidebar plugins get the same colors ([#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
-- Show a background, not the accent color, on the selected row of the settings view and on the row below the pointer ([#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
+- Correct each color that is hard to read in the Sidebar and the dialogs, and use the full accent of the opencode theme. External Sidebar plugins get the same colors ([`e9321a1`](https://github.com/a1exk-dev/opencode-status-sidebar/commit/e9321a1), [#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
+- Show a background, not the accent color, on the selected row of the settings view and on the row below the pointer ([`e9321a1`](https://github.com/a1exk-dev/opencode-status-sidebar/commit/e9321a1), [#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
 
 ### Removed
 
-- Remove the theme name `inherit` from the versions footer ([#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
+- Remove the theme name `inherit` from the versions footer ([`e9321a1`](https://github.com/a1exk-dev/opencode-status-sidebar/commit/e9321a1), [#243](https://github.com/a1exk-dev/opencode-status-sidebar/pull/243)) (Aliaksandr Katkou)
 
 ## [1.0.0] - 2026-12-24
 
@@ -31,4 +31,5 @@ _First release, for opencode 2.5.1 or newer._
 - Add support for External Sidebar plugins, which other Plugins put into the Sidebar ([`11e4aa5`](https://github.com/a1exk-dev/opencode-status-sidebar/commit/11e4aa5), [#191](https://github.com/a1exk-dev/opencode-status-sidebar/pull/191)) (Aliaksandr Katkou)
 - Add the subpath `@a1exk-dev/opencode-status-sidebar/sdk` for authors of External Sidebar plugins, with contract version 1 ([`9ac092c`](https://github.com/a1exk-dev/opencode-status-sidebar/commit/9ac092c), [#198](https://github.com/a1exk-dev/opencode-status-sidebar/pull/198)) (Aliaksandr Katkou)
 
+[1.0.1]: https://github.com/a1exk-dev/opencode-status-sidebar/releases/tag/v1.0.1
 [1.0.0]: https://github.com/a1exk-dev/opencode-status-sidebar/releases/tag/v1.0.0
