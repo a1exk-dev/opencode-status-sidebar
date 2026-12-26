@@ -30,10 +30,15 @@ export function readableTheme(
     background().a === 1 && contrast(color, background()) < minimum;
   const corrected = (color: RGBA, minimum: number): RGBA =>
     isWeak(color, minimum) ? withContrast(color, background(), minimum) : color;
-  // Each color of `others` can replace a weak color. The first readable one replaces it.
-  const state = (color: RGBA, ...others: ReadonlyArray<RGBA>): RGBA =>
-    [color, ...others].find((choice) => !isWeak(choice, TEXT_MINIMUM)) ??
-    withContrast(color, background(), STATE_TARGET);
+  // A readable `replacement` replaces a weak color. Without one, the color keeps its hue and gets more contrast.
+  const correctedState = (color: RGBA, replacement?: RGBA): RGBA => {
+    if (!isWeak(color, TEXT_MINIMUM)) {
+      return color;
+    }
+    return replacement !== undefined && !isWeak(replacement, TEXT_MINIMUM)
+      ? replacement
+      : withContrast(color, background(), STATE_TARGET);
+  };
   return {
     text: {
       get base() {
@@ -49,18 +54,18 @@ export function readableTheme(
         success: {
           get base() {
             const { text, diff } = theme();
-            return state(text.feedback.success.base, diff.highlight.added);
+            return correctedState(text.feedback.success.base, diff.highlight.added);
           },
         },
         warning: {
           get base() {
-            return state(theme().text.feedback.warning.base);
+            return correctedState(theme().text.feedback.warning.base);
           },
         },
         error: {
           get base() {
             const { text, diff } = theme();
-            return state(text.feedback.error.base, diff.highlight.removed);
+            return correctedState(text.feedback.error.base, diff.highlight.removed);
           },
         },
       },
