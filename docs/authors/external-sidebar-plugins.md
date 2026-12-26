@@ -508,6 +508,15 @@ export function DiskUse(props: { readonly used: number; readonly total: number }
 | `theme.hue.accent[500]`                                                                                  | An item below the pointer.                     |
 | `theme.border.base`                                                                                      | A line.                                        |
 
+A color of the opencode theme can have too little contrast on the background of the Sidebar. `useTheme()` then gives a corrected color, so its value can be different from the value in the opencode theme:
+
+- `theme.text.base` never changes.
+- A weak accent becomes `theme.text.base`.
+- A weak success color can become the color for added lines in a diff, and a weak error color can become the color for removed lines.
+- Each other weak color keeps its hue and becomes lighter or darker.
+
+With a transparent background, `useTheme()` gives the colors of the opencode theme.
+
 Read a color in the JSX, for example `fg={theme.text.muted}`. The color then changes when the user changes the theme. A color that you store in a variable outside the JSX does not change.
 
 ## Rules of the look

@@ -17,7 +17,7 @@ import { loadCopy } from './author-copy.tsx';
 import { openExternal, TODO, warning } from './open-external.ts';
 import { BODY_ERRORS, expectSummaryError, failingSummary } from './plugin-errors.tsx';
 import { registry } from './registry-entries.ts';
-import { dialogTheme, theme } from './render.ts';
+import { dialogTheme, hostTheme, theme } from './render.ts';
 
 const ID = 'acme.weather';
 
@@ -258,31 +258,18 @@ describe.each([
   ['its own copy of the shared parts', loadCopy],
 ])('an External Sidebar plugin with %s', (_case, load) => {
   test('draws in the new colors after a change of the theme', async () => {
-    const [current, setCurrent] = createSignal(theme);
+    const [current, setCurrent] = createSignal(hostTheme);
     await addWithParts(load);
-    const { frame, fg } = await openExternal(
-      {},
-      {
-        get text() {
-          return current().text;
-        },
-        get hue() {
-          return current().hue;
-        },
-        get border() {
-          return current().border;
-        },
-        surface: () => dialogTheme,
-      },
-    );
+    const { frame, fg } = await openExternal({ theme: current });
     const lines = await frame();
     const wind = lines.findIndex((row) => row.includes('wind'));
     expect(fg(wind, 5)).toEqual(theme.hue.accent[500]);
     expect(fg(wind + 1, 5)).toEqual(theme.text.base);
-    const accent = dialogTheme.text.feedback.error.base;
-    setCurrent({ ...dialogTheme, hue: { accent: { 500: accent } } });
+    // The Plugin corrects an accent that is as dark as the background: the accent becomes the main text color.
+    const { base } = hostTheme.background.raised;
+    setCurrent({ ...hostTheme, text: dialogTheme.text, hue: { accent: { 400: base } } });
     await frame();
-    expect(fg(wind, 5)).toEqual(accent);
+    expect(fg(wind, 5)).toEqual(dialogTheme.text.base);
     expect(fg(wind + 1, 5)).toEqual(dialogTheme.text.base);
   });
 

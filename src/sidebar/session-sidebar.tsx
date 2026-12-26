@@ -15,6 +15,7 @@ import type { BuiltinInput, ListedSidebarPlugin } from '../plugins/listed-plugin
 import { createSessionData } from '../session-data.ts';
 import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
+import type { SidebarTheme } from '../theme.ts';
 import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
 import type { ReadyPlugin, SidebarPluginProvider } from './sidebar.tsx';
@@ -22,9 +23,10 @@ import { Sidebar } from './sidebar.tsx';
 
 // The Sidebar for the current session tab.
 export function SessionSidebar(props: {
-  readonly host: Pick<Host, 'client' | 'data' | 'keymap' | 'theme'> & {
+  readonly host: Pick<Host, 'client' | 'data' | 'keymap'> & {
     readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   };
+  readonly theme: SidebarTheme;
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;
@@ -103,7 +105,7 @@ export function SessionSidebar(props: {
       onToggle={(id, folded) => {
         props.fold.toggle(props.sessionID, id, folded);
       }}
-      theme={props.host.theme}
+      theme={props.theme}
       animations={() => animationsOn(props.host.keymap.commands())}
       provider={props.provider}
     />

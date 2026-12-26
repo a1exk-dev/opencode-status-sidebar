@@ -1,0 +1,77 @@
+import type { RGBA } from '@opentui/core';
+import type { OpencodeTheme } from '../host.ts';
+import type { SidebarTheme } from '../theme.ts';
+import { contrast } from './contrast.ts';
+import { withContrast } from './lightness.ts';
+
+// The minimum APCA lightness contrast of each role. A color with less contrast is hard to read.
+const TEXT_MINIMUM = 30;
+const FAINT_MINIMUM = 20;
+const LINE_MINIMUM = 8;
+// A corrected state color gets more contrast than the minimum, so that the user notices the state.
+const STATE_TARGET = 40;
+
+// Gives the colors that the parts draw with. It keeps each readable color of the opencode theme and corrects each color with too
+// little contrast on the background. It never changes the main text color. The rule uses only the colors of `theme`, so it needs no
+// name of a theme. Each read of a color reads `theme` again, so a color changes with the opencode theme.
+export function readableTheme(
+  theme: () => OpencodeTheme,
+  backgroundOf: (theme: OpencodeTheme) => RGBA,
+): SidebarTheme {
+  const background = (): RGBA => backgroundOf(theme());
+  // The real color behind a background that is not opaque is unknown. The Plugin then keeps the colors of the opencode theme.
+  const isWeak = (color: RGBA, minimum: number): boolean =>
+    background().a === 1 && contrast(color, background()) < minimum;
+  const corrected = (color: RGBA, minimum: number): RGBA =>
+    isWeak(color, minimum) ? withContrast(color, background(), minimum) : color;
+  // Each color of `others` can replace a weak color. The first readable one replaces it.
+  const state = (color: RGBA, ...others: ReadonlyArray<RGBA>): RGBA =>
+    [color, ...others].find((choice) => !isWeak(choice, TEXT_MINIMUM)) ??
+    withContrast(color, background(), STATE_TARGET);
+  return {
+    text: {
+      get base() {
+        return theme().text.base;
+      },
+      get muted() {
+        return corrected(theme().text.muted, TEXT_MINIMUM);
+      },
+      get faint() {
+        return corrected(theme().text.faint, FAINT_MINIMUM);
+      },
+      feedback: {
+        success: {
+          get base() {
+            const { text, diff } = theme();
+            return state(text.feedback.success.base, diff.highlight.added);
+          },
+        },
+        warning: {
+          get base() {
+            return state(theme().text.feedback.warning.base);
+          },
+        },
+        error: {
+          get base() {
+            const { text, diff } = theme();
+            return state(text.feedback.error.base, diff.highlight.removed);
+          },
+        },
+      },
+    },
+    hue: {
+      accent: {
+        // `SidebarTheme` is public, so its member keeps the name 500. The full accent of the opencode theme is the step 400.
+        get 500() {
+          const { hue, text } = theme();
+          return isWeak(hue.accent[400], TEXT_MINIMUM) ? text.base : hue.accent[400];
+        },
+      },
+    },
+    border: {
+      get base() {
+        return corrected(theme().border.base, LINE_MINIMUM);
+      },
+    },
+  };
+}
