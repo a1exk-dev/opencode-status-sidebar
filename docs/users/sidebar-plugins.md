@@ -25,7 +25,7 @@ The Header is at the top of the Sidebar. It shows the path of the session folder
 
 A count of 0 does not show, except for `↑` and `↓`. The git rows do not show when the folder has no git repo. The Header reads the git state on the machine of the TUI.
 
-Below the Sidebar plugins, the versions footer shows the version of opencode, the version of this Plugin, and the name of the Theme. A Theme is a set of colors for the parts that the Plugin draws. The Theme `inherit` takes each color from the current opencode theme.
+Below the Sidebar plugins, the versions footer shows the version of opencode and the version of this Plugin.
 
 ## All Sidebar plugins
 

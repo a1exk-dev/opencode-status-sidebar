@@ -10,7 +10,7 @@ export type Versions = {
   readonly statusSidebar: string;
 };
 
-// The labels use `muted`, the versions and the Theme name use `base`, and the separator uses `faint`.
+// The labels use `muted`, the versions use `base`, and the separator uses `faint`.
 type FooterTone = 'base' | 'muted' | 'faint';
 
 // The members of the opencode theme that the versions footer reads.
@@ -21,9 +21,6 @@ type FooterTheme = Pick<SidebarTheme, 'hue'> & {
 type FooterSegment = { readonly text: string; readonly tone: FooterTone };
 
 type FooterLine = ReadonlyArray<FooterSegment>;
-
-// The Plugin has only one Theme. This Theme takes each color from the current opencode theme.
-const THEME_NAME = 'inherit';
 
 // The sign needs a Nerd Font.
 const GEAR = '\u{F013}';
@@ -36,9 +33,7 @@ const SEPARATOR: FooterSegment = { text: ' │ ', tone: 'faint' };
 const lineWidth = (line: FooterLine): number =>
   line.reduce((sum, segment) => sum + segment.text.length, 0);
 
-// 1 row when the row and the gear fit the width, else 1 row for each version. The Theme name stays with the
-// opencode-status-sidebar version. The label is `status-sidebar`, because the full name does not fit the 38 columns
-// of the opencode sidebar footer.
+// 1 row when the row and the gear fit the width, else 1 row for each version.
 function versionLines(versions: Versions, width: number): Array<FooterLine> {
   const opencode: FooterLine = [
     { text: 'opencode: ', tone: 'muted' },
@@ -46,7 +41,7 @@ function versionLines(versions: Versions, width: number): Array<FooterLine> {
   ];
   const statusSidebar: FooterLine = [
     { text: 'status-sidebar: ', tone: 'muted' },
-    { text: `${versions.statusSidebar}, ${THEME_NAME}`, tone: 'base' },
+    { text: versions.statusSidebar, tone: 'base' },
   ];
   const row: FooterLine = [...opencode, SEPARATOR, ...statusSidebar];
   return lineWidth(row) + GEAR_GAP + GEAR.length <= width ? [row] : [opencode, statusSidebar];
