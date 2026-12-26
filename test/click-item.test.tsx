@@ -39,7 +39,7 @@ describe('ClickItem', () => {
     d.destroy();
   });
 
-  test('gives the name the base color or the given color, and the main text color below the pointer', async () => {
+  test('gives the name the main text color or the given color, and always the main text color below the pointer', async () => {
     const { d } = await drawItem();
     expect([d.fg(2, 2), d.fg(3, 2)]).toEqual([theme.text.base, theme.text.muted]);
     await d.click(4, 2);

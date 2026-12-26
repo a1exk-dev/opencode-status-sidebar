@@ -260,8 +260,8 @@ type MessageListInput = Pick<
   'sessionID' | 'limit' | 'order' | 'cursor'
 >;
 
-// The colors that the Plugin reads from the opencode theme. A color can be too weak on its background, so only
-// `src/readable-colors/` reads them.
+// The colors that the Plugin reads from the opencode theme. A color can be too weak on its background, so the parts that draw get
+// their colors from `src/readable-colors/`. `src/tui.tsx` only selects the background of the Sidebar and the background of a dialog.
 export type OpencodeTheme = Pick<SidebarTheme, 'text' | 'border'> & {
   readonly hue: { readonly accent: { readonly 400: RGBA } };
   readonly background: {

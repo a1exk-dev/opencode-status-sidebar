@@ -285,7 +285,7 @@ These options do not show in the settings view.
 
 The Built-in Sidebar plugins use the same shared parts. A shared part and `useTheme` work only inside the Sidebar: in `create`, in the functions of the content, and in your components. In a different place, they throw an error.
 
-Each text of `ListRow`, `ClosedList`, and `Tally` is a string or a `Label`. A `Label` is an object with `text` and `color`. The name in a `ListRow` as a string has the base color. Each other string has the muted color.
+Each text of `ListRow`, `ClosedList`, and `Tally` is a string or a `Label`. A `Label` is an object with `text` and `color`. The name in a `ListRow` as a string has the main text color. Each other string has the muted color.
 
 ### `Mark` and `MARK_COLUMNS`
 
@@ -514,10 +514,10 @@ A color of the opencode theme can have too little contrast on the background of 
 
 - `theme.text.base` never changes.
 - A weak accent becomes `theme.text.base`.
-- A weak success color can become the color for added lines in a diff, and a weak error color can become the color for removed lines.
+- A weak success color can become the color for added lines in a diff. A weak error color can become the color for removed lines.
 - Each other weak color keeps its hue and becomes lighter or darker.
 
-With a transparent background, `useTheme()` gives the colors of the opencode theme.
+With a transparent background, `useTheme()` gives the colors of the opencode theme. Also with a transparent background, `theme.hue.accent[500]` starts from the full accent of the opencode theme, `hue.accent[400]`, so it can differ from `hue.accent[500]` of that theme.
 
 Read a color in the JSX, for example `fg={theme.text.muted}`. The color then changes when the user changes the theme. A color that you store in a variable outside the JSX does not change.
 
