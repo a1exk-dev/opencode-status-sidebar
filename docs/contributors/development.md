@@ -47,7 +47,7 @@ bun run check
 | `bun run check:template` | Runs the checks of the template repo with this Plugin. See [Check the template repo](#check-the-template-repo). |
 | `bun run images`         | Makes the images of the README. See [Images of the README](#images-of-the-readme).                              |
 
-`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` and CI do not run `check:template` or `images`.
+`bun run check` runs each script, also after a script fails. You see all problems in one run. `bun run check` does not run `check:template` or `images`. CI runs `check:template` in the job [`template`](#ci), and it does not run `images`.
 
 ## Container
 
@@ -98,6 +98,7 @@ The `ci` workflow runs the checks. Each push to a branch starts one run of the c
 
 - `check` sets up bun from `packageManager` and Node from `.node-version`. Then it runs `bun install --frozen-lockfile` and one step for each script: `lint`, `format`, `typecheck`, `test`, `spelling`, `check:versions`, and `build`. `bun run check` does not build.
 - `image` builds the image and runs `docker compose run --rm dev`.
+- `template` runs [`bun run check:template`](#check-the-template-repo) for each push to `develop` and each pull request into `main`. It is not a required check, because a change of the template repo can also break it.
 - In the push run, the `pr` job finds an open pull request that is not a draft for the branch. `image` runs only when the `pr` job finds one, or on `main`.
 - A job that does not run never reports the name `check` or `image`. GitHub counts a skipped job as a passed check. Thus a skipped job shows the name `check (skipped)`, `image (skipped)`, or the expression of its name.
 - A new push stops the older run of the same branch or pull request. Runs on `main` and `develop` always go to the end.
@@ -288,7 +289,7 @@ The `version` of an entry is the contract version, a whole number. The contract 
 
 - The `plugin` of the entry.
 - The input and the result of `create`, with the settings.
-- The theme, the clock, and the width of the title row in the field `internal`.
+- The theme, the clock, the row background, and the width of the title row in the field `internal`. The row background is optional, because an older version of this Plugin does not give it.
 
 Obey these rules when you change the contract:
 
@@ -564,7 +565,7 @@ When a check after the publish fails, a hotfix release corrects the problem.
 
 ### Check the template repo
 
-An author starts from the template repo `a1exk-dev/opencode-status-sidebar-plugin-template`. `check:template` finds a change of `/sdk` that breaks the project of an author. The template repo is private, so you need access to it and an SSH key on GitHub.
+An author starts from the [template repo](https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template). `check:template` finds a change of `/sdk` that breaks the project of an author. The job `template` in [CI](#ci) runs it for each push to `develop` and each pull request into `main`.
 
 ```sh
 bun run check:template

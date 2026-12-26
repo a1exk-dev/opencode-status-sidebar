@@ -9,7 +9,7 @@ import { errorAnnotation } from './annotation.ts';
 import { packPlugin } from './pack-plugin.ts';
 
 const PACKAGE = '@a1exk-dev/opencode-status-sidebar';
-const TEMPLATE = 'git@github.com:a1exk-dev/opencode-status-sidebar-plugin-template.git';
+const TEMPLATE = 'https://github.com/a1exk-dev/opencode-status-sidebar-plugin-template.git';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
