@@ -22,7 +22,7 @@ const GEAR_X = 37;
 const GEAR_Y = 1;
 
 const OPENCODE = 'opencode: 2.5.1';
-const STATUS_SIDEBAR = `status-sidebar: ${pkg.version}, inherit`;
+const STATUS_SIDEBAR = `status-sidebar: ${pkg.version}`;
 const ONE_ROW = `${OPENCODE} │ ${STATUS_SIDEBAR} ${GEAR}`;
 
 let screen: Screen | undefined;
