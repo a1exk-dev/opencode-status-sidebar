@@ -37,7 +37,7 @@ These facts apply to each Built-in Sidebar plugin:
 - A left click on a row with `+` opens it, and a left click on a row with `−` closes it.
 - Each list, description, and server starts closed after a restart, after you fold the Sidebar plugin, and after you change the session tab.
 - In a list, a long name ends with `…`.
-- While the pointer is on a title row, a subagent, or a shell, its name has the accent color.
+- While the pointer is on a title row, a subagent, or a shell, its row has a background.
 - In a folded title row, a count of 0 does not show. In a narrow Sidebar, the gaps get shorter.
 - When a Sidebar plugin has an error, its body shows the error text. The other Sidebar plugins continue to draw.
 

@@ -2,7 +2,7 @@ import type { RGBA } from '@opentui/core';
 import type { JSX } from '@opentui/solid';
 import { createMemo, For, Show } from 'solid-js';
 import { useHoverClick } from '../parts/hover-click.ts';
-import type { SidebarTheme } from '../theme.ts';
+import type { ReadableTheme } from '../readable-colors/readable-theme.ts';
 import { createWidth } from '../width.ts';
 
 export type Versions = {
@@ -13,8 +13,8 @@ export type Versions = {
 // The labels use `muted`, the versions use `base`, and the separator uses `faint`.
 type FooterTone = 'base' | 'muted' | 'faint';
 
-// The members of the opencode theme that the versions footer reads.
-type FooterTheme = Pick<SidebarTheme, 'hue'> & {
+// The colors that the versions footer reads.
+type FooterTheme = Pick<ReadableTheme, 'rowBackground'> & {
   readonly text: Readonly<Record<FooterTone, RGBA>>;
 };
 
@@ -53,11 +53,16 @@ function Gear(props: { readonly theme: FooterTheme; readonly onClick: () => void
     props.onClick();
   });
   return (
-    <box flexShrink={0} marginLeft={GEAR_GAP} {...handlers}>
+    <box
+      flexShrink={0}
+      marginLeft={GEAR_GAP}
+      backgroundColor={hover() ? props.theme.rowBackground : undefined}
+      {...handlers}
+    >
       <text
         wrapMode="none"
         selectable={false}
-        fg={hover() ? props.theme.hue.accent[500] : props.theme.text.muted}
+        fg={hover() ? props.theme.text.base : props.theme.text.muted}
       >
         {GEAR}
       </text>

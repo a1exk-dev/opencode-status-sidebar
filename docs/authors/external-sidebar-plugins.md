@@ -428,14 +428,16 @@ export function OldBuilds(props: { readonly names: ReadonlyArray<string> }) {
 
 ### `ClickItem`
 
-`ClickItem` makes an item that opens something with a left click. The action runs when the button goes up.
+`ClickItem` makes an item that opens something with a left click. The action runs when the button goes up. While the pointer is on the item, the item has a background.
 
-| Prop       | Value                                                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `onClick`  | The action.                                                                                                                      |
-| `children` | A function that draws the item. It gets the function `nameColor`, which gives the accent color while the pointer is on the item. |
+| Prop       | Value                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| `onClick`  | The action.                                                                                          |
+| `children` | A function that draws the item. It gets the function `nameColor`, which gives the color of the name. |
 
-`nameColor()` gives the base color while the pointer is not on the item. `nameColor(color)` gives `color` in that case.
+While the pointer is on the item, `nameColor` gives the main text color, `theme.text.base`. Else `nameColor(color)` gives `color`, and `nameColor()` gives the main text color.
+
+The user can have version 1.0.0 of opencode-status-sidebar, which gives no background to `ClickItem`. While the pointer is on the item, `nameColor` then gives the accent color, and the item has no background.
 
 ```tsx
 import { ClickItem, ListRow } from '@a1exk-dev/opencode-status-sidebar/sdk';
@@ -499,14 +501,14 @@ export function DiskUse(props: { readonly used: number; readonly total: number }
 
 `useTheme()` gives the colors of the Sidebar. The names are the names of the opencode theme, and the type is `SidebarTheme`:
 
-| Color                                                                                                    | Use it for                                     |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `theme.text.base`                                                                                        | The names of the items.                        |
-| `theme.text.muted`                                                                                       | The details and the empty state.               |
-| `theme.text.faint`                                                                                       | A text that is less important than a detail.   |
-| `theme.text.feedback.success.base`, `theme.text.feedback.warning.base`, `theme.text.feedback.error.base` | A good result, work in progress, and an error. |
-| `theme.hue.accent[500]`                                                                                  | An item below the pointer.                     |
-| `theme.border.base`                                                                                      | A line.                                        |
+| Color                                                                                                    | Use it for                                          |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `theme.text.base`                                                                                        | The names of the items.                             |
+| `theme.text.muted`                                                                                       | The details and the empty state.                    |
+| `theme.text.faint`                                                                                       | A text that is less important than a detail.        |
+| `theme.text.feedback.success.base`, `theme.text.feedback.warning.base`, `theme.text.feedback.error.base` | A good result, work in progress, and an error.      |
+| `theme.hue.accent[500]`                                                                                  | A part that stands out, for example the newest bar. |
+| `theme.border.base`                                                                                      | A line.                                             |
 
 A color of the opencode theme can have too little contrast on the background of the Sidebar. `useTheme()` then gives a corrected color, so its value can be different from the value in the opencode theme:
 

@@ -57,7 +57,10 @@ function inventedTheme(colors: Colors, dialog?: Colors): Host['theme'] {
     },
     hue: { accent: { 400: color('accent', hue.accent[400]) } },
     border: { base: color('line', border.base) },
-    background: { base: background, raised: { base: color('raised', background) } },
+    background: {
+      base: background,
+      raised: { base: color('raised', background), max: hostTheme.background.raised.max },
+    },
     diff: {
       highlight: {
         added: color('added', diff.highlight.added),

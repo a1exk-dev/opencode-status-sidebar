@@ -1,7 +1,7 @@
 import type { JSX } from '@opentui/solid';
 import type { Host } from '../host.ts';
+import type { ReadableTheme } from '../readable-colors/readable-theme.ts';
 import type { SettingsEditor } from '../settings/settings.ts';
-import type { SidebarTheme } from '../theme.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 
 export type SettingsView = {
@@ -17,7 +17,7 @@ export function createSettingsView(
     readonly keymap: Pick<Host['keymap'], 'layer'>;
     readonly ui: Pick<Host['ui'], 'dialog'>;
   },
-  theme: SidebarTheme,
+  theme: ReadableTheme,
   edit: SettingsEditor,
 ): SettingsView {
   const { dialog } = host.ui;

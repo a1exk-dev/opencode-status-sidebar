@@ -19,6 +19,7 @@ export const theme = {
   },
   hue: { accent: { 500: RGBA.fromHex('#ff8800') } },
   border: { base: RGBA.fromHex('#444444') },
+  rowBackground: RGBA.fromHex('#223344'),
 };
 
 // The colors that the Plugin draws on the background of a dialog. They are different from the colors of `theme`.
@@ -30,6 +31,7 @@ export const dialogTheme = {
     muted: RGBA.fromHex('#989898'),
     feedback: { ...theme.text.feedback, error: { base: RGBA.fromHex('#ed5050') } },
   },
+  rowBackground: RGBA.fromHex('#332244'),
 };
 
 // Gives an opencode theme that has `colors`. Its dim accent is a color that the Plugin never draws.
@@ -53,12 +55,12 @@ export const opencodeTheme = (
 export const hostTheme: Host['theme'] = {
   ...opencodeTheme(theme, {
     base: RGBA.fromHex('#0a0a0a'),
-    raised: { base: RGBA.fromHex('#141414') },
+    raised: { base: RGBA.fromHex('#141414'), max: theme.rowBackground },
   }),
   surface: () =>
     opencodeTheme(dialogTheme, {
       base: RGBA.fromHex('#101010'),
-      raised: { base: RGBA.fromHex('#181818') },
+      raised: { base: RGBA.fromHex('#181818'), max: dialogTheme.rowBackground },
     }),
 };
 
@@ -87,6 +89,15 @@ export function cellColor(
   column: number,
 ): RGBA | undefined {
   return cellSpan(lines, row, column)?.fg;
+}
+
+// The background of the cell at a row and a column, or undefined when no span covers the cell.
+export function cellBackground(
+  lines: CapturedFrame['lines'],
+  row: number,
+  column: number,
+): RGBA | undefined {
+  return cellSpan(lines, row, column)?.bg;
 }
 
 type Size = { readonly width: number; readonly height: number };

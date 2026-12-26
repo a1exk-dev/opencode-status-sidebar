@@ -11,13 +11,19 @@ const LINE_MINIMUM = 8;
 // A corrected state color gets more contrast than the minimum, so that the user notices the state.
 const STATE_TARGET = 40;
 
+// The colors that this Plugin draws with. `SidebarTheme` is public, so the row background is not a member of it.
+export type ReadableTheme = SidebarTheme & {
+  // The background of the selected row and of the row below the pointer.
+  readonly rowBackground: RGBA;
+};
+
 // Gives the colors that the parts draw with. It keeps each readable color of the opencode theme and corrects each color with too
-// little contrast on the background. It never changes the main text color. The rule uses only the colors of `theme`, so it needs no
-// name of a theme. Each read of a color reads `theme` again, so a color changes with the opencode theme.
+// little contrast on the background. It changes neither the main text color nor the row background. The rule uses only the colors of
+// `theme`, so it needs no name of a theme. Each read of a color reads `theme` again, so a color changes with the opencode theme.
 export function readableTheme(
   theme: () => OpencodeTheme,
   backgroundOf: (theme: OpencodeTheme) => RGBA,
-): SidebarTheme {
+): ReadableTheme {
   const background = (): RGBA => backgroundOf(theme());
   // The real color behind a background that is not opaque is unknown. The Plugin then keeps the colors of the opencode theme.
   const isWeak = (color: RGBA, minimum: number): boolean =>
@@ -72,6 +78,9 @@ export function readableTheme(
       get base() {
         return corrected(theme().border.base, LINE_MINIMUM);
       },
+    },
+    get rowBackground() {
+      return theme().background.raised.max;
     },
   };
 }

@@ -12,10 +12,10 @@ import type { RunGit } from '../header/run-git.ts';
 import { tildify } from '../header/tildify.ts';
 import type { Host, Location } from '../host.ts';
 import type { BuiltinInput, ListedSidebarPlugin } from '../plugins/listed-plugin.ts';
+import type { ReadableTheme } from '../readable-colors/readable-theme.ts';
 import { createSessionData } from '../session-data.ts';
 import type { SettingsReader } from '../settings/settings.ts';
 import type { OutputDialogs } from '../shell-output/output-dialogs.tsx';
-import type { SidebarTheme } from '../theme.ts';
 import { createWorkControls } from '../work-controls.ts';
 import type { FoldState } from './fold-state.ts';
 import type { ReadyPlugin, SidebarPluginProvider } from './sidebar.tsx';
@@ -26,7 +26,7 @@ export function SessionSidebar(props: {
   readonly host: Pick<Host, 'client' | 'data' | 'keymap'> & {
     readonly ui: Pick<Host['ui'], 'model' | 'router'>;
   };
-  readonly theme: SidebarTheme;
+  readonly theme: ReadableTheme;
   readonly sessionID: string;
   readonly background: BackgroundData;
   readonly dialogs: Pick<OutputDialogs, 'open'>;

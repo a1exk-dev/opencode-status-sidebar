@@ -267,8 +267,12 @@ export type OpencodeTheme = Pick<SidebarTheme, 'text' | 'border'> & {
   readonly background: {
     // The background of a dialog, for the theme of the dialog surface.
     readonly base: RGBA;
-    // The background of the Sidebar.
-    readonly raised: { readonly base: RGBA };
+    readonly raised: {
+      // The background of the Sidebar.
+      readonly base: RGBA;
+      // The background of the selected row and of the row below the pointer.
+      readonly max: RGBA;
+    };
   };
   // The colors of the added and the removed lines in a diff.
   readonly diff: { readonly highlight: { readonly added: RGBA; readonly removed: RGBA } };
